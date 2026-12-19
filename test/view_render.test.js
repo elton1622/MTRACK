@@ -22,6 +22,18 @@ const inside = (r) => r.x >= 0 && r.y >= 0 && r.x + r.w <= C.PANEL.w && r.y + r.
 const overlap = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 
 module.exports = {
+    'centre: reference setup bars and full glyph padding fit the layer'() {
+        for (let gear = 0; gear <= 8; gear++) {
+            const c = build(Object.assign({}, T0, { gear, stage: gear ? 'D' : 'P', speed: 288 })).uniforms.centre;
+            const [x, y, w, h] = c.u_rect;
+            assert.strictEqual(c.u_stack[0], 1044);
+            for (let i = 0; i < c.u_dst.length; i += 4) {
+                const [l, t, width, height] = c.u_dst.slice(i, i + 4);
+                if (!width) continue;
+                assert.ok(l >= x && t >= y && l + width <= x + w && t + height <= y + h, 'gear ' + gear + ', cell ' + i / 4);
+            }
+        }
+    },
     'view: uniforms for every effect layer, arrays whole'() {
         const v = build(T0);
         V.EFFECTS.forEach((e) => assert.ok(v.uniforms[e.name], e.name));
