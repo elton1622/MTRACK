@@ -53,8 +53,8 @@ const TY = P.tyres, EN = P.engine, BCP = P.bc, ST = P.strip;
 const TYRE_TEXTS = [];
 D.CORNERS.forEach((c, i) => {
     const col = TY.cols[i % 2], row = i < 2 ? 0 : 2;
-    TYRE_TEXTS.push(T('p' + c, 'num', TY.cap, TY.rows[row], col, 'center', 110, 0, 5));
-    TYRE_TEXTS.push(T('t' + c, 'num', TY.cap, TY.rows[row + 1], col, 'center', 110, 0, 5));
+    TYRE_TEXTS.push(T('p' + c, 'lbl', TY.cap, TY.rows[row], col, 'center', 110, 0, 5));
+    TYRE_TEXTS.push(T('t' + c, 'lbl', TY.cap, TY.rows[row + 1], col, 'center', 110, 0, 5));
 });
 const ENGINE_TEXTS = [];
 EN.rows.forEach((row, i) => {
@@ -76,25 +76,29 @@ BCP.rows.forEach((y, i) => {
     BC_TEXTS.push(T(id + 'Value', 'num', BCP.valueCap, y, BCP.valueX, 'left', 130, 0, 8));
     BC_TEXTS.push(T(id + 'Unit', 'lbl', BCP.unitCap, y, BCP.valueX + 80, 'left', 110, 0.5, 10));
 });
+// Four lines in the right wing, including a separate icon column and level bars.
+const SETUP_TEXTS = [268, 328, 388, 448].map((y, i) => T('setup' + i, 'lbl', 20, y, 1472, 'left', 252, 0.3, 21));
 const STRIP_TEXTS = [
-    T('range', 'num', ST.cap, ST.baseline, ST.rangeX, 'left', 110, 0, 5),
+    T('mode', 'lbl', CE.mode.cap, CE.mode.baseline, 960, 'center', 420, 1, 20),
+    T('range', 'lbl', ST.cap, ST.baseline, ST.rangeX, 'left', 110, 0, 5),
     T('rangeUnit', 'lbl', ST.unitCap, ST.baseline, ST.rangeX + 70, 'left', 50, 0.5, 3),
-    T('clock', 'num', ST.cap, ST.baseline, ST.clockX, 'left', 130, 0, 8),
-    T('temp', 'num', ST.cap, ST.baseline, ST.tempX, 'left', 100, 0, 6),
+    T('clock', 'lbl', ST.cap, ST.baseline, ST.clockX, 'left', 130, 0, 8),
+    T('period', 'lbl', ST.unitCap, ST.baseline, ST.clockX + 84, 'left', 48, 0, 2),
+    T('temp', 'lbl', ST.cap, ST.baseline, ST.tempX, 'left', 100, 0, 6),
     T('tempUnit', 'lbl', ST.unitCap, ST.baseline, ST.tempX + 70, 'left', 40, 0, 3),
 ];
 
 /** The text layers (cluster-render text layers from the two faces). */
 const TEXTS = [
-    T('mode', 'lbl', CE.mode.cap, CE.mode.baseline, 960, 'center', 420, 4, 20),
-    T('demo', 'lbl', 14, CE.mode.baseline + 30, 960, 'center', 300, 5, 8),
+    T('scaleUnit', 'lbl', 18, 609, 1312, 'left', 172, 0, 14),
+    T('demo', 'lbl', 14, 243, 960, 'center', 300, 5, 8),
     T('unit', 'lbl', CE.unit.cap, CE.unit.baseline, CE.unit.x, 'left', 90, 0.5, 6),
     T('speed2', 'num', CE.speed2.cap, CE.speed2.baseline, CE.speed2.x, 'center', 200, 0, 4),
     T('unit2', 'lbl', CE.unit2.cap, CE.unit2.baseline, CE.unit2.x, 'left', 70, 0.5, 4),
-    T('off', 'lbl', P.off.cap, P.off.baseline, P.off.x, 'left', 80, 1.5, 4),
-    T('tyreBar', 'lbl', 14, TY.header.bar, TY.header.x, 'left', 70, 0.5, 4),
-    T('tyreDeg', 'lbl', 14, TY.header.deg, TY.header.x, 'left', 50, 0, 3),
-].concat(TYRE_TEXTS, ENGINE_TEXTS, BC_TEXTS, STRIP_TEXTS);
+    T('off', 'lbl', P.off.cap, P.off.baseline, P.off.x, 'right', 80, 1.5, 4),
+    T('tyreBar', 'lbl', 21, TY.header.bar, TY.header.x, 'left', 70, 0.5, 4),
+    T('tyreDeg', 'lbl', 20, TY.header.deg, TY.header.x, 'left', 50, 0, 3),
+].concat(TYRE_TEXTS, ENGINE_TEXTS, BC_TEXTS, SETUP_TEXTS, STRIP_TEXTS);
 TEXTS.forEach((t) => { t.rect = textRect(F[t.face], t.cap, t.baseline, t.x, t.align, t.w); });
 const TEXT = {};
 TEXTS.forEach((t) => { TEXT[t.name] = t; });
@@ -104,7 +108,7 @@ const rgba = (c, k) => [clamp(c[0] * k, 0, 1), clamp(c[1] * k, 0, 1), clamp(c[2]
 
 /** The glyph cells (dst panel px, src atlas uv) of a string centred on x, capitals cap tall on baseline. */
 function cells(str, cap, baseline, xCentre, align) {
-    const face = F.num, k = cap / face.capHeight;
+    const face = /^[0-9]+$/.test(str) ? F.track : F.num, k = cap / face.capHeight;
     const cs = F.codes(str);
     const w = F.rawWidth(face, str, 0) * k;
     let pen = align === 'right' ? xCentre - w : align === 'left' ? xCentre : xCentre - w / 2;
@@ -117,7 +121,7 @@ function cells(str, cap, baseline, xCentre, align) {
         }
         pen += g[6] * k + (i + 1 < cs.length ? (face.kern[cs[i] + ',' + cs[i + 1]] || 0) * k : 0);
     }
-    return { cells: out, w, k, x0: align === 'right' ? xCentre - w : align === 'left' ? xCentre : xCentre - w / 2 };
+    return { cells: out, w, k, sdf: face.sdf, x0: align === 'right' ? xCentre - w : align === 'left' ? xCentre : xCentre - w / 2 };
 }
 
 /** What the gear spot shows: { big, small } (small: D, S or M next to a gear number). */
@@ -156,10 +160,15 @@ function build(input) {
     const gw = C.CAR.gearWindow, gx = num(get('gearWindowX')) && get('gearWindowX') > 0 ? get('gearWindowX') : gw.x;
     const strip = get('strip') !== 'bmw';
     const r = BCP.rule;
+    const bcMode = get('bcMode') || 'trackplus';
+    // Only a renderer caller with explicit M data (the offline reference fixture)
+    // can supply M settings. The live G21 engine never synthesises these channels.
+    const ms = input.mSetup;
+    const overview = bcMode === 'trackplus' && input.bc && input.bc.page === 'setup';
     U.bg = {
         u_rect: [0, 0, C.PANEL.w, C.PANEL.h], u_bright: [bright], u_base: [black, black, black * 1.15],
         u_line: pal.silver, u_gearWin: strip ? [gx, gw.y, gw.w, gw.h] : [0, 0, 0, 0], u_strip: [strip ? 1 : 0],
-        u_lines: [TY.divider[0], TY.divider[1], TY.divider[2], tyres ? 0.32 : 0,
+        u_lines: [TY.divider[0], TY.divider[1], TY.divider[2], tyres ? 0.82 : 0,
             r[0], r[1] - 52, r[2], 0.42, r[1] - 44, r[1], r[2], 0.85],
         u_ring: [TY.icon[0], TY.icon[1], TY.icon[2], tyres ? 0.75 : 0],
     };
@@ -182,7 +191,7 @@ function build(input) {
     const big = cells(gg.big, CE.gear.cap, CE.gear.baseline, CE.gear.x, 'center');
     let cellList = big.cells.slice(0, 2);
     while (cellList.length < 2) cellList.push(null);
-    if (gg.small && big.cells.length) {
+    if (gg.small && big.cells.length && !(ms && ms.track && num(t.gear) && t.gear > 0)) {
         const sm = cells(gg.small, CE.stage.cap, CE.gear.baseline - CE.gear.cap + CE.stage.cap, big.x0 - 14, 'right');
         cellList.push(sm.cells[0] || null);
     } else cellList.push(null);
@@ -192,15 +201,15 @@ function build(input) {
     while (cellList.length < 6) cellList.push(null);
     const dst = [], src = [];
     cellList.forEach((c) => { (c ? c.dst : [0, 0, 0, 0]).forEach((v) => dst.push(Math.round(v * 100) / 100)); (c ? c.src : [0, 0, 0, 0]).forEach((v) => src.push(Math.round(v * 1e5) / 1e5)); });
-    const aaOf = (k) => clamp(0.5 / (F.num.sdf * 2 * k) * 1.3, 0.004, 0.25);
+    const aaOf = (k, sdf) => clamp(0.5 / (sdf * 2 * k) * 1.3, 0.004, 0.25);
     const gearRed = lightsOn && get('gearFlash') !== false;
     const stackX = Math.round(Math.max(CE.stack.minX, big.x0 + big.w + CE.stack.gap));
     U.centre = {
         u_rect: [CE.rect.x, CE.rect.y, CE.rect.w, CE.rect.h], u_bright: [bright],
         u_dst: dst, u_src: src, u_gearCol: gearRed ? pal.red : pal.value, u_stageCol: pal.silver, u_speedCol: pal.value,
-        u_aa: [aaOf(big.k), aaOf(CE.stage.cap / F.num.capHeight), aaOf(sp.k)],
+        u_aa: [aaOf(big.k, big.sdf), aaOf(CE.stage.cap / F.num.capHeight, F.num.sdf), aaOf(sp.k, sp.sdf)],
         u_rule: [CE.rule.y, CE.rule.half, CE.rule.cap, 1], u_ruleCol: pal.silver,
-        u_stack: [stackX, CE.gear.baseline, input.mode && STACK[input.mode] ? STACK[input.mode] : 0, 1],
+        u_stack: [stackX, CE.gear.baseline, ms ? clamp(ms.drivelogic || 0, 0, 3) : (STACK[input.mode] || 0), 1],
     };
     // shift lights: dark until they light
     const mono = get('shiftStyle') === 'mono';
@@ -236,13 +245,13 @@ function build(input) {
     const label = rgba(pal.label, bright), value = rgba(pal.value, bright), unit = rgba(pal.label, bright * 0.95);
     const dim = rgba(pal.label, bright * 0.8), accent = rgba(pal.warn, bright);
     const valueCol = (v) => (v === Fm.DASH || v === '-:--' ? dim : value);
-    const modeCol = input.mode === 'sportplus' ? rgba(pal.red, bright) : (input.mode === 'sport' || input.mode === 'sportind') ? accent : rgba(pal.silver, bright);
     const X_ = {};
     const TX = {};
-    TX.mode = { text: get('modeTag') === false ? '' : (input.mode ? M.LABEL[input.mode] : ''), color: modeCol };
+    TX.mode = { text: get('modeTag') === false ? '' : (ms && ms.track ? 'TRACK' : M.LABEL[input.mode] || ''), color: value };
+    TX.scaleUnit = { text: '1/min x1000', color: label };
     TX.demo = { text: input.demo ? 'DEMO' : '', color: accent };
     TX.unit = { text: 'km/h', color: unit };
-    const mph = get('speed2') !== 'off';
+    const mph = get('speed2') === 'mph';
     TX.speed2 = { text: mph ? Fm.speed(num(t.speed) ? t.speed / 1.609344 : null, get('speedCal')) : '', color: value };
     TX.unit2 = { text: mph ? 'mph' : '', color: unit };
     TX.off = { text: hasRpm && input.rpm < 1 ? 'OFF' : '', color: label };
@@ -270,7 +279,6 @@ function build(input) {
     TX.odoUnit = { text: 'km', color: unit };
     X_.odoValue = Math.round(BCP.odo.x + F.width(F.lbl, 'TOTAL', 13, 1.5) + 11);
     X_.odoUnit = Math.round(X_.odoValue + F.width(F.num, odo, 22, 0) + 7);
-    const bcMode = get('bcMode') || 'trackplus';
     const bcRows = (ids) => ids.forEach((id, i) => {
         const rd = readout(id), p = 'r' + (i + 1), v = rd.value(t);
         TX[p + 'Label'] = { text: rd.short || '', color: label };
@@ -288,16 +296,44 @@ function build(input) {
         TX.title2 = { text: '', color: label };
         bcRows([get('rightTop') || 'consumption', get('rightBottom') || 'avgSpeed']);
     }
+    // A 320d reports drive mode and transmission, but no individual M chassis settings.
+    // Use real temperatures and tank data for the remaining rows. Missing signals stay blanked.
+    const mode = input.mode, level = STACK[mode] || 0;
+    const gear = t.stage === 'D' ? (t.program || 'D') : t.stage;
+    const trans = { D: 'DRIVE', S: 'SPORT', M: 'MANUAL', P: 'PARK', R: 'REVERSE', N: 'NEUTRAL' };
+    const rows = [mode === 'sportplus' ? 'SPORT PLUS' : M.LABEL[mode] || '--',
+        trans[gear] || '--', num(t.oil) ? Fm.temp(t.oil) + ' °C' : '--', num(t.fuelL) ? Fm.int(t.fuelL) + ' L' : '--'];
+    const levels = [level, gear === 'D' ? 1 : gear === 'S' ? 2 : gear === 'M' ? 3 : 0,
+        oilV < 0 ? 0 : 1 + Math.round(2 * oilV), fuelV < 0 ? 0 : 1 + Math.round(fuelV)];
+    if (ms) {
+        const choices = [
+            ['EFFICIENT', 'SPORT', 'SPORT PLUS'], ['COMFORT', 'SPORT', 'SPORT PLUS'],
+            ['COMFORT', 'SPORT'], ['COMFORT', 'SPORT'],
+        ];
+        [ms.engine, ms.dampers, ms.steering, ms.brakes].forEach((setting, i) => {
+            rows[i] = choices[i][setting - 1] || '--';
+            levels[i] = rows[i] === '--' ? 0 : setting;
+        });
+    }
+    U.bg.u_mSetup = [ms ? 1 : 0];
+    U.bg.u_setup = overview ? levels : [-1, 0, 0, 0];
+    U.bg.u_wheels = D.CORNERS.map((c) => !num(tp[c]) || !num(tg[c]) ? 0 : tp[c] < tg[c] - 0.3 ? -1 : 1);
+    SETUP_TEXTS.forEach((s, i) => {
+        TX[s.name] = { text: overview ? rows[i] : '', color: !ms && i === 3 && lowFuel ? accent : valueCol(rows[i]) };
+    });
+    if (overview) BC_TEXTS.forEach((s) => { TX[s.name].text = ''; });
     // the bottom row
     const stripCol = rgba(pal.value, bright * 0.92);
     const rangeV = num(t.rangeKm) ? Fm.int(t.rangeKm) : Fm.DASH, tempV = Fm.outside(t.outside);
     TX.range = { text: rangeV, color: stripCol };
     TX.rangeUnit = { text: 'km', color: unit };
     TX.clock = { text: Fm.clock(t.clock, get('clock24') !== false), color: stripCol };
+    TX.period = { text: get('clock24') === false && t.clock && num(t.clock.h) && num(t.clock.m) ? (t.clock.h < 12 ? 'am' : 'pm') : '', color: unit };
+    X_.period = Math.round(ST.clockX + F.width(F.lbl, TX.clock.text, ST.cap, 0) + 5);
     TX.temp = { text: tempV, color: stripCol };
     TX.tempUnit = { text: '\u00b0C', color: unit };
-    X_.rangeUnit = Math.round(ST.rangeX + F.width(F.num, rangeV, ST.cap, 0) + 6);
-    X_.tempUnit = Math.round(ST.tempX + F.width(F.num, tempV, ST.cap, 0) + 6);
+    X_.rangeUnit = Math.round(ST.rangeX + F.width(F.lbl, rangeV, ST.cap, 0) + 6);
+    X_.tempUnit = Math.round(ST.tempX + F.width(F.lbl, tempV, ST.cap, 0) + 6);
     show.strip = strip;
     Object.keys(X_).forEach((k) => { X[k] = X_[k]; });
     Object.keys(X).forEach((k) => { if (TX[k]) TX[k].x = X[k]; });

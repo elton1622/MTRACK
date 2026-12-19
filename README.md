@@ -5,11 +5,9 @@
 <p align="center"><b>An M Track-inspired digital instrument cluster for BMW iDrive 7, by Prowebio.</b><br>
 An MGU Store app for the KOMBI4 live-cockpit cluster (1920 × 720), built for a G21 320d.</p>
 
-<p align="center"><img src="screenshots/01-sport-pull.png" width="100%" alt="Track+ in SPORT during a pull in 3rd gear"></p>
+<p align="center"><img src="screenshots/TrackPlus-M3-Sport.png" width="100%" alt="Track+ in SPORT during a pull in 3rd gear"></p>
 
-> **Status: 0.1.0, ready for controlled parked testing. It has not run on a car yet.** Everything here was
-> tested in the emulator with the app built as the Store builds it, on the head unit's Node 8.16.2. Read
-> [docs/VERIFICATION.md](docs/VERIFICATION.md) and [docs/SAFETY.md](docs/SAFETY.md) before installing.
+> **Development build for bench testing.** The TRACK revision has been rendered on Mesa with simulated values. It still needs verification on a parked car. Read [docs/VERIFICATION.md](docs/VERIFICATION.md) and [docs/SAFETY.md](docs/SAFETY.md) before installation.
 
 ## What it shows
 
@@ -19,13 +17,14 @@ from photos of the real cluster ([docs/DESIGN.md](docs/DESIGN.md)) and redrawn b
 - **Two rev brackets**, mirror images either side of the centre: a dark glass band with a bright outer contour
   that bends outward at mid-scale, ticks running in from the outer edge, the numerals on the centre's side
   (0 to 6 on the diesel scale, 0 2 4 6 8 on a petrol one), the amber and red zones glowing along the outer edge,
-  and **the red pointer bar** riding the rpm with a soft trail under it. **OFF** beside the right bracket when the
+  and **the red pointer bar** riding the rpm with a metallic sweep below and red grid above. **OFF** beside the right bracket when the
   engine is off.
 - **The gear** in large white figures, its shifter letter beside it, and **three setup bars** to its right (BMW
   shows its shift setting there; Track+ shows how sporty the driving mode is). A rule with brighter ends under it.
-- **The speed in km/h**, with a smaller **mph** line under it as on the M cluster (it can be switched off).
+- **The speed in km/h**, with an optional smaller **mph** line. Set Second speed line to Off for the single-speed layout.
 - **Tyre pressures and temperatures** (bar, °C) at the upper left; a tyre well under the car's own target
   pressure turns amber. Or two readouts of your choice instead.
+- **Drive overview** shows drive mode, transmission, oil temperature and fuel on the G21. Press BC to see the trip average. Disable the overview in BC widgets to start on trip average.
 - **The odometer** over a hairline, then the **Track+ BC panel** (a two-line title and two values), paged with the
   car's own BC button.
 - **Fuel** (lower left) and **oil temperature** (lower right) as BMW's thin dials: a silver arc, a red pointer, a
@@ -33,24 +32,19 @@ from photos of the real cluster ([docs/DESIGN.md](docs/DESIGN.md)) and redrawn b
 - **Range, clock and outside temperature** along the bottom, BMW's gear letter left uncovered there.
 - **Shift lights** across the top, dark until they light: amber to red from the outside in, all red at the shift
   point (flashing), the gear turns red.
-- **The driving mode** where the M cluster has its badge, and **DEMO** whenever simulated values are shown.
+- **The driving mode** in the Track+ bottom strip and a drawn M3 badge above the gear, and **DEMO** whenever simulated values are shown.
 
-<p align="center"><img src="screenshots/19-engine-off.png" width="100%" alt="Ignition on, engine off: the reference photo's state"></p>
+### M3 reference frame
 
-What is not BMW's: no BMW software, artwork, logo, M badge or typeface. The figures use the open Saira typeface
-(the closest open match for BMW's square M figures), every shape is Track+'s own shader. Compare it with your own
-car before you rely on any detail.
+![Offline M3 TRACK frame](screenshots/TrackPlus-M3-Track.png)
 
-| Shift point (diesel, 4,400 rpm) | Cold engine: limit from the oil temperature |
-|---|---|
-| ![Shift point](screenshots/02-shift-point.png) | ![Cold engine](screenshots/05-cold-engine.png) |
-| **Petrol scale: 0 2 4 6 8** | **A tyre under its target pressure** |
-| ![Petrol](screenshots/15-petrol-profile.png) | ![Tyre low](screenshots/20-tyre-low.png) |
-| **COMFORT: BMW's own cluster, BC card back** | **What the driver sees (hood line)** |
-| ![Comfort](screenshots/08-comfort-factory.png) | ![Car view](screenshots/00-car-view.png) |
+The [2021 M3 Competition photo](https://media.whichcar.com.au/uploads/2025/02/c1b31f99-EDewar_210314-0387-scaled.jpg) shows individual engine, damper, steering and brake settings. Only the [offline fixture](test/track_reference.js) supplies those values. The G21 uses its own RPM profile, selector, drive mode and telemetry as in the first image. No vehicle modes or safety systems are changed.
 
-Every screenshot is the real app drawing through the emulated cluster-render at the panel's native 1920 × 720.
-The full scenario list is in [screenshots/REPORT.md](screenshots/REPORT.md).
+### G21 trip page
+
+![G21 with BC trip average](screenshots/TrackPlus-M3-BC.png)
+
+These frames use the app's shaders and distance fields at 1920 × 720, with simulated inputs and text drawn by the app's sheet rasterizer. The [older scenario report](screenshots/REPORT.md) predates the TRACK graphics update.
 
 ## Diesel and petrol
 
@@ -136,6 +130,4 @@ atlases rendered from Saira and Saira Semi Condensed (SIL OFL 1.1). It is built 
 (cluster-render, MGU Store), cauliflowermossgrape (MGU App Kit), bimmer-lab, pinguinooo and Hyperionism:
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-Track+ is unofficial. It is not made, approved or supported by BMW AG; BMW, iDrive and M are BMW's trademarks.
-Its layout follows BMW's M cluster; it uses no BMW artwork, logos or fonts. Readouts are for information; always follow BMW's own warnings. Set it up
-parked, and use it at your own risk.
+Track+ is unofficial and has no affiliation with BMW AG. BMW, iDrive, M and M3 are BMW trademarks. The M3 graphic is drawn in code. Always follow the car's own warnings and set up the app while parked.

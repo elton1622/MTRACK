@@ -146,6 +146,9 @@ class ClusterOut extends EventEmitter {
         };
         const fn = atlas(F.num), fl = atlas(F.lbl);
         this.fontRef = { num: fn.font, lbl: fl.font };
+        const panel = S.panelSheet();
+        const art = add('panel', cr.asset({ target, format: 'r8', w: panel.w, h: panel.h, sampling: 'bilinear' }));
+        cr.pixels(art, null, panel.data);
         // sheets (filled by sheets())
         V.EFFECTS.forEach((e) => {
             if (e.sheet) add('sheet:' + e.sheet, cr.asset({ target, format: 'r8', w: e.rect.w, h: e.rect.h, sampling: 'bilinear' }));
@@ -160,6 +163,7 @@ class ClusterOut extends EventEmitter {
             cr.uniform(ref, 'u_alive', [1]);
             cr.uniform(ref, 'u_bright', [1]);
             if (e.sheet) cr.bind(ref, 'u_sheet', this.refs['sheet:' + e.sheet]);
+            if (e.name === 'bg') cr.bind(ref, 'u_panel', art);
             if (e.atlas) cr.bind(ref, 'u_atlas', fn.asset);
             if (this.alive) cr.link(ref, 'u_alive', this.alive);
             this.enabled[e.name] = true;

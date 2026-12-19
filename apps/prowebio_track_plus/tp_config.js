@@ -39,9 +39,9 @@ const BRACKET = {
     bendX: 540, bendY: 360, top: 117, bottom: 603,
     up: { a: 40, b: 0.70, w: 40, p: 1.5 }, dn: { a: 22, b: 0.44, w: 40, p: 1.3 },
     wBend: 70,
-    tick: { major: 0.45, minor: 0.28 },          // tick lengths, in band widths, inward from the outer contour
-    numeral: { cap: 28, gap: 16 },               // gap: from the inner contour to the numeral's near edge
-    pointer: { h: 9 },                           // the red pointer bar's height
+    tick: { major: 0.52, minor: 0.33 },          // tick lengths, in band widths, inward from the outer contour
+    numeral: { cap: 27, gap: 12 },               // gap: from the inner contour to the numeral's near edge
+    pointer: { h: 10 },                           // the red pointer bar's height
     rect: { x: 500, y: 92, w: 300, h: 548 },     // the left bracket's layer (the right one is its mirror image)
 };
 
@@ -59,10 +59,10 @@ const CENTRE = {
     stack: { minX: 1044, gap: 18, w: 45, bar: 9, barGap: 6 },
     rule: { y: 429, half: 216, cap: 46 },
     speed: { cap: 57, baseline: 525, x: 960 },
-    unit: { cap: 15, baseline: 490, x: 1089 },
+    unit: { cap: 19, baseline: 486, x: 1089 },
     speed2: { cap: 48, baseline: 597, x: 960 },
     unit2: { cap: 15, baseline: 579, x: 1057 },
-    mode: { cap: 17, baseline: 141 },
+    mode: { cap: 19, baseline: 700 },
 };
 
 /**
@@ -72,9 +72,9 @@ const CENTRE = {
  */
 const GAUGE = {
     cx: 270, cy: 515, r: 138, a0: 108, a1: 205, focus: [322, 555],
-    line: 2.2, pointer: { len: 56, w: 7 }, fill: 58, zone: 9,
-    labelCap: 20,
-    rect: { x: 112, y: 436, w: 196, h: 280 },
+    line: 2.2, pointer: { len: 43, w: 9 }, fill: 54, zone: 9,
+    labelCap: 21,
+    rect: { x: 100, y: 424, w: 220, h: 292 },
     oil: { min: 50, max: 150, cold: 70, hot: 130, crit: 140 },
     fuel: { low: 0.15, reserveKm: 50 },
 };
@@ -82,21 +82,21 @@ const GAUGE = {
 /** The side blocks and the bottom row. */
 const PANELS = {
     // left: tyre pressures (bar) over temperatures (degC), front over rear
-    tyres: { icon: [336, 238, 11], header: { x: 360, bar: 247, deg: 276 }, cols: [331, 436], rows: [327, 363, 420, 456], cap: 22, divider: [300, 468, 388] },
+    tyres: { icon: [339, 255, 14], header: { x: 360, bar: 265, deg: 300 }, cols: [331, 437], rows: [337, 369, 421, 453], cap: 23, divider: [312, 456, 381] },
     // left, instead of the tyres: two readouts
     engine: { x: 312, rows: [{ label: 300, value: 340 }, { label: 404, value: 444 }], labelCap: 13, valueCap: 30, unitCap: 15 },
     // right: the odometer over a hairline, the BC page's two title lines, two rows
     bc: { odo: { x: 1396, baseline: 294 }, rule: [1393, 1698, 312], title: { x: 1465, rows: [356, 396] }, labelX: 1465, valueX: 1520, rows: [450, 501],
         labelCap: 12, valueCap: 24, unitCap: 15, titleCap: 16 },
     strip: { baseline: 704, cap: 24, unitCap: 15, rangeX: 283, clockX: 429, tempX: 1490 },
-    off: { x: 1310, baseline: 630, cap: 16 },
+    off: { x: 1190, baseline: 592, cap: 16 },
 };
 
 /** Colours, sRGB 0..1. "track" is the M cluster's: white figures, silver contours, a grey fill, red. */
 const PALETTES = {
     track: { lit: [0.93, 0.94, 0.95], litLow: [0.55, 0.57, 0.60], warn: [1.0, 0.50, 0.10], red: [0.95, 0.10, 0.09],
-        unlit: [0.062, 0.064, 0.072], unlitRed: [0.30, 0.04, 0.04], silver: [0.78, 0.80, 0.83], label: [0.58, 0.60, 0.63],
-        value: [0.94, 0.945, 0.95], cold: [0.20, 0.45, 0.95] },
+        unlit: [0.062, 0.064, 0.072], unlitRed: [0.30, 0.04, 0.04], silver: [0.78, 0.80, 0.83], label: [0.76, 0.79, 0.84],
+        value: [0.99, 0.995, 1.0], cold: [0.20, 0.45, 0.95] },
     silver: { lit: [0.80, 0.82, 0.86], litLow: [0.45, 0.47, 0.50], warn: [1.0, 0.55, 0.12], red: [0.95, 0.12, 0.10],
         unlit: [0.06, 0.062, 0.07], unlitRed: [0.26, 0.04, 0.04], silver: [0.66, 0.68, 0.72], label: [0.52, 0.54, 0.58],
         value: [0.88, 0.89, 0.91], cold: [0.25, 0.45, 0.90] },

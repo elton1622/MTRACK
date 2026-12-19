@@ -66,7 +66,8 @@ const PAGES = {
     dist: { title: 'SINCE START', sub: 'DISTANCE AND TIME', rows: ['tripKm', 'tripTime'] },
     temps: { title: 'TEMPERATURES', sub: 'ENGINE AND OUTSIDE', rows: ['coolant', 'outside'] },
 };
-const PAGE_ORDER = ['trip', 'range', 'dist', 'temps'];
+// The drive overview has four live rows instead of the two BC readouts.
+const PAGE_ORDER = ['setup', 'trip', 'range', 'dist', 'temps'];
 
 class BcPages {
     constructor() { this.list = PAGE_ORDER.slice(); this.i = 0; }
