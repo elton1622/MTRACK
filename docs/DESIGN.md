@@ -46,13 +46,13 @@ Fitted (`tp_config.BRACKET`, `tp_geom.js`):
 
 | | Photo (panel px) | Track+ |
 |---|---|---|
-| Gear | "P" 96 tall (with bloom), centred on the axis, bottom at 405 | 92 px figures, baseline 405, x 960 |
-| Setup bars | 3 bars, x 1044-1089, y 369-408 | 3 bars of 9 px, 6 px apart, 44 px long, 18 px right of the gear, bottom at 405 |
+| Gear | "P" 96 tall (with bloom), centred on the axis, bottom at 405 | 96 px figures, baseline 405, x 960 |
+| Setup bars | 3 bars, x 1044-1089, y 369-408 | 3 bars of 9 px, 6 px apart, 45 px long, starting at x 1044 with at least 18 px clearance, bottom at 405 |
 | Rule | y 429, x 752-1184, brighter ends | y 429, half length 216, 46 px ends |
-| Speed (km/h) | 57 tall (with blur), bottom at 525 | 54 px figures, baseline 525 |
-| "km/h" | x 1089, about 15 px | x 1081, 15 px label |
-| Speed (mph) | 48 tall, bottom at 597 | 44 px figures, baseline 597 (switchable) |
-| "mph" | x 1057 | x 1049 |
+| Speed (km/h) | 57 tall (with blur), bottom at 525 | 57 px figures, baseline 525 |
+| "km/h" | x 1089, about 15 px | x 1089, 15 px label |
+| Speed (mph) | 48 tall, bottom at 597 | 48 px figures, baseline 597 (switchable) |
+| "mph" | x 1057 | x 1057 |
 | Badge | "M3" at y 117-141 | the driving mode at baseline 141 (no badge) |
 
 The photo's centre column sits about 8 px right of the brackets' axis; Track+ centres it on x 960.
@@ -74,7 +74,7 @@ The photo's centre column sits about 8 px right of the brackets' axis; Track+ ce
 - **Bottom row:** a pump symbol and the range from x 283, the clock from x 429, the outside temperature from x
   1490 (the photo: 1470, moved right so BMW's gear letter at x 1380-1460 stays clear), baseline 704.
 
-The overlay of a Track+ screenshot on the mapped photo was the check for all of the above; it agrees to a few
+The original overlay of a Track+ screenshot on the mapped photo was the check for all of the above; it agrees to a few
 pixels for the brackets, the centre and both blocks.
 
 ## What Track+ does differently, and why
