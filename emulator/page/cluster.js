@@ -8,7 +8,7 @@
  *     each glyph a quad sampling the distance-field atlas
  *   - order: class (ambient, content, overlay, alert), then z, then the newer on top; only while the panel is
  *     shown or lingering
- * Under it, a stand-in for BMW's own cluster (not BMW's artwork): gauges, the right-hand BC card in slot 0x200
+ * Under it, a stand-in for BMW's own cluster (not BMW's artwork): gauges, the car's badge (a grey box), the right-hand BC card in slot 0x200
  * (the KOMBI takes it off screen while the panel shows), the bottom strip with the gear letter. Over it, the
  * telltales (the panel is under them on the car) and the hood line (the car view).
  * ?only=1 shows just the 1920 x 720 stage (screenshots); ?car=0 starts without the car view.
@@ -259,6 +259,10 @@
         const d = car ? car.sim : { speed: 0, rpm: 0, gear: 0, stage: 'P' };
         arcGauge(330, 360, 250, d.speed, 260, 'km/h', 'km/h', 13);
         arcGauge(1590, 360, 250, d.rpm, 6000, 'rpm', '1/min x1000', 6);
+        // the car's own badge (a G21 with the M Sport cluster draws its M mark here): a neutral stand-in, not BMW's art
+        ctx.fillStyle = '#000'; ctx.fillRect(840, 60, 250, 110);      // black around it, as on the car
+        ctx.fillStyle = '#3a3f48'; ctx.fillRect(945, 106, 80, 26);
+        ctx.fillStyle = '#d6dae0'; ctx.font = '600 15px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('CAR BADGE', 985, 125);
         // the map area (slot 0x100), drawn by BMW
         ctx.fillStyle = '#0c1a2c'; ctx.fillRect(700, 170, 520, 360);
         ctx.fillStyle = '#284a6e'; ctx.font = '22px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('BMW map / assist view', 960, 360);

@@ -22,6 +22,12 @@ const CAR = {
     stripY: 660,
     /** BMW's gear letter in the strip: left uncovered so BMW draws no black box over the theme */
     gearWindow: { x: 1380, y: 660, w: 80, h: 60 },
+    /**
+     * The car's own badge (on a G21 with the M Sport cluster: the M mark, level with the top numerals), drawn by the
+     * KOMBI under the panel: left open so it shows through, as the gear letter does. From a photo of the G21's own
+     * Sport display (Dec 2026); the test pattern outlines it in cyan, the settings move it.
+     */
+    badgeWindow: { x: 900, y: 90, w: 168, h: 60 },
     /** BMW's seat-belt telltale, drawn over the panel */
     belt: [587, 663, 626, 700],
 };
@@ -72,7 +78,10 @@ const CENTRE = {
 const GAUGE = {
     rail: [[142, 461], [116, 491], [116, 501], [126, 531], [136, 563], [162, 608], [183, 627],
         [192, 635], [203, 641], [215, 642]],
-    bottom: [[215, 642], [244, 642], [244, 635], [251, 632], [254, 643]],
+    // the foot, as BMW's: a thin coloured line on from the rail, the end face of a bar (an inverted V), and the bar
+    // itself running up and away from `apex`, `thick` px deep under its bright top edge, fading out over `len`
+    bottom: [[215, 642], [244, 642.5], [248, 631.5], [252, 642.5]],
+    foot: { apex: [248, 631.5], base: [252, 642.5], slope: -0.33, len: 48, thick: 10.5 },
     top: [[142, 461], [150, 465], [146, 456]],
     marks: [[[122, 519], [127, 517]], [[184, 628], [188, 623]], [[147, 577], [155, 574], [150, 581]]],
     track: [[247, 627], [215, 627], [194, 616], [177, 595], [161, 574],
@@ -87,6 +96,13 @@ const GAUGE = {
     fuel: { low: 0.15, reserveKm: 50 },
 };
 
+/**
+ * The two blue wings behind the side blocks (the left one, in px from the panel's left edge; the right one is its
+ * mirror image): tp_geom.wingDistance. `edge`: the outer contour at mid-height, bowing inward above and below it
+ * (edge + k (sqrt(a2 + dy^2) - sqrt(a2))); the top edge a shallow parabola; corners rounded by `round`.
+ */
+const WING = { edge: 169, k: 0.79, a2: 2250, midY: 360, top: 143, topK: 0.00075, topX: 598, bottom: 579, round: 42 };
+
 /** The side blocks and the bottom row. */
 const PANELS = {
     // left: tyre pressures (bar) over temperatures (degC), front over rear
@@ -96,6 +112,8 @@ const PANELS = {
     // right: the odometer over a hairline, the BC page's two title lines, two rows
     bc: { odo: { x: 1396, baseline: 294 }, rule: [1393, 1698, 312], title: { x: 1465, rows: [356, 396] }, labelX: 1465, valueX: 1520, rows: [450, 501],
         labelCap: 12, valueCap: 24, unitCap: 15, titleCap: 16 },
+    // right, the drive overview: four rows of an icon, a line of text and slanted level bars, inside the right wing
+    setup: { x: 1462, iconX: 1421, top: 231, rowH: 60, barY: 54, pitch: 82, bar: 76, barH: 4.4, rows: [268, 328, 388, 448] },
     strip: { baseline: 704, cap: 24, unitCap: 15, rangeX: 283, clockX: 429, tempX: 1490 },
     off: { x: 1190, baseline: 592, cap: 16 },
 };
@@ -156,4 +174,4 @@ const RENDERER = {
     app: 'prowebio_track_plus',
 };
 
-module.exports = { PANEL, CAR, BRACKET, SHIFT, CENTRE, GAUGE, PANELS, PALETTES, PROFILES, TIMING, FILES, RENDERER };
+module.exports = { PANEL, CAR, BRACKET, SHIFT, CENTRE, GAUGE, WING, PANELS, PALETTES, PROFILES, TIMING, FILES, RENDERER };

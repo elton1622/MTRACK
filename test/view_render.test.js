@@ -147,6 +147,56 @@ module.exports = {
         const n = v.uniforms.fuel.u_norm, e = Geo.gaugePoint(0, -1);
         assert.ok((e[0] - fp[0]) * n[0] + (e[1] - fp[1]) * n[1] > 0, 'the fill side is the empty side');
     },
+    'view: no badge of Track+\'s own; the car\'s badge shows through a window nothing else covers'() {
+        const bw = C.CAR.badgeWindow, v = build(T0);
+        assert.deepStrictEqual(v.uniforms.bg.u_badgeWin, [bw.x, bw.y, bw.w, bw.h]);
+        assert.deepStrictEqual(build(T0, { carBadge: false }).uniforms.bg.u_badgeWin, [0, 0, 0, 0]);
+        assert.deepStrictEqual(build(T0, { badgeWindowX: 920, badgeWindowY: 120 }).uniforms.bg.u_badgeWin.slice(0, 2), [920, 120]);
+        const win = { x: bw.x, y: bw.y, w: bw.w, h: bw.h };
+        V.EFFECTS.forEach((e) => { if (e.name !== 'bg') assert.ok(!overlap(e.rect, win), e.name + ' covers the car\'s badge'); });
+        V.TEXTS.forEach((t) => assert.ok(!overlap({ x: t.rect.x, y: t.baseline - t.cap, w: t.rect.w, h: t.cap }, win), t.name + ' covers the car\'s badge'));
+        // the art atlas carries no badge any more (its top left was the drawn M3)
+        const panel = S.panelSheet();
+        let ink = 0;
+        for (let y = 0; y < 40; y++) for (let x = 0; x < 134; x++) ink += panel.data[y * panel.w + x];
+        assert.strictEqual(ink, 0, 'no badge in the atlas');
+        assert.ok(!/0\.17, 0\.74, 1\.0|vec3\(1\.0, 0\.10, 0\.14\)/.test(SH.background()), 'no stripe colours in the background');
+    },
+    'wings: every level bar of the drive overview sits inside the right wing, clear of its edge'() {
+        const SU = C.PANELS.setup;
+        let worst = -1e9;
+        // three bars a row, two in the last (the shader's own counts for the car's rows)
+        for (let row = 0; row < 4; row++) for (let j = 0; j < (row === 3 ? 2 : 3); j++) [-SU.barH, SU.barH].forEach((yy) => [j * SU.pitch, j * SU.pitch + SU.bar].forEach((bx) => {
+            // a bar's corner as the background shader places it (bx = x - SU.x + y + 4)
+            worst = Math.max(worst, Geo.wingDistance(SU.x + bx - yy - 4, SU.top + SU.rowH * row + SU.barY + yy));
+        }));
+        assert.ok(worst < -8, 'the nearest bar corner is ' + (-worst).toFixed(1) + ' px inside the contour');
+        // the texts start with the bars, the icons stay clear of the right bracket
+        assert.strictEqual(V.TEXT.setup0.x, SU.x);
+        for (let y = SU.top; y < SU.top + 4 * SU.rowH; y += 10) assert.ok(SU.iconX - 19 > C.PANEL.w - Geo.bracketOuterX(y) + 12, 'icon column clear of the bracket at y ' + y);
+        // the wing's contour: its widest at mid-height, mirrored, and clear of both dials' labels
+        assert.ok(Math.abs(Geo.wingDistance(C.WING.edge, C.WING.midY)) < 0.01 && Math.abs(Geo.wingDistance(C.PANEL.w - C.WING.edge, C.WING.midY)) < 0.01);
+        ['fuel', 'oil'].forEach((k) => C.GAUGE.labels[k].forEach((l) => assert.ok(Geo.wingDistance(l[0] + l[2], l[1] - C.GAUGE.labelCap / 2) > 4, k + ' label outside the wing')));
+        assert.ok(!/mod\(bx/.test(SH.background()), 'bars placed from their index, not mod()');
+    },
+    'dials: the foot is a crisp bar from its end face, coloured, with no detached smear'() {
+        const Ft = C.GAUGE.foot, fuel = S.gaugeSheet('fuel'), oil = S.gaugeSheet('oil');
+        const at = (d, x, y) => d.sheet.data[(Math.round(y - 0.5) - d.rect.y) * d.rect.w + Math.round(x - 0.5) - d.rect.x];
+        const on = (t, across) => [Ft.apex[0] + t + 0.33 * across * 0.3, Ft.apex[1] + Ft.slope * t + across];
+        // the bright top edge near the face, the dimmer body under it, nothing above the edge or under the bar
+        let p = on(12, 1); assert.ok(at(fuel, p[0], p[1]) > 215, 'top edge ' + at(fuel, p[0], p[1]));
+        p = on(12, 6); assert.ok(at(fuel, p[0], p[1]) > 100 && at(fuel, p[0], p[1]) < 180, 'body ' + at(fuel, p[0], p[1]));
+        p = on(12, -4); assert.strictEqual(at(fuel, p[0], p[1]), 0, 'clean above the bar');
+        p = on(12, Ft.thick + 4); assert.strictEqual(at(fuel, p[0], p[1]), 0, 'clean under the bar');
+        // fading out toward the tip, gone past it
+        p = on(Ft.len * 0.8, 1); assert.ok(at(fuel, p[0], p[1]) > 10 && at(fuel, p[0], p[1]) < 140, 'fading ' + at(fuel, p[0], p[1]));
+        p = on(Ft.len + 6, 3); assert.strictEqual(at(fuel, p[0], p[1]), 0, 'gone past its tip');
+        // the oil dial's is its mirror image
+        for (let t = 4; t < Ft.len; t += 6) { p = on(t, 4); assert.strictEqual(at(oil, C.PANEL.w - p[0], p[1]), at(fuel, p[0], p[1])); }
+        // the coloured line runs level into the end face: no vertical jog in the foot's outline
+        C.GAUGE.bottom.forEach((q, i) => { if (i) assert.ok(Math.abs(q[0] - C.GAUGE.bottom[i - 1][0]) > 2, 'no vertical step at ' + q); });
+        assert.deepStrictEqual(C.GAUGE.bottom.slice(-2), [Ft.apex, Ft.base]);
+    },
     'view: BMW strip mode opens the strip and hides our row'() {
         const v = build(T0, { strip: 'bmw' });
         assert.strictEqual(v.uniforms.bg.u_strip[0], 0);

@@ -34,10 +34,12 @@ const HEAD = [
  * and the tyre symbol of the side blocks (u_lines: x0, x1, y, alpha; u_ring: cx, cy, r, alpha).
  */
 function background() {
+    const W = C.WING, SU = C.PANELS.setup;
     return HEAD + `
 uniform vec3 u_base;
 uniform vec3 u_line;
 uniform vec4 u_gearWin;
+uniform vec4 u_badgeWin;
 uniform float u_strip;
 uniform vec4 u_lines[3];
 uniform vec4 u_ring;
@@ -53,12 +55,12 @@ void main() {
     // The wings curve in towards the instruments at the lower corners.
     float x = min(p.x, 1920.0 - p.x);
     if (x < 627.0 && p.y < 606.0) {
-        float dy = p.y - 360.0;
-        float reach = sqrt(2250.0 + dy * dy) - 47.434;
-        float left = 179.0 + reach * 0.79;
-        float top = 143.0 + 0.00075 * (x - 598.0) * (x - 598.0);
-        vec2 d = vec2(left - x, max(top - p.y, p.y - 579.0));
-        float sd = length(max(d + 42.0, vec2(0.0))) + min(max(d.x, d.y) + 42.0, 0.0) - 42.0;
+        float dy = p.y - ${f(W.midY)};
+        float reach = sqrt(${f(W.a2)} + dy * dy) - ${f(Math.sqrt(W.a2))};
+        float left = ${f(W.edge)} + reach * ${f(W.k)};
+        float top = ${f(W.top)} + ${f(W.topK)} * (x - ${f(W.topX)}) * (x - ${f(W.topX)});
+        vec2 d = vec2(left - x, max(top - p.y, p.y - ${f(W.bottom)}));
+        float sd = length(max(d + ${f(W.round)}, vec2(0.0))) + min(max(d.x, d.y) + ${f(W.round)}, 0.0) - ${f(W.round)};
         float fade = 1.0 - smoothstep(448.0, 594.0, x);
         vec3 blue = vec3(0.007, 0.055, 0.112) * (1.0 + 0.62 * smoothstep(190.0, 510.0, x));
         col += fade * (blue * edge(sd) + vec3(0.13, 0.17, 0.22) * edge(abs(sd) - 0.75));
@@ -66,13 +68,6 @@ void main() {
     // Only one patch of the small art atlas is needed at any panel pixel.
     vec2 uv = vec2(0.0);
     vec3 paint = vec3(0.98);
-    if (abs(p.x - 960.0) < 66.0 && p.y > 170.0 && p.y < 208.0) {
-        uv = p - vec2(894.0, 170.0);
-        float slant = uv.x + (uv.y - 32.0) * (14.0 / 26.0);
-        if (slant < 40.0) paint = slant < 16.0 ? vec3(0.17, 0.74, 1.0) :
-            (slant < 28.0 ? vec3(0.06, 0.22, 0.68) : vec3(1.0, 0.10, 0.14));
-        paint *= 1.0 - 0.23 * smoothstep(16.0, 34.0, uv.y);
-    }
     if (u_ring.w > 0.0 && p.x < 500.0) {
         vec2 q = p - vec2((u_lines[0].x + u_lines[0].y) * 0.5, u_lines[0].z);
         vec2 a = abs(q);
@@ -92,19 +87,20 @@ void main() {
             }
         }
     }
-    if (u_setup.x >= 0.0 && p.x > 1390.0 && p.y > 231.0 && p.y < 471.0) {
-        vec2 q = p - vec2(1472.0, 231.0);
-        float row = floor(q.y / 60.0);
-        float y = mod(q.y, 60.0) - 54.0;
-        if (abs(p.x - 1431.0) < 19.0 && p.y > 248.0) uv = p - vec2(1346.0, 210.0);
+    if (u_setup.x >= 0.0 && p.x > ${f(SU.x - SU.pitch)} && p.y > ${f(SU.top)} && p.y < ${f(SU.top + 4 * SU.rowH)}) {
+        vec2 q = p - vec2(${f(SU.x)}, ${f(SU.top)});
+        float row = floor(q.y / ${f(SU.rowH)});
+        float y = mod(q.y, ${f(SU.rowH)}) - ${f(SU.barY)};
+        if (abs(p.x - ${f(SU.iconX)}) < 19.0 && p.y > ${f(SU.top + 17)}) uv = p - vec2(${f(SU.iconX - 85)}, ${f(SU.top - 21)});
         if (u_mSetup > 0.5 && row > 0.5 && uv.x > 0.0) uv.x += 60.0;
         float level = row < 0.5 ? u_setup.x : row < 1.5 ? u_setup.y : row < 2.5 ? u_setup.z : u_setup.w;
         float bx = q.x + y + 4.0;
-        float idx = floor(bx / 82.0);
+        float idx = floor(bx / ${f(SU.pitch)});
         if (idx >= 0.0 && idx < (row > (u_mSetup > 0.5 ? 1.5 : 2.5) ? 2.0 : 3.0)) {
             vec3 c = level < 0.5 ? u_line * 0.25 : u_line * 0.88;
             if (abs(idx + 1.0 - level) < 0.5) c = (u_mSetup > 0.5 || row < 1.5) ? vec3(1.0, 0.24, 0.25) : vec3(1.0);
-            col = mix(col, c, box(vec2(mod(bx, 82.0) - 38.0, y), vec2(38.0, 4.4)));
+            // the bar's own x from idx (not mod(): at a cell's edge the two can disagree by a whole pitch and light a stray pixel)
+            col = mix(col, c, box(vec2(bx - idx * ${f(SU.pitch)} - ${f(SU.bar / 2)}, y), vec2(${f(SU.bar / 2)}, ${f(SU.barH)})));
         }
     } else if (u_setup.x < 0.0 && p.x > 1380.0) {
         for (int i = 1; i < 3; i++) {
@@ -115,6 +111,12 @@ void main() {
     col = mix(col, paint, texture2D(u_panel, uv / vec2(192.0, 256.0)).r);
     float a = 1.0;
     if (u_gearWin.z > 0.0 && p.x >= u_gearWin.x && p.x < u_gearWin.x + u_gearWin.z && p.y >= u_gearWin.y && p.y < u_gearWin.y + u_gearWin.w) a = 0.0;
+    // the car's own badge shows through (Track+ draws none); the edge fades over 10 px, so Track+'s black level
+    // meets the car's black with no seam
+    if (u_badgeWin.z > 0.0) {
+        vec2 bq = max(u_badgeWin.xy - p, p - u_badgeWin.xy - u_badgeWin.zw);
+        a *= smoothstep(-10.0, 0.0, max(bq.x, bq.y));
+    }
     if (u_strip < 0.5 && p.y >= ${f(C.CAR.stripY)}) a = 0.0;
     gl_FragColor = vec4(col * u_bright, a * u_alive);
 }
@@ -373,7 +375,8 @@ void main() {
     vec4 acc = vec4(0.0);
 
     // Flat blue or red return at the bottom, red hook at the top on the oil dial.
-    float lower = smoothstep(214.0, 218.0, p.x) * smoothstep(616.0, 624.0, p.y) * (1.0 - step(${f(C.CAR.stripY)}, p.y));
+    float lower = smoothstep(214.0, 218.0, p.x) * smoothstep(-7.5, -3.5, p.y - ${f(gc.foot.apex[1])} - ${f(gc.foot.slope)} * (p.x - ${f(gc.foot.apex[0])}))
+        * (1.0 - smoothstep(645.0, 647.0, p.y));
     float upper = 1.0 - smoothstep(480.0, 486.0, p.y);
     float oil = step(0.0, u_side);
     vec3 ruby = u_red * vec3(0.78, 0.28, 0.86);
@@ -413,7 +416,8 @@ void main() {
 
 /**
  * The parked test pattern (Diagnostics): a 40 px grid, brighter every 200 px, the panel's edge, the hood line
- * as measured on an X3 (amber), BMW's bottom strip, gear window and seat-belt light (red), the centre cross.
+ * as measured on an X3 (amber), BMW's bottom strip, gear window and seat-belt light (red), the car's badge window
+ * (cyan, its default place), the centre cross.
  * Photograph it on the car to check where the glass clips the panel.
  */
 function testPattern() {
@@ -424,7 +428,7 @@ function testPattern() {
         const a = H[i - 1], b = H[i];
         hood += `    if (p.x >= ${f(a[0])} && p.x < ${f(b[0])}) hy = mix(${f(a[1])}, ${f(b[1])}, (p.x - ${f(a[0])}) / ${f(b[0] - a[0])});\n`;
     }
-    const gw = C.CAR.gearWindow, bl = C.CAR.belt;
+    const gw = C.CAR.gearWindow, bl = C.CAR.belt, bw = C.CAR.badgeWindow;
     return HEAD + `
 void main() {
     vec2 p = u_rect.xy + v_uv * u_rect.zw;
@@ -446,6 +450,8 @@ ${hood}    col = mix(col, vec3(1.0, 0.62, 0.1), 1.0 - smoothstep(1.0, 2.5, abs(p
     col = mix(col, vec3(1.0, 0.2, 0.2), gm.x * gm.y * 0.5);
     vec2 bm = step(vec2(${f(bl[0])}, ${f(bl[1])}), p) * step(p, vec2(${f(bl[2])}, ${f(bl[3])}));
     col = mix(col, vec3(1.0, 0.2, 0.2), bm.x * bm.y * 0.5);
+    vec2 cm = step(vec2(${f(bw.x)}, ${f(bw.y)}), p) * step(p, vec2(${f(bw.x + bw.w)}, ${f(bw.y + bw.h)}));
+    col = mix(col, vec3(0.2, 0.85, 1.0), cm.x * cm.y * 0.45);
     float cross = (1.0 - step(1.5, abs(p.x - 960.0))) + (1.0 - step(1.5, abs(p.y - 360.0)));
     col = mix(col, vec3(0.3, 1.0, 0.4), clamp(cross, 0.0, 1.0));
     gl_FragColor = vec4(col * u_bright, u_alive);

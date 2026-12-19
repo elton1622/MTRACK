@@ -33,19 +33,16 @@ function draw(cv, x0, y0, k, m) {
         for (let i = 0; i < 16; i++) {
             const edge = (j) => {
                 const y = 172 + j * 25;
-                const x = 186 + (Math.sqrt(2250 + (y - 360) * (y - 360)) - 47) * 0.79;
+                const x = G.wingEdgeX(y) + 7;
                 return [P(G.mirrorX(x, side), y), P(G.mirrorX(524, side), y)];
             };
             const a = edge(i), b = edge(i + 1);
             cv.quad([a[0], a[1], b[1], b[0]], '#07182c');
         }
     });
-    ['#28b9fc', '#163baa', '#f32b36'].forEach((c, i) => {
-        const x = 898 + i * 12;
-        cv.quad([P(x, 202), P(x + 14, 176), P(x + 26, 176), P(x + 12, 202)], c);
-    });
-    const badge = P(939, 202);
-    cv.text('M3', badge[0], badge[1], 38 * k, '#ffffff', { font: 'bold', literal: true });
+    // where the car's own badge shows through (Track+ draws none)
+    const bwin = m.view && m.view.uniforms.bg.u_badgeWin;
+    if (bwin && bwin[2] > 0) { const a = P(bwin[0], bwin[1]); cv.strokeRoundRect(a[0], a[1], bwin[2] * k, bwin[3] * k, 4, 1, '#ffffff30'); }
     // the rev brackets: the band in slices, the zones, the fill, the contours, ticks, numerals, the pointer
     const N = 48;
     [-1, 1].forEach((side) => {
@@ -119,7 +116,7 @@ function draw(cv, x0, y0, k, m) {
         const levels = view.uniforms.bg.u_setup;
         if (levels[0] >= 0) levels.forEach((v, i) => {
             for (let j = 0; j < (i === 3 ? 2 : 3); j++) {
-                const x = 1468 + 82 * j, y = 285 + 60 * i;
+                const SU = C.PANELS.setup, x = SU.x - 4 + SU.pitch * j, y = SU.top + SU.barY + SU.rowH * i;
                 const color = j + 1 === v ? (i < 2 ? '#ff4040' : '#ffffff') : hex(pal.silver, v ? 0.88 : 0.25);
                 cv.quad([P(x, y + 4), P(x + 8, y - 4), P(x + 84, y - 4), P(x + 76, y + 4)], color);
             }

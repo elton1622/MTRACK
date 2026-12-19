@@ -449,6 +449,43 @@
       ]
     },
     {
+      "key": "carBadge",
+      "label": "The car's own badge (shown through)",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "badgeWindowX",
+      "label": "Badge window position (x)",
+      "type": "number",
+      "default": 900,
+      "steps": [
+        860,
+        880,
+        900,
+        920,
+        940
+      ]
+    },
+    {
+      "key": "badgeWindowY",
+      "label": "Badge window position (y)",
+      "type": "number",
+      "default": 90,
+      "steps": [
+        60,
+        70,
+        80,
+        90,
+        100,
+        110,
+        120,
+        140,
+        160,
+        180
+      ]
+    },
+    {
       "key": "clock24",
       "label": "24-hour clock",
       "type": "bool",

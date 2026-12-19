@@ -77,7 +77,7 @@ BCP.rows.forEach((y, i) => {
     BC_TEXTS.push(T(id + 'Unit', 'lbl', BCP.unitCap, y, BCP.valueX + 80, 'left', 110, 0.5, 10));
 });
 // Four lines in the right wing, including a separate icon column and level bars.
-const SETUP_TEXTS = [268, 328, 388, 448].map((y, i) => T('setup' + i, 'lbl', 20, y, 1472, 'left', 252, 0.3, 21));
+const SETUP_TEXTS = P.setup.rows.map((y, i) => T('setup' + i, 'lbl', 20, y, P.setup.x, 'left', 252, 0.3, 21));
 const STRIP_TEXTS = [
     T('mode', 'lbl', CE.mode.cap, CE.mode.baseline, 960, 'center', 420, 1, 20),
     T('range', 'lbl', ST.cap, ST.baseline, ST.rangeX, 'left', 110, 0, 5),
@@ -157,6 +157,7 @@ function build(input) {
     const tyres = (get('leftBlock') || 'tyres') === 'tyres';
 
     // background: black, BMW's gear letter open, the side blocks' hairlines and the tyre symbol
+    const bw = C.CAR.badgeWindow;
     const gw = C.CAR.gearWindow, gx = num(get('gearWindowX')) && get('gearWindowX') > 0 ? get('gearWindowX') : gw.x;
     const strip = get('strip') !== 'bmw';
     const r = BCP.rule;
@@ -168,6 +169,8 @@ function build(input) {
     U.bg = {
         u_rect: [0, 0, C.PANEL.w, C.PANEL.h], u_bright: [bright], u_base: [black, black, black * 1.15],
         u_line: pal.silver, u_gearWin: strip ? [gx, gw.y, gw.w, gw.h] : [0, 0, 0, 0], u_strip: [strip ? 1 : 0],
+        u_badgeWin: get('carBadge') === false ? [0, 0, 0, 0] : [num(get('badgeWindowX')) ? get('badgeWindowX') : bw.x,
+            num(get('badgeWindowY')) ? get('badgeWindowY') : bw.y, bw.w, bw.h],
         u_lines: [TY.divider[0], TY.divider[1], TY.divider[2], tyres ? 0.82 : 0,
             r[0], r[1] - 52, r[2], 0.42, r[1] - 44, r[1], r[2], 0.85],
         u_ring: [TY.icon[0], TY.icon[1], TY.icon[2], tyres ? 0.75 : 0],

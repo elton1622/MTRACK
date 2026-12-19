@@ -12,6 +12,14 @@ refused part of the theme".
   theme only while the layer is in error, and everything is judged afresh after a reconnect.
 - **Home** shows which layer the cluster refused and the service's own words under the reason, and Diagnostics keeps
   every error.
+- **No drawn M3 badge:** the background leaves a window where the car's own badge shows through (the G21's M mark,
+  measured from a photo of its own display), as BMW's gear letter does; settings for its position and to close it;
+  outlined in cyan on the test pattern.
+- **Design fixes** (checked against the 2021 M3 TRACK photo): the drive overview's level bars ran past the right
+  wing's curved edge: the block sits 10 px further in and both wings are 10 px wider, so every bar is at least 10 px
+  inside; the dials' lower end was a stepped line with a detached blur: it is now BMW's foot, a thin coloured line
+  into the end face of a crisp bar with a bright top edge that fades out, the outer hairline staying white; a stray
+  pixel after the last row's bars is gone.
 - **Emulator:** a fault that makes every text layer refuse its glyphs once, and a scenario that checks Track+ keeps
   showing through it (it failed with 0.1.0 exactly as the car did).
 

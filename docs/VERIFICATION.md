@@ -47,7 +47,9 @@ the cluster with a phone. Write down what Diagnostics says at each step.
    letter sits in the red box at the bottom right; and where the seat-belt light lands. If BMW's letter is
    elsewhere, set Appearance → *BMW gear letter position* (or *Bottom row → BMW's own bottom row*) and report
    the photo.
-4. **Theme in SPORT.** Press SPORT. Within about 1.5 s Track+ shows. Check: the red pointers ride the revs on both brackets
+4. **Theme in SPORT.** Press SPORT. Within about 1.5 s Track+ shows. Check that the car's own badge shows whole
+   in its window above the gear (the cyan box on the test pattern); if it is cut, move it with Appearance →
+   *Badge window position*. Check: the red pointers ride the revs on both brackets
    (blip the throttle gently), the gear reads P, the speed 0, fuel and oil gauges, panels, clock, outside
    temperature, range.
 5. **Driving modes.** Press COMFORT: BMW's cluster within about 3 s, BMW's BC card back. ECO PRO: BMW's.

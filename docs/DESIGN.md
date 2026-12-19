@@ -8,11 +8,11 @@ and what Track+ deliberately does differently.
 
 The [2021 M3 Competition review](https://www.whichcar.com.au/reviews/2021-bmw-m3-competition-review) has a [straight-on TRACK photograph](https://media.whichcar.com.au/uploads/2025/02/c1b31f99-EDewar_210314-0387-scaled.jpg). The visible TRACK label distinguishes this view. The camera, binnacle and reflections affect the photo. The images here show the flat 1920 × 720 panel.
 
-![TRACK photo comparison frame](../screenshots/TrackPlus-M3-Track.png)
+![Engine off, as in the TRACK photo](../screenshots/19-engine-off.png)
 
 The comparison frame uses `V.build(require('./test/track_reference')())` from the repository root. Values such as RPM and fuel are estimates for the photographed state. Only the fixture supplies the M setup channels. The app does not draw the factory DSC, seat-belt or other telltales.
 
-The two blue wings frame the tyre cross and four-row drive overview. The M3 badge, wheel, car and system symbols share a 192 × 256 one-channel mask. The ten wide numerals are generated into spare space in the existing numeric distance-field texture. The gear and speed shader selects six fixed glyph cells to keep the first digit visible across graphics drivers.
+The two blue wings frame the tyre cross and four-row drive overview. The wheel, car and system symbols share a 192 × 256 one-channel mask. Track+ draws no badge: the background leaves a window (`CAR.badgeWindow`, x 900-1068, y 90-150 by default) where the car's own badge shows through, as BMW's gear letter does in the bottom row. The ten wide numerals are generated into spare space in the existing numeric distance-field texture. The gear and speed shader selects six fixed glyph cells to keep the first digit visible across graphics drivers.
 
 ## Earlier geometry source
 
@@ -63,7 +63,7 @@ Fitted (`tp_config.BRACKET`, `tp_geom.js`):
 | "km/h" | x 1089, about 15 px | x 1089, 19 px label |
 | Speed (mph) | 48 tall, bottom at 597 | 48 px figures, baseline 597 (switchable) |
 | "mph" | x 1057 | x 1057 |
-| Badge | "M3" at y 117-141 | M3 graphic at y 176–202 in the TRACK layout |
+| Badge | "M3" at y 117-141 | none of Track+'s: a window where the car draws its own badge (G21 photo: the M mark at about x 945-1024, y 104-134) |
 
 The photo's centre column sits about 8 px right of the brackets' axis; Track+ centres it on x 960.
 
@@ -99,3 +99,27 @@ The photo's centre column sits about 8 px right of the brackets' axis; Track+ ce
 - **The mph line** is off by default. The main speed always uses km/h.
 - **Shift lights** across the top are Track+'s own (the M cluster has none in this view); dark until they light.
 - A pixel match cannot be verified from an angled photograph. Check the visible area and instrument positions with the parked test pattern on the target cluster.
+
+## The car's own badge
+
+A G21 with the M Sport cluster draws its M mark at the top centre of its Sport display, level with the top numerals
+(photo of the G21's own display, December 2026: about x 945-1024, y 104-134 in panel pixels, from the bottom row's
+clock, range and temperature for the horizontal scale, the strip and the hood's top edge for the vertical one; the
+camera looked down at about 30°, hence the two scales). Track+ draws no badge of its own. Its background leaves the
+window x 900-1068, y 90-150 open (alpha 0, fading in over 10 px at its edge so no seam shows), so the KOMBI's drawing under the panel shows there, the way the bottom
+row's gear letter does. Nothing else of Track+'s covers the window (a test checks it). The test pattern outlines it in
+cyan; *Appearance → Badge window position* moves it, *The car's own badge* closes it (black).
+
+## The wings and the dials' feet (0.1.1)
+
+Two details corrected against the 2021 M3 TRACK photograph:
+
+- **Wings.** On BMW's cluster the drive overview's level bars end just inside the right wing's contour. Track+'s ran
+  a few pixels past it. The overview now starts at x 1462 (`PANELS.setup`) and the wings' outer contour is 10 px
+  further out (`WING.edge` 169), so the nearest bar corner is 10 px inside (`tp_geom.wingDistance`, which is the
+  background shader's own formula; a test holds the margin).
+- **Feet.** Past the white rail BMW's dial continues as a thin coloured line (red on the fuel dial, blue on the oil
+  dial), rises through the end face of a bar (an inverted V) and runs up and away as that bar: a bright top edge
+  over a dimmer body, fading out. Track+ drew a stepped line and a blurred streak beside it. It now draws the bar
+  itself (`GAUGE.foot`, `tp_sheets.gaugeFoot`): 48 px long, 10.5 px deep, slope -0.33, crisp on every side, with the
+  outer hairline under it left white.

@@ -165,6 +165,19 @@ function gaugeDir(s, side) {
     return [(side > 0 ? -1 : 1) * Math.cos(a), Math.sin(a)];
 }
 
+/* ---- the wings ------------------------------------------------------------------------------------------- */
+
+const W = C.WING;
+/** The wing's outer contour (px from the panel's nearer side edge) at y, before the corners' rounding. */
+function wingEdgeX(y) { const dy = y - W.midY; return W.edge + W.k * (Math.sqrt(W.a2 + dy * dy) - Math.sqrt(W.a2)); }
+/** Signed distance (about px, negative inside) from a panel point to the nearer wing's contour: the shader's. */
+function wingDistance(px, py) {
+    const x = Math.min(px, C.PANEL.w - px);
+    const dx = wingEdgeX(py) - x, dv = Math.max(W.top + W.topK * (x - W.topX) * (x - W.topX) - py, py - W.bottom);
+    const qx = Math.max(dx + W.round, 0), qy = Math.max(dv + W.round, 0);
+    return Math.sqrt(qx * qx + qy * qy) + Math.min(Math.max(dx, dv) + W.round, 0) - W.round;
+}
+
 /**
  * The shift lights: perSide segments each side, lit from the outside in. Each segment is a slanted
  * parallelogram on a gentle curve; i = 0 is the outermost. Returns its four corners (panel px).
@@ -196,5 +209,6 @@ function visibleRect(r) {
 module.exports = {
     RAD, hoodY, mirrorX,
     bracketOuterX, bracketWidth, bracketInnerX, bracketU, bracketS, bracketY, bracketLen, bracketFit, fitS, scaleMarks,
+    wingEdgeX, wingDistance,
     gaugeCurve, gaugeAngle, gaugePoint, gaugeDir, shiftSegment, visibleRect,
 };

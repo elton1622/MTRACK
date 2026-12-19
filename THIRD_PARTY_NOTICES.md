@@ -39,5 +39,6 @@ artwork, fonts or logos, and includes no BMW code (the head unit supplies its ow
 
 BMW, M and iDrive are trademarks of BMW AG. Track+ is not made, endorsed or supported by BMW. Its layout follows
 the arrangement of BMW's own M cluster ("large bracket" view), traced from public product photos
-([docs/DESIGN.md](docs/DESIGN.md)); it contains no BMW software, artwork, logos or typefaces: every shape is drawn by
+([docs/DESIGN.md](docs/DESIGN.md)); it contains no BMW software, artwork, logos or typefaces (the badge above the gear is the car's own, drawn by the
+KOMBI and seen through a window Track+ leaves open): every shape is drawn by
 Track+'s own shaders and the figures use the open Saira typeface.

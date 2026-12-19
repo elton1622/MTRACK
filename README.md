@@ -5,7 +5,7 @@
 <p align="center"><b>An M Track-inspired digital instrument cluster for BMW iDrive 7, by Prowebio.</b><br>
 An MGU Store app for the KOMBI4 live-cockpit cluster (1920 × 720), built for a G21 320d.</p>
 
-<p align="center"><img src="screenshots/TrackPlus-M3-Sport.png" width="100%" alt="Track+ in SPORT during a pull in 3rd gear"></p>
+<p align="center"><img src="screenshots/01-sport-pull.png" width="100%" alt="Track+ in SPORT during a pull in 3rd gear"></p>
 
 > **Development build for bench testing.** The TRACK revision has been rendered on Mesa with simulated values. It still needs verification on a parked car. Read [docs/VERIFICATION.md](docs/VERIFICATION.md) and [docs/SAFETY.md](docs/SAFETY.md) before installation.
 
@@ -33,19 +33,24 @@ from photos of the real cluster ([docs/DESIGN.md](docs/DESIGN.md)) and redrawn b
 - **Range, clock and outside temperature** along the bottom, BMW's gear letter left uncovered there.
 - **Shift lights** across the top, dark until they light: amber to red from the outside in, all red at the shift
   point (flashing), the gear turns red.
-- **The driving mode** in the Track+ bottom strip and a drawn M3 badge above the gear, and **DEMO** whenever simulated values are shown.
+- **The driving mode** in the Track+ bottom strip, and **DEMO** whenever simulated values are shown.
+- **The car's own badge** above the gear: Track+ draws no badge; it leaves a window open where the car draws its own
+  (on a G21 with the M Sport cluster, its M mark), as it does for BMW's gear letter. Position and on/off in Appearance.
 
-### M3 reference frame
+### Engine off, in P
 
-![Offline M3 TRACK frame](screenshots/TrackPlus-M3-Track.png)
+![Ignition on, engine off](screenshots/19-engine-off.png)
 
-The [2021 M3 Competition photo](https://media.whichcar.com.au/uploads/2025/02/c1b31f99-EDewar_210314-0387-scaled.jpg) shows individual engine, damper, steering and brake settings. Only the [offline fixture](test/track_reference.js) supplies those values. The G21 uses its own RPM profile, selector, drive mode and telemetry as in the first image. No vehicle modes or safety systems are changed.
+The state of the M3 reference photo: both pointers at 0, OFF beside the right bracket. The [offline fixture](test/track_reference.js)
+for the 2021 M3 Competition photo (individual engine, damper, steering and brake settings) is used by the tests only;
+the G21 uses its own RPM profile, selector, drive mode and telemetry. The grey "CAR BADGE" box is the emulator's
+stand-in for the car's own badge, seen through Track+'s window.
 
-### G21 trip page
+### G21 BC page
 
-![G21 with BC trip average](screenshots/TrackPlus-M3-BC.png)
+![G21 with a BC page](screenshots/06-bc-page-range.png)
 
-These frames use the app's shaders and distance fields at 1920 × 720, with simulated inputs and text drawn by the app's sheet rasterizer. The [older scenario report](screenshots/REPORT.md) predates the TRACK graphics update.
+These frames are the app itself drawing through the emulated cluster-render at 1920 × 720, with simulated inputs; every scenario is in [screenshots/REPORT.md](screenshots/REPORT.md).
 
 ## Diesel and petrol
 

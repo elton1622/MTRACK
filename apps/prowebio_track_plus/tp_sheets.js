@@ -107,6 +107,31 @@ function gaugeSweep(sh, r, side) {
     }
 }
 
+/**
+ * The dial's foot past the coloured line: a bar running up and away from its end face (GAUGE.foot), crisp on all
+ * sides, with a bright top edge over a dimmer body, fading out toward its tip. Left-dial coordinates, mirrored for
+ * the right dial.
+ */
+function gaugeFoot(sh, r, side) {
+    const Ft = C.GAUGE.foot, A = Ft.apex, B = Ft.base;
+    const n = Math.sqrt(1 + Ft.slope * Ft.slope), ux = 1 / n, uy = Ft.slope / n;      // along the bar
+    const fx = B[0] - A[0], fy = B[1] - A[1], fl = Math.sqrt(fx * fx + fy * fy);       // down its end face
+    const clamp = (v) => Math.min(1, Math.max(0, v)), smooth = (t) => t * t * (3 - 2 * t);
+    const aa = (d) => clamp(d + 0.5);
+    for (let y = Math.floor(A[1] + Ft.slope * Ft.len) - 2; y <= Math.ceil(B[1]) + 2; y++) {
+        for (let x = Math.floor(A[0]) - 2; x <= Math.ceil(B[0] + Ft.len) + 2; x++) {
+            const rx = x + 0.5 - A[0], ry = y + 0.5 - A[1];
+            const along = rx * ux + ry * uy, across = ry * ux - rx * uy;                // across: below the top edge
+            const face = (fy * rx - fx * ry) / fl;                                      // right of the end face
+            const cover = aa(across) * aa(Ft.thick - across) * aa(face) * (1 - smooth(clamp((along - 0.3 * Ft.len) / (0.7 * Ft.len))));
+            if (cover <= 0) continue;
+            const level = Math.max(1 - smooth(clamp((across - 1.4) / 1.6)), 0.66 - 0.30 * clamp(across / Ft.thick));
+            const px = side < 0 ? x : C.PANEL.w - 1 - x;
+            sh.plot(px - r.x, y - r.y, cover * level);
+        }
+    }
+}
+
 /** Fixed centres on the inside of the scale. The centre number sits above the half tick. */
 function gaugeLabelPos(s, side) {
     const a = C.GAUGE.labels[side > 0 ? 'oil' : 'fuel'];
@@ -142,8 +167,8 @@ function gaugeSheet(kind) {
         };
         tip(155, 574, -0.22, 3, 0.89);
         tip(150, 464, -0.075, 3, 0.77);
-        tip(251, 636, -0.32, 6, 0.8);
     }
+    gaugeFoot(sh, r, side);
     const labels = C.GAUGE.numbers[kind];
     labels.forEach((v, i) => {
         const p = gaugeLabelPos(i / 2, side), y = p[1] + cap / 2;
@@ -174,18 +199,7 @@ function gaugeSheet(kind) {
  */
 function panelSheet() {
     const sh = new Sheet(192, 256);
-    // M3 wordmark. Keep the 3 separate from the sloping M stems.
-    for (let j = 0; j < 3; j++) {
-        const x = 4 + j * 12;
-        sh.fill([[x, 32], [x + 14, 6], [x + 25.5, 6], [x + 11.5, 32]]);
-    }
-    sh.fill([[40, 32], [54, 6], [66, 6], [52, 32]]);
-    sh.fill([[54, 6], [66, 6], [66, 32], [55, 32]]);
-    sh.fill([[55, 32], [71, 6], [82, 6], [66, 32]]);
-    sh.fill([[72, 6], [83, 6], [83, 32], [72, 32]]);
-    [[88, 6, 117, 12], [100, 16, 117, 22], [88, 26, 117, 32], [116, 6, 127, 32]].forEach((q) => {
-        sh.fill([[q[0], q[1]], [q[2], q[1]], [q[2], q[3]], [q[0], q[3]]]);
-    });
+    // (The top 132 x 38 is free: the badge is the car's own, shown through the background's window.)
     // Wheel and plan view of the car between the four tyre readings.
     sh.ring(22, 62, 13, 3.8);
     sh.disc(22, 62, 4);
