@@ -1,4 +1,4 @@
-# Track+ (`prowebio_track_plus`) 0.1.0
+# Track+ (`prowebio_track_plus`) 0.1.1
 
 <img src="icon.png" width="72" align="left" alt="Track+ icon">
 

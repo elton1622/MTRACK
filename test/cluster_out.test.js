@@ -115,7 +115,18 @@ module.exports = {
         c.texts = true; c.emit('ready');
         c.emit('layer', out.refs.mode, 'error', 'the renderer refused 3 glyphs');
         assert.strictEqual(out.state().layerError, '');
-        c.emit('layer', out.refs.revL, 'error', 'shader');
-        assert.ok(/revL/.test(out.state().layerError));
+        // every text layer, whatever its name (the tyre block, mph, OFF, the odometer ...)
+        V.TEXTS.forEach((t) => c.emit('layer', out.refs[t.name], 'error', 'the renderer refused 2 glyphs'));
+        assert.strictEqual(out.state().layerError, '', 'a text layer in error is never critical');
+        c.emit('refused', 'layer', out.refs.speed2, 'too many layers');
+        assert.strictEqual(out.state().layerError, '', 'a refused text layer is a missing label');
+        c.emit('layer', out.refs.revL, 'error', 'effect did not compile');
+        assert.ok(/^revL: effect did not compile$/.test(out.state().layerError), out.state().layerError);
+        c.emit('layer', out.refs.revL, 'shown');
+        assert.strictEqual(out.state().layerError, '', 'cleared when the layer recovers');
+        c.emit('refused', 'bind', out.refs.bg, 'the shader has no sampler u_panel');
+        assert.ok(/^bg: the shader has no sampler/.test(out.state().layerError));
+        c.emit('disconnected');
+        assert.strictEqual(out.state().layerError, '', 'judged afresh after the client reconnects');
     },
 };

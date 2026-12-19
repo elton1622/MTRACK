@@ -57,6 +57,7 @@ const SCENARIOS = [
     ['mode-lost', [{ action: 'lose', value: 'mode', on: true }, wait(1500)], { showing: true }, null, 'Drive-mode signal lost: the last value is kept (a car that never sends one uses the fallback)'],
     ['bmw-holds-panel', [{ action: 'fault', value: 'stock', on: true }, wait(2500)], { showing: false, reason: 'held' }, null, 'BMW takes slot 0x203 (pop-up, speech dialog): Track+ backs off 10 s'],
     ['warning-lock', [{ action: 'fault', value: 'lock', on: true }, wait(2000)], { showing: false }, null, 'A KOMBI warning lock takes the panel off: Track+ waits'],
+    ['text-glyphs', [{ action: 'fault', value: 'glyphs', on: true }, wait(1800)], { showing: true }, null, 'The renderer refuses every text layer\'s glyphs once (each in error until its string changes): missing labels, never a reason to give up the theme'],
     ['renderer-restart', [{ action: 'fault', value: 'restart' }, wait(6500)], { showing: true }, '13-after-renderer-restart.png', 'cluster-render restarts: the client reconnects, rebuilds every layer and shows again'],
     ['quarantine', [{ action: 'fault', value: 'quarantine', on: true }, wait(3000)], { showing: false }, null, 'Loss-guard quarantine: nothing shown until the next ignition cycle'],
     ['kill-file', [{ action: 'kill', on: true }, wait(2500)], { showing: false, reason: 'kill' }, null, 'DISABLE file in the data folder: connection closed, every layer dropped'],

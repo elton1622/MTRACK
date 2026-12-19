@@ -13,7 +13,7 @@ const C = require('./tp_config');
 const M = require('./tp_modes');
 const Gd = require('./tp_guard');
 const Pv = require('./tp_preview');
-const pkg = { version: '0.1.0' };
+const pkg = { version: '0.1.1' };
 
 const W = 1600, H = 520;
 const COL = {
@@ -189,6 +189,8 @@ class Page {
         const on = st && st.showing;
         cv.text(on ? 'Track+ is showing' : this.get('enabled') === false ? 'Track+ is off' : 'BMW cluster', CX + 24, 130, 34, on ? '#ffffff' : COL.text, { font: 'bold', literal: true });
         cv.text(st ? st.reasonText : 'The engine did not start: see Diagnostics', CX + 24, 166, 17, on ? COL.green : COL.dim, { literal: true });
+        // which layer and the service's own words, so a photo of this page says what to fix
+        if (st && st.reasonDetail) cv.text(String(st.reasonDetail).slice(0, 72), CX + 24, 186, 13, COL.accentHi, { literal: true });
         const mode = st && st.mode ? M.LABEL[st.mode] : 'No driving mode from the car';
         const th = st ? (st.theme === 'trackplus' ? 'Track+' : 'BMW cluster') : '';
         cv.text(mode + (st && st.mode ? '  \u00b7  ' + th : ''), CX + 24, 204, 19, COL.accentHi, { font: 'bold', literal: true });

@@ -1,5 +1,20 @@
 # Changelog
 
+## Track+ 0.1.1 (2026-12-19)
+
+First car test (G21, cluster-render 0.10.0): the centre screen worked, but the cluster stayed BMW's with "The cluster
+refused part of the theme".
+
+- **Fixed:** a text layer in error (the KOMBI refusing its glyphs, which the service clears at the next string or
+  style) was treated as a refused theme. The list that tells text layers from effect layers predated the M layout's
+  new labels (mph, OFF, tyres, odometer, setup rows, the bottom row's units), and the error was never cleared. Now a
+  text layer's error is a missing label, never a reason to give up the theme; an effect layer's error releases the
+  theme only while the layer is in error, and everything is judged afresh after a reconnect.
+- **Home** shows which layer the cluster refused and the service's own words under the reason, and Diagnostics keeps
+  every error.
+- **Emulator:** a fault that makes every text layer refuse its glyphs once, and a scenario that checks Track+ keeps
+  showing through it (it failed with 0.1.0 exactly as the car did).
+
 ## Track+ 0.1.0 (2026-12-19), first version, for parked testing
 
 Not yet run on a car. See [docs/VERIFICATION.md](docs/VERIFICATION.md) for what the emulator proved and the

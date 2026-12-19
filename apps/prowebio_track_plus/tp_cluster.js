@@ -34,6 +34,10 @@ const sameNums = (a, b) => {
     return true;
 };
 /** Uniform type for an array uniform (u_dst / u_src are vec4[6]). */
+/** Text layer names: their errors are not critical (see the 'layer' event). */
+const TEXT_NAMES = {};
+V.TEXTS.forEach((t) => { TEXT_NAMES[t.name] = true; });
+
 const ARRAY_TYPE = { u_dst: 'vec4', u_src: 'vec4', u_lines: 'vec4' };
 
 class ClusterOut extends EventEmitter {
@@ -51,6 +55,8 @@ class ClusterOut extends EventEmitter {
         this.target = 'idle'; this.holder = ''; this.targetReason = '';
         this.quarantine = '';
         this.layerError = '';
+        this.effectErrors = {};  // effect layer name -> the service's reason, while it is in error
+        this.refusal = '';       // an op the service refused for an effect layer, an asset or a font (until reconnect)
         this.errors = [];
         this.features = {};
         this.budget = null;
@@ -87,16 +93,25 @@ class ClusterOut extends EventEmitter {
         });
         cr.on('disconnected', () => {
             this.link = 'connecting'; this.target = 'idle'; this.connectAt = this.now();
+            // the client makes every layer again: their errors and refusals are judged afresh
+            this.effectErrors = {}; this.refusal = ''; this._layerError();
             this.log.warn('cluster-render connection lost: reconnecting');
             this.emit('change');
         });
         cr.on('layer', (ref, state, reason) => {
             const name = this.names[ref] || String(ref);
+            const was = this.layerStates[name];
             this.layerStates[name] = { state, reason: reason || '' };
             if (state === 'error') {
-                this._err('layer ' + name, reason || 'refused by the renderer');
-                if (!/^(text:|l\d|r\d|mode|demo|unit|title|clock|temp|range)/.test(name)) this.layerError = name + ': ' + (reason || 'error');
+                if (!was || was.state !== 'error' || was.reason !== (reason || '')) this._err('layer ' + name, reason || 'refused by the renderer');
+                // a text layer in error is hidden by the service until its string or style changes (a refused glyph
+                // write): a missing label, never a reason to give up the theme. An effect layer in error is.
+                if (!TEXT_NAMES[name]) this.effectErrors[name] = reason || 'error';
+            } else if (this.effectErrors[name]) {
+                delete this.effectErrors[name];
+                this.log.info('cluster-render: layer ' + name + ' recovered (' + state + ')');
             }
+            this._layerError();
             this.emit('change');
         });
         cr.on('target', (name, state, holder, reason) => {
@@ -110,7 +125,11 @@ class ClusterOut extends EventEmitter {
             const name = this.names[ref] || '';
             this._err(op + (name ? ' ' + name : ''), reason);
             if (/not supported on this car/.test(reason || '')) this.link = 'unsupported';
-            if ((op === 'layer' || op === 'bind' || op === 'asset' || op === 'uniform') && name && !/^text:/.test(name)) this.layerError = name + ': ' + reason;
+            // an effect layer, its sheet or a font the service would not make: the theme would be incomplete
+            if ((op === 'layer' || op === 'bind' || op === 'asset' || op === 'uniform' || op === 'font') && name && !TEXT_NAMES[name]) {
+                this.refusal = name + ': ' + (reason || op + ' refused');
+                this._layerError();
+            }
             this.emit('change');
         });
         this._build();
@@ -124,6 +143,12 @@ class ClusterOut extends EventEmitter {
         this.reset();
         this.errors = errs;
         this.emit('change');
+    }
+
+    /** The first effect layer in error, or a refusal: the guard's layerError (cleared when the layer recovers). */
+    _layerError() {
+        const k = Object.keys(this.effectErrors);
+        this.layerError = this.refusal || (k.length ? k[0] + ': ' + this.effectErrors[k[0]] : '');
     }
 
     _err(what, reason) {

@@ -368,6 +368,7 @@ class Engine extends EventEmitter {
         const sigs = this.sig ? this.sig.status() : {};
         return {
             showing: d.show, reason: d.reason, reasonText: Gd.REASONS[d.reason] || d.reason,
+            reasonDetail: d.reason === 'layerError' && o ? o.layerError : '',
             mode: this.tele.get('mode'), theme: M.themeFor(this.tele.get('mode'), this.get).theme,
             demo: !!this.demo, test: this.test, restore: this.restoreOn, parked: this._parked(),
             renderer: o, signals: sigs,

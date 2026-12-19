@@ -15,7 +15,8 @@
  *   const cr = new FakeClusterRender(socketPath, { log });
  *   cr.on('scene', fn)     a client's state changed (the page redraws)
  *   cr.snapshot()          everything a viewer needs; cr.assetPixels(cid, ref) the bytes of an asset
- *   cr.fault(name, on)     'stock' | 'lock' | 'restart' | 'quarantine'
+ *   cr.fault(name, on)     'stock' | 'lock' | 'restart' | 'quarantine' | 'glyphs' (once: every text layer with a
+ *                          string refuses its glyphs, as the KOMBI can: in error until its string or style changes)
  *   cr.shaderError(cid, ref, reason)   from the page's compiler
  */
 const net = require('net');
@@ -216,8 +217,10 @@ class FakeClusterRender extends EventEmitter {
                 if (!l || l.kind !== 'text') return this._refuse(c, m, 'no such text layer');
                 if (m.text !== undefined) {
                     if (Buffer.byteLength(String(m.text), 'utf8') > 1024) return this._refuse(c, m, 'text is at most 1024 bytes of UTF-8');
+                    if (String(m.text) !== l.text) delete l.glyphError;    // a new string is written again
                     l.text = String(m.text);
                 }
+                if (m.color !== undefined || m.size !== undefined) delete l.glyphError;
                 ['align', 'spacing', 'size'].forEach((k) => { if (m[k] !== undefined) l[k] = m[k]; });
                 if (m.color !== undefined) l.color = String(m.color).split(' ').map(Number);
                 break;
@@ -280,6 +283,10 @@ class FakeClusterRender extends EventEmitter {
             this.clients.forEach((c) => c.sock.destroy());
             this.panel = { state: 'idle', holder: '', reason: '', since: Date.now(), lingerUntil: 0 };
             setTimeout(() => { this.faults.down = false; this._scene(); }, 2000);
+        } else if (name === 'glyphs') {
+            if (on) this.clients.forEach((c) => c.layers.forEach((l) => {
+                if (l.kind === 'text' && l.text) l.glyphError = 'the renderer refused ' + Array.from(l.text).length + ' glyphs';
+            }));
         } else this.faults[name] = !!on;
         if (name === 'quarantine' && on) this.clients.forEach((c) => c.sock.destroy());
         this._scene();
@@ -311,6 +318,7 @@ class FakeClusterRender extends EventEmitter {
         this.clients.forEach((c) => c.layers.forEach((l) => {
             let st, why = '';
             if (l.error) st = 'error';
+            else if (l.glyphError) { st = 'error'; why = l.glyphError; }
             else if (!l.visible) st = 'hidden';
             else if (!this._ready(c, l)) { st = 'stalled'; why = 'an asset it samples is not written yet'; }
             else if (p.state === 'shown' || p.state === 'lingering') st = 'shown';
