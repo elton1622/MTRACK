@@ -194,7 +194,7 @@ function build(input) {
     cellList.forEach((c) => { (c ? c.dst : [0, 0, 0, 0]).forEach((v) => dst.push(Math.round(v * 100) / 100)); (c ? c.src : [0, 0, 0, 0]).forEach((v) => src.push(Math.round(v * 1e5) / 1e5)); });
     const aaOf = (k) => clamp(0.5 / (F.num.sdf * 2 * k) * 1.3, 0.004, 0.25);
     const gearRed = lightsOn && get('gearFlash') !== false;
-    const stackX = Math.round(Math.max(CE.gear.x + 30, big.x0 + big.w + CE.stack.gap));
+    const stackX = Math.round(Math.max(CE.stack.minX, big.x0 + big.w + CE.stack.gap));
     U.centre = {
         u_rect: [CE.rect.x, CE.rect.y, CE.rect.w, CE.rect.h], u_bright: [bright],
         u_dst: dst, u_src: src, u_gearCol: gearRed ? pal.red : pal.value, u_stageCol: pal.silver, u_speedCol: pal.value,
