@@ -13,7 +13,7 @@ const C = require('./tp_config');
 const M = require('./tp_modes');
 const Gd = require('./tp_guard');
 const Pv = require('./tp_preview');
-const pkg = { version: '0.1.1' };
+const pkg = { version: '0.1.2' };
 
 const W = 1600, H = 520;
 const COL = {

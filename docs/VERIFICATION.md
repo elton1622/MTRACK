@@ -1,6 +1,6 @@
 # What is verified, and the parked car test
 
-Track+ 0.1.0 ran on a car once: the centre screen worked, the cluster did not show (fixed in 0.1.1, see CHANGELOG.md). **0.1.1 has not run on a car yet.** Everything below marked *emulator* was tested on a computer with the
+Track+ 0.1.0 ran on a car once: the centre screen worked, the cluster did not show (fixed in 0.1.1, see CHANGELOG.md). **0.1.2 has not run on a car yet.** Everything below marked *emulator* was tested on a computer with the
 app built exactly as the Store builds it, running on Node 8.16.2 (the head unit's version) in the MGU App Kit's
 stub head unit, against a stand-in for cluster-render and simulated signals. Everything marked *car* still needs
 the parked test below.

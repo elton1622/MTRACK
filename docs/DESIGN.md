@@ -110,7 +110,7 @@ window x 900-1068, y 90-150 open (alpha 0, fading in over 10 px at its edge so n
 row's gear letter does. Nothing else of Track+'s covers the window (a test checks it). The test pattern outlines it in
 cyan; *Appearance → Badge window position* moves it, *The car's own badge* closes it (black).
 
-## The wings and the dials' feet (0.1.1)
+## The wings and the dials' feet (0.1.2)
 
 Two details corrected against the 2021 M3 TRACK photograph:
 
