@@ -86,7 +86,13 @@ module.exports = {
             await until(() => r.eng.status().showing, 3000, 'back after the message');
 
             // the BC button (read-only stalk bit 0x40): the panel pages on
-            assert.strictEqual(r.eng.status().bc.page, 'trip');
+            assert.strictEqual(r.eng.status().bc.page, 'setup');
+            r.src.feed('de.bmw.body.Light', 'IndicatorSteeringColumn', { operationColumnStalks: 0 });
+            r.src.feed('de.bmw.body.Light', 'IndicatorSteeringColumn', { operationColumnStalks: 0x40 });
+            await sleep(150);
+            r.src.feed('de.bmw.body.Light', 'IndicatorSteeringColumn', { operationColumnStalks: 0 });
+            await until(() => r.eng.status().bc.page === 'trip', 1000, 'BC page trip');
+            await sleep(1100);
             r.src.feed('de.bmw.body.Light', 'IndicatorSteeringColumn', { operationColumnStalks: 0 });
             r.src.feed('de.bmw.body.Light', 'IndicatorSteeringColumn', { operationColumnStalks: 0x40 });
             await sleep(150);

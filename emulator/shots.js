@@ -32,18 +32,22 @@ const reset = [{ action: 'fault', value: 'stock', on: false }, { action: 'fault'
     app({ do: 'set', key: 'bcMode', value: 'trackplus' }), app({ do: 'set', key: 'enabled', value: true }), app({ do: 'set', key: 'shiftFlash', value: true }),
     { action: 'tyreLow', value: false }, app({ do: 'set', key: 'leftBlock', value: 'tyres' })];
 
+// Return to the drive overview even if the previous scenario advanced the BC page.
+const otherPages = ['trip', 'range', 'dist', 'temps'];
+[false, true].forEach((value) => otherPages.forEach((id) => reset.push(app({ do: 'set', key: 'bcPage_' + id, value }))));
+
 /* name, steps, expect ({ showing, reason }), file, note */
 const SCENARIOS = [
     ['sport-pull', [{ action: 'at', value: 26.3 }, wait(2200)], { showing: true }, '01-sport-pull.png', 'SPORT, 3rd gear pull at ~3,900 rpm: the red pointers on both brackets with their fading trail, shift lights filling'],
     ['sport-shift-point', [app({ do: 'set', key: 'shiftFlash', value: false }), { action: 'manual', value: { rpm: 4450, speed: 87, gear: 3, stage: 'D', oil: 98, coolant: 90, fuelL: 38, range: 643 } }, { action: 'scenario', value: 'manual' }, wait(2600)], { showing: true }, '02-shift-point.png', 'At the 4,400 rpm diesel shift point: every shift light and the gear red (flash off for a still picture; normally 4 Hz, app-switched)'],
     ['cruise', [{ action: 'at', value: 20 }, wait(1800)], { showing: true }, '03-cruise.png', 'Cruising at 55 km/h in D6, 1,280 rpm'],
     ['parked-idle', [{ action: 'scenario', value: 'parked' }, wait(2200)], { showing: true }, '04-parked-idle.png', 'Parked, engine idling in P'],
-    ['engine-off', [{ action: 'manual', value: { rpm: 0, speed: 0, gear: 0, stage: 'P', oil: 62, coolant: 60, fuelL: 30, range: 308 } }, { action: 'scenario', value: 'manual' }, { action: 'mode', value: 2 }, wait(2600)], { showing: true }, '19-engine-off.png', 'Ignition on, engine off, in P (the reference photo\'s state): both pointers at 0, OFF beside the right bracket, km/h over mph'],
+    ['engine-off', [{ action: 'manual', value: { rpm: 0, speed: 0, gear: 0, stage: 'P', oil: 62, coolant: 60, fuelL: 30, range: 308 } }, { action: 'scenario', value: 'manual' }, { action: 'mode', value: 2 }, wait(2600)], { showing: true }, '19-engine-off.png', 'Ignition on, engine off, in P (the reference photo\'s state): both pointers at 0, OFF beside the right bracket, speed in km/h'],
     ['tyre-low', [{ action: 'tyreLow', value: true }, { action: 'at', value: 26.3 }, wait(2400)], { showing: true }, '20-tyre-low.png', 'Front right tyre 0.6 bar under the car\'s own target pressure: amber (BMW\'s TPMS telltale stays the authority)'],
     ['left-engine-block', [app({ do: 'set', key: 'leftBlock', value: 'engine' }), { action: 'at', value: 26.3 }, wait(2200)], { showing: true }, '21-left-engine-block.png', 'Left block set to two readouts (oil and coolant temperature) instead of the tyres'],
     ['cold-engine', [{ action: 'cold', value: true }, { action: 'at', value: 26.3 }, wait(2500)], { showing: true }, '05-cold-engine.png', 'Cold engine (oil 32 °C): the brackets hatched amber past the cold limit; the shift point follows it'],
-    ['bc-page-range', [{ action: 'bc' }, wait(1200)], { showing: true }, '06-bc-page-range.png', 'BC button pressed once (read-only from the stalk signal): the Track+ BC panel moves to RANGE'],
-    ['bc-page-temps', [{ action: 'bc' }, wait(1100), { action: 'bc' }, wait(1100), { action: 'bc' }, wait(1200)], { showing: true }, '07-bc-page-temps.png', 'BC button pressed three times: TEMPERATURES'],
+    ['bc-page-range', [{ action: 'bc' }, wait(1100), { action: 'bc' }, wait(1200)], { showing: true }, '06-bc-page-range.png', 'BC button pressed twice (read-only from the stalk signal): the Track+ BC panel moves to RANGE'],
+    ['bc-page-temps', [{ action: 'bc' }, wait(1100), { action: 'bc' }, wait(1100), { action: 'bc' }, wait(1100), { action: 'bc' }, wait(1200)], { showing: true }, '07-bc-page-temps.png', 'BC button pressed four times: TEMPERATURES'],
     ['comfort-factory', [{ action: 'mode', value: 4 }, wait(4200)], { showing: false, reason: 'mode' }, '08-comfort-factory.png', 'COMFORT (default: BMW cluster): Track+ released, BMW cluster with its BC card (slot 0x200) back after the 3 s linger'],
     ['ecopro-factory', [{ action: 'mode', value: 7 }, wait(1500)], { showing: false, reason: 'mode' }, null, 'ECO PRO: BMW cluster'],
     ['sportplus', [{ action: 'mode', value: 2 }, { action: 'at', value: 26.3 }, wait(2400)], { showing: true }, '09-sport-plus.png', 'SPORT+: Track+, mode tag in red'],

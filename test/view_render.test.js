@@ -22,6 +22,18 @@ const inside = (r) => r.x >= 0 && r.y >= 0 && r.x + r.w <= C.PANEL.w && r.y + r.
 const overlap = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 
 module.exports = {
+    'centre: reference setup bars and full glyph padding fit the layer'() {
+        for (let gear = 0; gear <= 8; gear++) {
+            const c = build(Object.assign({}, T0, { gear, stage: gear ? 'D' : 'P', speed: 288 })).uniforms.centre;
+            const [x, y, w, h] = c.u_rect;
+            assert.strictEqual(c.u_stack[0], 1044);
+            for (let i = 0; i < c.u_dst.length; i += 4) {
+                const [l, t, width, height] = c.u_dst.slice(i, i + 4);
+                if (!width) continue;
+                assert.ok(l >= x && t >= y && l + width <= x + w && t + height <= y + h, 'gear ' + gear + ', cell ' + i / 4);
+            }
+        }
+    },
     'view: uniforms for every effect layer, arrays whole'() {
         const v = build(T0);
         V.EFFECTS.forEach((e) => assert.ok(v.uniforms[e.name], e.name));
@@ -38,6 +50,45 @@ module.exports = {
             assert.ok(new RegExp('uniform\\s+\\w+\\s+' + u + '\\b').test(src[e.shader]), e.name + ': ' + u + ' not in the ' + e.shader + ' shader');
         }));
     },
+    'TRACK: M settings require explicit inputs and cannot leak into the G21 overview'() {
+        const ref = require('./track_reference')();
+        const m = V.build(ref);
+        assert.strictEqual(m.texts.mode.text, 'TRACK');
+        assert.strictEqual(m.texts.period.text, 'am');
+        assert.strictEqual(build(T0).texts.period.text, '');
+        assert.strictEqual(build(Object.assign({}, T0, { clock: { h: 12, m: 0 } }), { clock24: false }).texts.period.text, 'pm');
+        assert.deepStrictEqual(m.uniforms.bg.u_setup, [3, 3, 2, 1]);
+        assert.deepStrictEqual([0, 1, 2, 3].map((i) => m.texts['setup' + i].text), ['SPORT PLUS', 'SPORT PLUS', 'SPORT', 'COMFORT']);
+        const extra = { bc: { page: 'setup' } };
+        const v = build(T0, {}, extra);
+        assert.deepStrictEqual(v.uniforms.bg.u_mSetup, [0]);
+        assert.deepStrictEqual([0, 1, 2, 3].map((i) => v.texts['setup' + i].text), ['SPORT', 'DRIVE', '104 °C', '38 L']);
+        assert.deepStrictEqual(v.uniforms.bg.u_wheels, [1, -1, 1, 1]);
+        assert.strictEqual(v.texts.odoLabel.text, '');
+        assert.strictEqual(v.texts.title1.text, '');
+        assert.strictEqual(v.texts.mode.text, 'SPORT');
+        const lost = build({}, {}, extra);
+        assert.deepStrictEqual(lost.uniforms.bg.u_setup, [0, 0, 0, 0]);
+        assert.deepStrictEqual(lost.uniforms.bg.u_wheels, [0, 0, 0, 0]);
+        [0, 1, 2, 3].forEach((i) => assert.strictEqual(lost.texts['setup' + i].text, '--'));
+        const trip = build(T0);
+        assert.strictEqual(trip.uniforms.bg.u_setup[0], -1);
+        assert.strictEqual(trip.texts.setup0.text, '');
+        assert.strictEqual(trip.texts.odoValue.text, '23810');
+    },
+    'TRACK: all numeric cells fit, including three-digit speeds and two-digit gears'() {
+        for (let i = 0; i <= 9; i++) {
+            const c = V.cells(String(i), 96, 405, 960, 'center').cells[0];
+            assert.ok(c.src[0] + c.src[2] <= 1 && c.src[1] + c.src[3] <= 1);
+            const view = build(Object.assign({}, T0, { speed: 200 + 11 * i, gear: i + 1 }));
+            const u = view.uniforms.centre;
+            assert.ok(u.u_dst[20] + u.u_dst[22] < C.CENTRE.unit.x);
+            assert.ok(u.u_stack[0] + C.CENTRE.stack.w < C.CENTRE.rect.x + C.CENTRE.rect.w);
+        }
+        const art = S.panelSheet();
+        assert.ok(art.data.some((v) => v === 255));
+        assert.strictEqual(art.data[0], 0);
+    },
     'view: gear glyphs'() {
         assert.deepStrictEqual(V.gearGlyphs({ stage: 'P', gear: 0 }), { big: 'P', small: '' });
         assert.deepStrictEqual(V.gearGlyphs({ stage: 'R', gear: -1 }), { big: 'R', small: '' });
@@ -49,7 +100,7 @@ module.exports = {
     'view: no invented numbers when signals are missing'() {
         const v = build({ speed: null, rpm: null, mode: null });
         ['pFL', 'pRR', 'tFR', 'r1Value', 'odoValue', 'range', 'temp'].forEach((n) => assert.strictEqual(v.texts[n].text, '--', n));
-        assert.strictEqual(v.texts.speed2.text, '--');
+        assert.strictEqual(build({ speed: null }, { speed2: 'mph' }).texts.speed2.text, '--');
         assert.strictEqual(v.texts.clock.text, '--:--');
         assert.strictEqual(v.uniforms.fuel.u_value[0], -1);
         assert.strictEqual(v.uniforms.oil.u_value[0], -1);
@@ -76,7 +127,8 @@ module.exports = {
     },
     'view: the M layout\'s own readouts: km/h and mph, OFF, the setup bars, the tyres'() {
         const v = build(T0);
-        assert.strictEqual(v.texts.speed2.text, '54');                     // 87.4 km/h
+        assert.strictEqual(v.texts.speed2.text, '');
+        assert.strictEqual(build(T0, { speed2: 'mph' }).texts.speed2.text, '54');                     // 87.4 km/h
         assert.strictEqual(build(T0, { speed2: 'off' }).texts.speed2.text, '');
         assert.strictEqual(v.texts.off.text, '');
         assert.strictEqual(build(Object.assign({}, T0, { rpm: 0 })).texts.off.text, 'OFF');
@@ -157,7 +209,7 @@ module.exports = {
             [-1, 1].forEach((side) => {
                 const n = S.numeralPos(m.s, side);
                 assert.ok(n.baseline - C.BRACKET.numeral.cap > Geo.hoodY(n.x), 'numeral ' + m.label + ' under the hood');
-                const w = F.width(F.num, m.label, C.BRACKET.numeral.cap, 0), r = S.bracketRect(side);
+                const w = F.width(F.track, m.label, C.BRACKET.numeral.cap, 0), r = S.bracketRect(side);
                 const x0 = n.align === 'left' ? n.x : n.x - w;
                 assert.ok(x0 >= r.x + 2 && x0 + w <= r.x + r.w - 2, 'numeral ' + m.label + ' inside its layer');
             });
@@ -174,6 +226,52 @@ module.exports = {
             const b = box(n);
             assert.ok(b.x + b.w < 1920 - Geo.bracketInnerX(b.y + b.h) - 4, n + ' clear of the right bracket');
         });
+    },
+    'dials: the pointer follows the measured scale and mirrors at every reading'() {
+        const samples = [[247, 627], [194, 616], [161, 574], [133, 515], [151, 465]];
+        samples.forEach((p, i) => assert.deepStrictEqual(Geo.gaugePoint(i / 4, -1), p));
+        let last = Infinity;
+        for (let i = 0; i <= 256; i++) {
+            const s = i / 256, p = Geo.gaugePoint(s, -1), d = Geo.gaugeDir(s, -1);
+            assert.deepStrictEqual(Geo.gaugePoint(s, 1), [C.PANEL.w - p[0], p[1]]);
+            assert.deepStrictEqual(Geo.gaugeDir(s, 1), [-d[0], d[1]]);
+            const v = p[1] + p[0] / 2;
+            assert.ok(v < last, 'each diagonal must intersect the sweep once');
+            last = v;
+            const x = p[0] + d[0] * C.GAUGE.pointer.len, y = p[1] + d[1] * C.GAUGE.pointer.len;
+            const r = S.gaugeRect(-1);
+            assert.ok(x < r.x + r.w - 5 && y > r.y + 5 && y < C.CAR.stripY - 5);
+        }
+    },
+    'dials: tank calibration, reserve and engine oil stay separate from coolant'() {
+        const input = (fuelL, oil) => build(Object.assign({}, T0, { fuelL, oil, coolant: 87 }), { tankLitres: 52 }).uniforms;
+        [0, 0.25, 0.5, 0.75, 1].forEach((s) => {
+            const u = input(52 * s, 50 + 100 * s);
+            assert.deepStrictEqual(u.oil.u_value, [s]);
+            assert.deepStrictEqual(u.fuel.u_value, [s]);
+            assert.deepStrictEqual(u.fuel.u_ptr, u.oil.u_ptr);
+        });
+        assert.strictEqual(input(4, 105).fuel.u_zone[3], 1);
+        assert.strictEqual(input(26, 105).fuel.u_zone[3], 0);
+        assert.strictEqual(input(null, 92).fuel.u_value[0], -1);
+        assert.strictEqual(input(26, null).oil.u_value[0], -1);
+        assert.strictEqual(input(26, 30).oil.u_value[0], 0);
+        assert.strictEqual(input(26, 160).oil.u_value[0], 1);
+    },
+    'dials: both textures contain mirrored fill below the print without leaking into the range row'() {
+        const left = S.gaugeSheet('fuel'), right = S.gaugeSheet('oil');
+        const w = left.rect.w, h = left.rect.h, size = w * h;
+        const strip = (C.CAR.stripY - left.rect.y) * w;
+        [left, right].forEach((dial) => {
+            assert.strictEqual(dial.sheet.h, 2 * h);
+            assert.ok(dial.sheet.data.slice(size, size + strip).some((v) => v > 200));
+            assert.ok(!dial.sheet.data.slice(size + strip).some(Boolean));
+        });
+        assert.ok(!right.sheet.data.slice(strip, size).some(Boolean));
+        assert.ok(left.sheet.data.slice(strip, size).some(Boolean), 'range pump');
+        for (let y = size; y < 2 * size; y += w) for (let x = 0; x < w; x++) {
+            assert.strictEqual(left.sheet.data[y + x], right.sheet.data[y + w - 1 - x]);
+        }
     },
     'sheets: drawn inside their rects, nothing cut at the edges'() {
         [6000, 8000].forEach((max) => [-1, 1].forEach((side) => {

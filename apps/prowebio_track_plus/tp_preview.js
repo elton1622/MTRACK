@@ -28,6 +28,24 @@ function draw(cv, x0, y0, k, m) {
     const rpmF = num(m.rpm) ? Math.max(0, Math.min(1, m.rpm / sc.max)) : -1;
     const warnF = sc.warn / sc.max, redF = sc.redline / sc.max;
     const fill = m.get('revFill') || 'trail';
+    // Simplified wing panels and top emblem for the head-unit miniature.
+    [-1, 1].forEach((side) => {
+        for (let i = 0; i < 16; i++) {
+            const edge = (j) => {
+                const y = 172 + j * 25;
+                const x = 186 + (Math.sqrt(2250 + (y - 360) * (y - 360)) - 47) * 0.79;
+                return [P(G.mirrorX(x, side), y), P(G.mirrorX(524, side), y)];
+            };
+            const a = edge(i), b = edge(i + 1);
+            cv.quad([a[0], a[1], b[1], b[0]], '#07182c');
+        }
+    });
+    ['#28b9fc', '#163baa', '#f32b36'].forEach((c, i) => {
+        const x = 898 + i * 12;
+        cv.quad([P(x, 202), P(x + 14, 176), P(x + 26, 176), P(x + 12, 202)], c);
+    });
+    const badge = P(939, 202);
+    cv.text('M3', badge[0], badge[1], 38 * k, '#ffffff', { font: 'bold', literal: true });
     // the rev brackets: the band in slices, the zones, the fill, the contours, ticks, numerals, the pointer
     const N = 48;
     [-1, 1].forEach((side) => {
@@ -52,6 +70,7 @@ function draw(cv, x0, y0, k, m) {
         for (let y = B.top; y <= B.bottom; y += 12) { outer.push(P(X(G.bracketOuterX(y)), y)); inner.push(P(X(G.bracketInnerX(y)), y)); }
         cv.polyline(outer, Math.max(1, 2.2 * k), hex(pal.silver));
         cv.polyline(inner, Math.max(1, 1 * k), hex(pal.silver, 0.5));
+        cv.polyline(outer.map((pt) => [pt[0] - side * 9 * k, pt[1]]), Math.max(1, k), hex(pal.silver));
         G.scaleMarks(sc.max).forEach((mk) => {
             const y = G.bracketY(mk.s), xo = G.bracketOuterX(y), w = G.bracketWidth(y);
             if (mk.s > 0.004 && mk.s < 0.996) { const a = P(X(xo + 2), y), b = P(X(xo + w * (mk.major ? B.tick.major : B.tick.minor)), y); cv.line(a[0], a[1], b[0], b[1], Math.max(1, 2.4 * k), hex(pal.value)); }
@@ -74,21 +93,37 @@ function draw(cv, x0, y0, k, m) {
         const col = flash ? pal.red : (t < 0.5 ? pal.warn : t < 0.8 ? [1, 0.4, 0.1] : pal.red);
         [-1, 1].forEach((side) => cv.quad(G.shiftSegment(i, side).map((p) => P(p[0], p[1])), hex(col)));
     }
-    // the dials: the arc, the pointer
+    // Both side dials share the cluster's scale paths and needle positions.
+    const dialRail = G.gaugeCurve(C.GAUGE.rail);
     const dial = (side, v) => {
-        const pts = [];
-        for (let i = 0; i <= 24; i++) pts.push(G.gaugePoint(i / 24, side));
-        cv.polyline(pts.map((p) => P(p[0], p[1])), Math.max(1, 2 * k), hex(pal.silver));
+        const gauge = C.GAUGE, kind = side > 0 ? 'oil' : 'fuel';
+        const stroke = (pts, colour) => cv.polyline(pts.map((p) => P(G.mirrorX(p[0], side), p[1])), Math.max(1, 2.4 * k), hex(colour));
+        stroke(dialRail, pal.silver);
+        stroke(gauge.bottom, side > 0 ? pal.cold : pal.red);
+        stroke(gauge.top, side > 0 ? pal.red : pal.silver);
+        gauge.marks.forEach((mark) => stroke(mark, pal.silver));
         if (v >= 0) {
-            const p = G.gaugePoint(v, side), d = G.gaugeDir(v, side), len = C.GAUGE.pointer.len;
-            const a = P(p[0] + d[0] * 2, p[1] + d[1] * 2), b = P(p[0] + d[0] * len, p[1] + d[1] * len);
-            cv.line(a[0], a[1], b[0], b[1], Math.max(2, 6 * k), hex(pal.red));
+            const p = G.gaugePoint(v, side), d = G.gaugeDir(v, side), len = gauge.pointer.len * 0.8;
+            const a = P(p[0], p[1]), b = P(p[0] + d[0] * len, p[1] + d[1] * len);
+            cv.line(a[0], a[1], b[0], b[1], Math.max(2, gauge.pointer.w * k), hex(pal.red));
         }
+        gauge.numbers[kind].forEach((label, i) => {
+            const pos = S.gaugeLabelPos(i / 2, side), at = P(pos[0], pos[1] + gauge.labelCap / 2);
+            cv.text(label, at[0], at[1], gauge.labelCap * k * 1.42, hex(pal.value), { align: 'center', font: 'num', literal: true });
+        });
     };
     if (view) {
         dial(-1, view.uniforms.fuel.u_value[0]);
         dial(1, view.uniforms.oil.u_value[0]);
         const tx = view.texts, CE = C.CENTRE;
+        const levels = view.uniforms.bg.u_setup;
+        if (levels[0] >= 0) levels.forEach((v, i) => {
+            for (let j = 0; j < (i === 3 ? 2 : 3); j++) {
+                const x = 1468 + 82 * j, y = 285 + 60 * i;
+                const color = j + 1 === v ? (i < 2 ? '#ff4040' : '#ffffff') : hex(pal.silver, v ? 0.88 : 0.25);
+                cv.quad([P(x, y + 4), P(x + 8, y - 4), P(x + 84, y - 4), P(x + 76, y + 4)], color);
+            }
+        });
         // gear, setup bars, rule, speed
         const gg = V.gearGlyphs(m.t || {});
         const gp = P(CE.gear.x, CE.gear.baseline), spd = P(CE.speed.x, CE.speed.baseline);

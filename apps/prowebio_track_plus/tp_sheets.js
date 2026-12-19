@@ -6,7 +6,7 @@
  *   bracketRect(side)                   the rev bracket layer's rect for side -1 (left) / +1 (right)
  *   gaugeRect(side)                     the dial layer's rect (fuel left, oil right)
  *   bracketSheet(side, scale, opts)     the scale's ticks and numerals for that bracket (opts.numerals both|left|off)
- *   gaugeSheet(kind)                    'fuel' or 'oil': ticks, labels, the icon (fuel: also the range icon in the bottom row)
+ *   gaugeSheet(kind)                    'fuel' or 'oil': fixed artwork above the metallic sweep in a single R8 texture
  */
 const C = require('./tp_config');
 const G = require('./tp_geom');
@@ -34,14 +34,14 @@ function bracketSheet(side, scale, opts) {
     const showNum = opts && opts.numerals ? opts.numerals : 'both';
     G.scaleMarks(scale.max).forEach((m) => {
         const y = G.bracketY(m.s), w = G.bracketWidth(y), xo = G.bracketOuterX(y);
-        // ticks run inward from the outer contour, level (as BMW's); the end marks would sit on the band's ends
-        if (m.s > 0.004 && m.s < 0.996) {
-            const x0 = xo + 2.5, x1 = xo + w * (m.major ? B.tick.major : B.tick.minor);
-            sh.line(G.mirrorX(x0, side), y, G.mirrorX(x1, side), y, m.major ? 2.6 : 2.0);
-        }
+        // A broad root on the silver rail and a narrower tip on the glass.
+        const x1 = xo + w * (m.major ? B.tick.major : B.tick.minor);
+        const h = m.major ? 4.1 : 2.8;
+        sh.fill([[xo - 1, y - h], [x1, y - h * 0.55], [x1, y + h * 0.55], [xo - 1, y + h]]
+            .map((p) => [G.mirrorX(p[0], side), p[1]]));
         if (m.label !== null && (showNum === 'both' || (showNum === 'left' && side < 0))) {
             const n = numeralPos(m.s, side);
-            sh.text(F.num, m.label, n.x, n.baseline, B.numeral.cap, { align: n.align });
+            sh.text(F.track, m.label, n.x, n.baseline, B.numeral.cap, { align: n.align });
         }
     });
     return { rect: r, sheet: sh };
@@ -56,49 +56,184 @@ function fuelIcon(sh, x, y, k) {
     sh.fill([P(4.5, 5.5), P(10.5, 5.5), P(10.5, 10.5), P(4.5, 10.5)]);
     sh.poly([P(13, 9), P(18, 12), P(18, 19), P(20.5, 19), P(20.5, 7), P(17, 3.5)], 1.8 * k);
 }
-/** The oil temperature symbol, simplified: a thermometer over two waves, about 24 x 24 px. */
-function oilIcon(sh, x, y) {
-    sh.line(x + 12, y + 2, x + 12, y + 15, 2.4);
-    sh.ring(x + 12, y + 18, 3.8, 2.2);
-    sh.disc(x + 12, y + 18, 2.0);
-    [6, 10].forEach((yy) => sh.line(x + 14.5, y + yy, x + 18.5, y + yy, 1.6));
-    sh.poly([[x + 1, y + 24], [x + 5, y + 22], [x + 9, y + 24], [x + 15, y + 24], [x + 19, y + 22], [x + 23, y + 24]], 1.6);
+/** Oil can with thermometer, handle, spout and drop. */
+function oilCan(sh, x, y, scale) {
+    const k = scale || 1, pt = (a, b) => [x + a * k, y + b * k];
+    const line = (pts, w) => sh.poly(pts.map((p) => pt(p[0], p[1])), w || 1.65);
+    line([[8, 11], [8, 18], [25, 18], [34, 9], [38, 10]]);
+    line([[8, 16], [1, 10], [3, 7], [9, 11], [18, 11]]);
+    line([[25, 11], [34, 9]]);
+    line([[14, 11], [14, 7]]);
+    line([[10, 7], [17, 7]]);
+    line([[22, 2], [22, 14]], 2.2);
+    [3, 6, 9].forEach((dy) => line([[22, dy], [25, dy]], 1.25));
+    sh.disc(x + 22 * k, y + 14 * k, 2.1);
+    sh.fill([pt(38, 13), pt(40, 17), pt(36, 17)]);
+    sh.disc(x + 38 * k, y + 17 * k, 1.9);
 }
 
-/** A dial label's centre: along the pointer direction from the arc, far enough for its width. */
-function gaugeLabelPos(s, side, w, cap) {
-    const p = G.gaugePoint(s, side), d = G.gaugeDir(s, side);
-    const k = 24 + 0.5 * w * Math.abs(d[0]) + 0.5 * cap * Math.abs(d[1]);
-    return [p[0] + d[0] * k, p[1] + d[1] * k];
+// The second half of the R8 sheet holds a static metallic gradient. Slice the
+// measured pointer path on y + x / 2 so even the flat lower return is single-valued.
+function gaugeSweep(sh, r, side) {
+    const samples = [];
+    for (let i = 128; i >= 0; i--) {
+        const p = G.gaugePoint(i / 128, -1);
+        samples.push({ x: p[0], v: p[1] + p[0] / 2 });
+    }
+    const limit = samples[samples.length - 1].v;
+    let j = 1;
+    const clamp = (x) => Math.min(1, Math.max(0, x));
+    // At pixel centres 2v = 2y + x + 1.5. Walk every other x on a given diagonal.
+    for (let q = Math.ceil(2 * samples[0].v - 1.5); q + 1.5 <= 2 * limit; q++) {
+        const v = (q + 1.5) / 2;
+        while (v > samples[j].v) j++;
+        const a = samples[j - 1], b = samples[j];
+        const slope = (b.x - a.x) / (b.v - a.v);
+        const x0 = a.x + slope * (v - a.v);
+        const norm = Math.hypot(1 - slope / 2, slope);
+        const start = 2 * Math.floor(x0 / 2) - 2 + q % 2;
+        for (let x = start; x < C.GAUGE.rect.x + r.w; x += 2) {
+            const y = (q - x) / 2;
+            if (y < r.y) break; // keep the sweep out of the print and bottom row
+            const d = (x + 0.5 - x0) / norm;
+            const t = clamp(d / C.GAUGE.fill);
+            const sheen = (1 - t * t * (3 - 2 * t)) * (0.79 + 0.21 * clamp(d / 10));
+            const rim = 1 - clamp((d - 0.8) / 1.2);
+            const fade = clamp((limit - v) / 8) * clamp((y - 455) / 15) * clamp((289 - x) / 38);
+            if (sheen === 0 || fade === 0) break;
+            const px = side < 0 ? x : C.PANEL.w - 1 - x;
+            sh.plot(px - r.x, r.h + y - r.y, clamp(d + 0.5) * fade * Math.max(sheen, rim));
+        }
+    }
+}
+
+/** Fixed centres on the inside of the scale. The centre number sits above the half tick. */
+function gaugeLabelPos(s, side) {
+    const a = C.GAUGE.labels[side > 0 ? 'oil' : 'fuel'];
+    const p = a[Math.round(s * 2)];
+    return [G.mirrorX(p[0], side), p[1]];
 }
 
 function gaugeSheet(kind) {
     const side = kind === 'oil' ? 1 : -1;
-    const r = gaugeRect(side);
-    const sh = new Sheet(r.w, r.h, r.x, r.y);
-    const Gc = C.GAUGE, cap = Gc.labelCap;
-    // short ticks at the ends and the middle, pointing like the pointer
-    [0, 0.5, 1].forEach((s) => {
-        const p = G.gaugePoint(s, side), d = G.gaugeDir(s, side);
-        sh.line(p[0] + d[0] * 2, p[1] + d[1] * 2, p[0] + d[0] * 9, p[1] + d[1] * 9, 2.0);
-    });
-    const labels = kind === 'fuel' ? [[1, '1'], [0.5, '1/2'], [0, '0']]
-        : [[1, String(Gc.oil.max)], [0.5, String((Gc.oil.min + Gc.oil.max) / 2)], [0, String(Gc.oil.min)]];
-    // the middle label sits a little above its tick (as BMW's), so a pointer at the usual value runs under it
-    labels.forEach((l) => {
-        const w = F.width(F.num, l[1], cap, 0), c = gaugeLabelPos(l[0] === 0.5 ? 0.66 : l[0], side, w, cap);
-        sh.text(F.num, l[1], c[0], c[1] + cap / 2, cap, { align: 'center' });
-    });
-    // the symbol outside the arc's lower part (BMW's place for it)
-    const a = G.gaugePoint(0.32, side);
-    if (kind === 'fuel') {
-        fuelIcon(sh, a[0] - 40, a[1] + 10);
-        // the range's pump in the bottom row
-        fuelIcon(sh, C.PANELS.strip.rangeX - 32, C.PANELS.strip.baseline - 21, 0.9);
-    } else {
-        oilIcon(sh, a[0] + 16, a[1] + 10);
+    const r = gaugeRect(side), cap = C.GAUGE.labelCap;
+    const sh = new Sheet(r.w, 2 * r.h, r.x, r.y);
+    const pt = (x, y) => [G.mirrorX(x, side), y];
+    const line = (pts, width) => sh.poly(pts.map((p) => pt(p[0], p[1])), width);
+    // Outer hairline and inset silver scale. Both turn horizontal at the bottom.
+    line(G.gaugeCurve([[140, 454], [112, 486], [109, 498], [120, 532], [131, 567], [159, 614], [178, 631],
+        [201, 652], [217, 650], [250, 650]]), 0.94);
+    // Dim the outside line without affecting the printing to follow.
+    for (let i = 0; i < r.w * r.h; i++) sh.data[i] = Math.round(sh.data[i] * 0.39);
+    line(G.gaugeCurve(C.GAUGE.rail), 2.45);
+    line(C.GAUGE.bottom, 2.2);
+    line(C.GAUGE.top, 2.6);
+    C.GAUGE.marks.forEach((mark) => line(mark, mark.length === 3 ? 3 : 2.3));
+    // Feather the tips of the half mark, coloured stops and upper return.
+    for (let i = 0; i < 38; i++) {
+        const t = i / 38;
+        const tip = (x, y, slope, w, strength) => {
+            const p = pt(x + i, y + slope * i);
+            const x0 = Math.floor(p[0]) - r.x - (side > 0 ? 1 : 0);
+            for (let j = Math.floor(p[1]) - w; j <= Math.ceil(p[1]) + w; j++) {
+                const falloff = Math.max(0, 1 - Math.abs(j + 0.5 - p[1]) / (w + 0.5));
+                sh.plot(x0, j - r.y, strength * (1 - t) * falloff);
+            }
+        };
+        tip(155, 574, -0.22, 3, 0.89);
+        tip(150, 464, -0.075, 3, 0.77);
+        tip(251, 636, -0.32, 6, 0.8);
     }
+    const labels = C.GAUGE.numbers[kind];
+    labels.forEach((v, i) => {
+        const p = gaugeLabelPos(i / 2, side), y = p[1] + cap / 2;
+        if (v === '1/2') {
+            sh.text(F.track, '1', p[0] - 19, y, cap, { align: 'center' });
+            sh.line(p[0] - 9, y, p[0] + 1, y - cap, 3.1);
+            sh.text(F.track, '2', p[0] + 15, y, cap, { align: 'center' });
+        } else sh.text(F.track, v, p[0], y, cap, { align: 'center', spacing: 0 });
+    });
+    if (side < 0) {
+        fuelIcon(sh, 109, 593, 1);
+        sh.fill([[137, 601], [145, 606], [137, 611]]);
+        const x = C.PANELS.strip.rangeX - 28, y = C.PANELS.strip.baseline - 23;
+        fuelIcon(sh, x, y, 0.96);
+        sh.fill([[x - 11, y + 11], [x - 3, y + 16], [x - 11, y + 21]]);
+        sh.line(x - 15, y + 16, x - 10, y + 16, 3);
+    } else {
+        sh.text(F.lbl, '°C', G.mirrorX(126, side), 602, 19, { align: 'center' });
+        oilCan(sh, G.mirrorX(153, side), 605);
+    }
+    gaugeSweep(sh, r, side);
     return { rect: r, sheet: sh };
 }
 
-module.exports = { bracketRect, gaugeRect, mirrorRect, numeralPos, bracketSheet, gaugeSheet, gaugeLabelPos };
+/**
+ * Compact R8 atlas for the static panel details. Local coordinates in 192 x 256.
+ * The shader adds colour to the stripes, tyre indicators and bars at runtime.
+ */
+function panelSheet() {
+    const sh = new Sheet(192, 256);
+    // M3 wordmark. Keep the 3 separate from the sloping M stems.
+    for (let j = 0; j < 3; j++) {
+        const x = 4 + j * 12;
+        sh.fill([[x, 32], [x + 14, 6], [x + 25.5, 6], [x + 11.5, 32]]);
+    }
+    sh.fill([[40, 32], [54, 6], [66, 6], [52, 32]]);
+    sh.fill([[54, 6], [66, 6], [66, 32], [55, 32]]);
+    sh.fill([[55, 32], [71, 6], [82, 6], [66, 32]]);
+    sh.fill([[72, 6], [83, 6], [83, 32], [72, 32]]);
+    [[88, 6, 117, 12], [100, 16, 117, 22], [88, 26, 117, 32], [116, 6, 127, 32]].forEach((q) => {
+        sh.fill([[q[0], q[1]], [q[2], q[1]], [q[2], q[3]], [q[0], q[3]]]);
+    });
+    // Wheel and plan view of the car between the four tyre readings.
+    sh.ring(22, 62, 13, 3.8);
+    sh.disc(22, 62, 4);
+    for (let j = 0; j < 5; j++) {
+        const a = j * Math.PI * 0.4 - Math.PI / 2;
+        sh.line(22, 62, 22 + Math.cos(a) * 11, 62 + Math.sin(a) * 11, 3);
+    }
+    sh.fill([[12, 100], [15, 94], [29, 94], [32, 100], [32, 128], [29, 134], [15, 134], [12, 128]]);
+    // Windows are holes in the mask.
+    for (let y = 102; y < 128; y++) {
+        const half = y < 111 ? 7 - (y - 102) * 0.25 : y > 120 ? 5 + (y - 120) * 0.3 : 0;
+        for (let x = 15; x < 29; x++) if (Math.abs(x + 0.5 - 22) < half) sh.data[y * sh.w + x] = 45;
+    }
+    // Drive mode, transmission, oil and tank pictograms, centres 60 px apart.
+    const x = 85;
+    for (let i = 0; i < 32; i++) {
+        const a = 2.4 + i * 0.145;
+        sh.line(x + 14 * Math.cos(a), 56 + 14 * Math.sin(a),
+            x + 14 * Math.cos(a + 0.145), 56 + 14 * Math.sin(a + 0.145), 2.6);
+    }
+    sh.disc(x, 56, 3);
+    sh.line(x, 56, x + 7, 48, 2.9);
+    sh.line(73, 116, 97, 116, 2.6);
+    [73, 85, 97].forEach((xx) => {
+        sh.line(xx, 106, xx, 126, 2.6);
+        sh.disc(xx, 106, 3);
+        sh.disc(xx, 126, 3);
+    });
+    oilCan(sh, 69, 168, 0.8);
+    fuelIcon(sh, 74, 223, 1.08);
+    // Separate column for M chassis data when a source provides it.
+    const mx = 145;
+    sh.line(mx - 12, 104, mx + 12, 128, 3.2);
+    sh.ring(mx - 12, 104, 3.1, 2.2);
+    sh.ring(mx + 12, 128, 3.1, 2.2);
+    for (let j = -6; j <= 6; j += 4) sh.line(mx + j - 4, 116 + j + 4, mx + j + 4, 116 + j - 4, 2.6);
+    sh.ring(mx, 176, 14, 3);
+    sh.disc(mx, 176, 5.2);
+    sh.poly([[mx - 12, 173], [mx, 176], [mx + 12, 173]], 3.8);
+    sh.line(mx, 177, mx, 189, 4);
+    sh.ring(mx, 236, 10.5, 2.6);
+    sh.ring(mx, 236, 4, 1.9);
+    [-1, 1].forEach((side) => {
+        const arc = [];
+        for (let j = -5; j <= 5; j++) arc.push([mx + 15 * side * Math.cos(j * 0.16), 236 + 15 * Math.sin(j * 0.16)]);
+        sh.poly(arc, 2.2);
+    });
+    return sh;
+}
+
+module.exports = { panelSheet, bracketRect, gaugeRect, mirrorRect, numeralPos, bracketSheet, gaugeSheet, gaugeLabelPos };

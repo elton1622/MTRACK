@@ -1,7 +1,7 @@
 {
   "id": "prowebio_track_plus",
   "title": "Track+",
-  "description": "An M Track-inspired digital cluster for iDrive 7 in the layout of BMW's M cluster: rev brackets, a large gear with km/h and mph, tyre pressures, fuel and oil dials, shift lights and a BC panel, per driving mode. By Prowebio.",
+  "description": "An M Track-inspired digital cluster for iDrive 7 in the layout of BMW's M cluster: rev brackets, a large gear with km/h and optional mph, tyre pressures, fuel and oil dials, shift lights and a BC panel, per driving mode. By Prowebio.",
   "version": "0.1.0",
   "vendor": "Prowebio",
   "loggingId": "OATP",
@@ -358,7 +358,7 @@
     },
     {
       "key": "modeTag",
-      "label": "Driving mode at the top",
+      "label": "Driving mode in bottom row",
       "type": "bool",
       "default": true
     },
@@ -366,11 +366,11 @@
       "key": "speed2",
       "label": "Second speed line",
       "type": "choice",
-      "default": "mph",
+      "default": "off",
       "options": [
         [
           "mph",
-          "mph (as on the M cluster)"
+          "mph"
         ],
         [
           "off",
@@ -728,6 +728,12 @@
         30
       ],
       "unit": "s"
+    },
+    {
+      "key": "bcPage_setup",
+      "label": "BC page: drive overview",
+      "type": "bool",
+      "default": true
     },
     {
       "key": "bcPage_trip",
