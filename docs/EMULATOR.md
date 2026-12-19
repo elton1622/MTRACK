@@ -26,7 +26,7 @@ npm run emu          # cluster at http://localhost:8090, centre screen at http:/
   artwork; it shows the gauges, the slot 0x200 BC card (which the KOMBI hides while a theme shows), the bottom
   strip with BMW's gear letter, the telltales above the theme, and the hood line ("Car view").
 - **Controls:** drive (a looping simulated diesel drive), parked, or manual sliders; the driving-mode buttons; the
-  BC button (as the car's stalk and BC-page signals); a Check Control message; night; a cold engine; Track+'s own
+  BC button (as the car's stalk and BC-page signals); a Check Control message; night; a cold engine; a low front-right tyre (TPMS); Track+'s own
   centre-screen actions (demo, BMW display now, test pattern); faults (lose speed / rpm / drive mode / KombiIF,
   BMW holding the panel, a warning lock, a renderer restart, a quarantine, the kill file); whether the KOMBI plays
   renderer animations (the watchdog).

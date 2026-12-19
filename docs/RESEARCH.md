@@ -45,6 +45,9 @@ No source code was copied from cluster_themes, adam_mtrack, adam_shiftlights or 
 | Drive mode | `drivingexcitement.FES` · `statusFESVehicleDynamicSwitchHMI` · `actualValueModeDrivingExperience` | 1 Sport, 2 Sport+, 3 Sport Individual, 4 Comfort, 5 Comfort+, 6 Comfort Individual, 7 Eco Pro, 8 Eco Pro+, 9 Eco Pro Individual, 10 Adaptive (or the names) | kit live_data via bimmer-lab |
 | Engine type | `vehicle.Vehicle2` · `statusVehiclePartType` · `typeEngine` | `DIESEL_*` / 6, 7 = diesel | kit `engine.js` |
 | Fuel, range | `KombiIF` · `statusRangeTankStatus` · `fluidLevelFuelTank`, `range` | litres (255 none), km (4095 none) | kit live_data, bimmer-lab |
+| Odometer | `KombiIF` · `statusRangeTankStatus` · `mileageKilometre` | km (16777215 none) | Cockpit+ |
+| Tyre pressures | `vehicle.TPMS` · `statusTyrePressure` · `actualValuePressureTyre{FL,FR,RL,RR}H`; targets `statusTargetTyrePressure` · `targetPressureTyre..H` | ×0.1 in the unit the car displays: 0.5-6.5 bar, 7-65 psi, 65-600 kPa (disjoint ranges); 65532+ invalid. Not known to be notified: read with the getter every 10 s | Cockpit+, cluster_themes, adam_mtrack |
+| Tyre temperatures | `vehicle.TPMS` · `statusTyreTemperature` · `actualValueTemperatureTyre..H` | raw −40 in the car's degrees (°F where it shows psi) | Cockpit+, cluster_themes |
 | Outside temp | `infrastructure.EnvironmentalInformation` · `ExteriorTemperature` · `temperatureExterior` | ×0.5 −40 °C, 255 invalid | Cockpit+ |
 | BC averages | `KombiIF` · `statusBordcomputerAverage` · `consumptionAverage1BC1`, `speedAverage1BC1` | ×0.1; unit enum 1 l/100 km, 2 mpg UK, 3 mpg US, 4 km/l, 7 invalid | Cockpit+ |
 | BC trip | `KombiIF` · `statusBordcomputerTravelData` · `wayPassed`, `rideDurationHours`, `rideDurationMinutes` | km; h, min | Cockpit+ |
@@ -53,6 +56,13 @@ No source code was copied from cluster_themes, adam_mtrack, adam_shiftlights or 
 | BC page | `KombiIF` · `statusKombiSelection` · `statusActivationInstrumentPackBC` | changes when the BC page changes | Cockpit+ |
 | Check Control | `checkcontrol.CheckControlMaster` · `basicList`; `KombiInterface_2` · `newCCMessage` | list of active messages; a new message | M Track |
 | Day / night | `vehicle.Vehicle` · `statusDayNightChangeOver` · `dayNightChangeOver` | `TAG` day, `NACHT` night | Shift Lights |
+
+## The M cluster's layout
+
+The layout Track+ follows (BMW's M cluster, "large bracket" view) was traced from public product photos of the
+real cluster on a G-series KOMBI; the measurements, the fitted curves and what Track+ does differently are in
+[DESIGN.md](DESIGN.md). BimmerPost threads were not reachable from the development machine (HTTP 403); BMW's own
+pages and press material describe the M view but give no measurements.
 
 ## Why the BC card disappears, and what we can do
 

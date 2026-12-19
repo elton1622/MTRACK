@@ -9,6 +9,8 @@ const os = require('os');
 const path = require('path');
 const A = '../apps/prowebio_track_plus/';
 const { Engine } = require(A + 'tp_engine');
+const V = require(A + 'tp_view');
+const LAYERS = V.EFFECTS.length + V.TEXTS.length;
 const { FakeClusterRender } = require('../emulator/fake_cluster_render');
 const app = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'apps', 'prowebio_track_plus', 'app.json'), 'utf8'));
 
@@ -68,8 +70,8 @@ module.exports = {
             r.src.feed('de.bmw.infotainment.checkcontrol.CheckControlMaster', 'basicList', []);
             await until(() => r.eng.status().showing, 6000, 'Track+ shows in SPORT');
             await until(() => r.cr.panel.state === 'shown', 2000, 'the panel is shown');
-            assert.strictEqual(r.layers(), 26, 'every layer made');
-            assert.strictEqual(r.visible(), 26, 'every layer visible');
+            assert.strictEqual(r.layers(), LAYERS, 'every layer made');
+            assert.strictEqual(r.visible(), LAYERS, 'every layer visible');
             const st = r.eng.status();
             assert.strictEqual(st.renderer.link, 'ready');
             assert.ok(st.renderer.features.text && st.renderer.features.values);
@@ -126,11 +128,12 @@ module.exports = {
             await until(() => r.eng.status().showing, 6000, 'shows');
             r.cr.fault('restart');
             await until(() => r.eng.status().renderer.link !== 'ready', 1500, 'the client sees the restart');
-            await until(() => r.eng.status().showing && r.visible() === 26, 9000, 'shows again, every layer rebuilt');
+            await until(() => r.eng.status().showing && r.visible() === LAYERS, 9000, 'shows again, every layer rebuilt');
             // the KOMBI refusing a shader: Track+ gives way (layerError)
             const c = r.ours();
             let blade = null;
-            c.layers.forEach((l) => { if (l.kind === 'effect' && l.w === 232 && l.x < 960) blade = l.ref; });
+            const R0 = V.EFFECTS.filter((e) => e.name === 'revL')[0].rect;
+            c.layers.forEach((l) => { if (l.kind === 'effect' && l.w === R0.w && l.x === R0.x) blade = l.ref; });
             r.cr.shaderError(c.id, blade, 'emulated compile failure');
             await until(() => r.eng.status().reason === 'layerError', 1500, 'a refused layer releases the theme');
         } finally { r.done(); }

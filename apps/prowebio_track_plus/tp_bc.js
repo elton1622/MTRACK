@@ -61,10 +61,10 @@ class BcButton {
 
 /** The Track+ BC panel's pages. */
 const PAGES = {
-    trip: { title: 'TRIP AVERAGE', rows: ['consumption', 'avgSpeed'] },
-    range: { title: 'RANGE', rows: ['range', 'fuelL'] },
-    dist: { title: 'SINCE START', rows: ['tripKm', 'tripTime'] },
-    temps: { title: 'TEMPERATURES', rows: ['coolant', 'outside'] },
+    trip: { title: 'TRIP AVERAGE', sub: 'SINCE RESET', rows: ['consumption', 'avgSpeed'] },
+    range: { title: 'RANGE', sub: 'TANK', rows: ['range', 'fuelL'] },
+    dist: { title: 'SINCE START', sub: 'DISTANCE AND TIME', rows: ['tripKm', 'tripTime'] },
+    temps: { title: 'TEMPERATURES', sub: 'ENGINE AND OUTSIDE', rows: ['coolant', 'outside'] },
 };
 const PAGE_ORDER = ['trip', 'range', 'dist', 'temps'];
 

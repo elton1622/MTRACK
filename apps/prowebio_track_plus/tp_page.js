@@ -27,10 +27,10 @@ const TABS = [
     ['home', 'Home'], ['preview', 'Theme preview'], ['look', 'Appearance'], ['rpm', 'RPM'], ['shift', 'Shift lights'],
     ['bc', 'BC widgets'], ['modes', 'Driving modes'], ['diag', 'Diagnostics'], ['about', 'About'],
 ];
-const LOOK_KEYS = ['palette', 'brightness', 'nightDim', 'nightLevel', 'blackLevel', 'bladeStyle', 'scaleLabels', 'modeTag', 'speedCal', 'strip', 'gearWindowX', 'clock24', 'tankLitres'];
+const LOOK_KEYS = ['palette', 'brightness', 'nightDim', 'nightLevel', 'blackLevel', 'revFill', 'scaleLabels', 'modeTag', 'speed2', 'speedCal', 'strip', 'gearWindowX', 'clock24', 'tankLitres'];
 const RPM_KEYS = ['engineProfile', 'rpmMax', 'redline', 'warnBand', 'coldEngine', 'coldLimit', 'coldWarmC'];
 const SHIFT_KEYS = ['shiftLights', 'shiftStart', 'shiftPoint', 'shiftFlash', 'gearFlash', 'shiftStyle', 'shiftLead'];
-const BC_KEYS = ['bcMode', 'bcPeekSec', 'bcPage_trip', 'bcPage_range', 'bcPage_dist', 'bcPage_temps', 'leftTop', 'leftBottom', 'rightTop', 'rightBottom'];
+const BC_KEYS = ['bcMode', 'bcPeekSec', 'bcPage_trip', 'bcPage_range', 'bcPage_dist', 'bcPage_temps', 'leftBlock', 'leftTop', 'leftBottom', 'rightTop', 'rightBottom'];
 const MODE_KEYS = ['followMode', 'modeEcoPro', 'modeComfort', 'modeSport', 'modeSportInd', 'modeSportPlus', 'modeAdaptive', 'modeFallback', 'fixedTheme'];
 const SAFETY_KEYS = ['enabled', 'autoStart', 'ccGuard', 'speedTimeout', 'watchdog', 'preload'];
 
@@ -314,12 +314,17 @@ class Page {
         // signals
         const tx = CX + 840;
         this.title(cv, tx, 74, 'Signals');
-        (st.telemetry || []).slice(0, 15).forEach((row, i) => {
-            const ok = row[1] === 'present', col = ok ? COL.green : row[1] === 'missing' ? COL.faint : COL.accent;
-            cv.text(row[0], tx, 104 + i * 23, 14, COL.dim, { literal: true });
-            cv.text(row[1], tx + 120, 104 + i * 23, 14, col, { literal: true });
-            const v = row[2] === null || row[2] === undefined ? '' : typeof row[2] === 'object' ? JSON.stringify(row[2]) : typeof row[2] === 'number' ? String(Math.round(row[2] * 10) / 10) : String(row[2]);
-            cv.text(v.slice(0, 22), tx + 210, 104 + i * 23, 14, COL.text, { literal: true });
+        const fmt = (x) => {
+            if (x === null || x === undefined) return '';
+            if (typeof x === 'number') return String(Math.round(x * 10) / 10);
+            if (typeof x === 'object' && 'FL' in x) return ['FL', 'FR', 'RL', 'RR'].map((c) => (typeof x[c] === 'number' ? String(Math.round(x[c] * 10) / 10) : '-')).join(' ');
+            return typeof x === 'object' ? JSON.stringify(x) : String(x);
+        };
+        (st.telemetry || []).slice(0, 25).forEach((row, i) => {
+            const ok = row[1] === 'present', col = ok ? COL.green : row[1] === 'missing' ? COL.faint : COL.accent, y = 100 + i * 17;
+            cv.text(row[0], tx, y, 13, COL.dim, { literal: true });
+            cv.text(row[1], tx + 110, y, 13, col, { literal: true });
+            cv.text(fmt(row[2]).slice(0, 24), tx + 190, y, 13, COL.text, { literal: true });
         });
         // actions and safety settings
         const by = 326;

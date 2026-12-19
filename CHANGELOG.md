@@ -5,15 +5,19 @@
 Not yet run on a car. See [docs/VERIFICATION.md](docs/VERIFICATION.md) for what the emulator proved and the
 parked test plan.
 
-- **Cluster theme** on cluster-render's 1920 × 720 panel: deep black; two symmetrical segmented RPM blades with
-  progressive illumination (white, amber band, red zone), a bright leading tip, a machined bezel and soft spill
-  light; a large metallic gear with its stage letter (D, S, M; P, R, N as letters); a large speed under it;
-  progressive shift lights across the top (amber to red, all red at the shift point, flashing at 4 Hz, switched
-  by the app); a fuel gauge at the far left and an oil temperature gauge at the far right; configurable side
-  panels; clock, outside temperature and range in the bottom row with BMW's own gear letter left uncovered.
+- **Cluster theme** on cluster-render's 1920 × 720 panel, in the layout of BMW's M cluster ("large bracket" view,
+  traced from photos: [docs/DESIGN.md](docs/DESIGN.md)): black; two mirrored rev brackets (dark glass band,
+  bright outer contour bending out at mid-scale, ticks from the outer edge, numerals on the centre's side, amber
+  and red zones along the outer edge, a red pointer bar with a fading trail, OFF with the engine off); the gear
+  with its shifter letter and three setup bars (the driving mode's sportiness), a rule with bright ends, the speed
+  in km/h and a switchable mph line; tyre pressures and temperatures (TPMS, read-only, amber well under the car's
+  target) or two readouts; the odometer and the Track+ BC panel; BMW-style fuel and oil dials (silver arc, red
+  pointer toward a focus, grey sweep, cold and hot zones); range, clock and outside temperature along the bottom
+  with BMW's gear letter uncovered; shift lights across the top, dark until lit (amber to red, all red at the shift
+  point, flashing at 4 Hz, switched by the app).
 - **Diesel and petrol:** engine type from the car (or set); diesel scale 0-6,000 (red from 5,000), petrol
   0-8,000 (red from 6,500); maximum, redline, amber band, first light, shift point and light-up lead adjustable;
-  a cold-engine limit from the oil temperature that hatches the blades and lowers the shift point (only with a
+  a cold-engine limit from the oil temperature that hatches the brackets and lowers the shift point (only with a
   valid oil temperature).
 - **BC:** Track+ BC panel paged by the car's BC button (read-only stalk bit 0x40 and BC-page signal), or BMW's BC
   card on demand (peek), or off. Investigation and limits: [docs/BC-MENU.md](docs/BC-MENU.md).
@@ -27,5 +31,5 @@ parked test plan.
 - **Parked demo** (simulated diesel drive, marked DEMO) and a **parked test pattern** for measuring the visible
   area on the car.
 - **Emulator** with a stand-in cluster-render, WebGL drawing of the real shaders, simulated diesel telemetry,
-  fault injection, the kit's centre-screen emulator, and a 28-scenario run with screenshots.
-- **Tests:** 60 unit and integration tests, on Node 8.16.2 and current Node.
+  fault injection, the kit's centre-screen emulator, and a 31-scenario run with screenshots.
+- **Tests:** 62 unit and integration tests, on Node 8.16.2 and current Node.

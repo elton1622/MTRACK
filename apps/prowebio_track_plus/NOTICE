@@ -35,7 +35,9 @@ https://github.com/markwwd/bmw-apps). This package also contains:
    https://mozilla.org/MPL/2.0/ and in LICENSES/MPL-2.0.txt of the Track+ repository.
 
 3. Glyph atlases (javascript/tp_font_num.js, tp_font_lbl.js), SIL Open Font License 1.1
-   Signed-distance-field renderings of Saira Semi Condensed Medium and Regular,
+   Signed-distance-field renderings of Saira (variable, at weight 700 and width 125),
+   Copyright 2020 The Saira Project Authors (https://github.com/Omnibus-Type/Saira),
+   and of Saira Semi Condensed Regular,
    Copyright 2016 The Saira Project Authors (omnibus.type@gmail.com), with Reserved Font Name "Saira".
    The font software itself is not modified or redistributed in this package; the license follows.
 

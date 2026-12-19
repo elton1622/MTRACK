@@ -58,7 +58,7 @@ const IF = {
     CDS: 'de.bmw.infotainment.vehicle.CDS', V2: 'de.bmw.infotainment.vehicle.Vehicle2', VI: 'de.bmw.infrastructure.VehicleInformation',
     FES: 'de.bmw.infotainment.drivingexcitement.FES', KIF: 'de.bmw.infotainment.KombiIF', ENV: 'de.bmw.infrastructure.EnvironmentalInformation',
     LIGHT: 'de.bmw.body.Light', CCM: 'de.bmw.infotainment.checkcontrol.CheckControlMaster', KI2: 'de.bmw.infotainment.KombiInterface_2',
-    VEH: 'de.bmw.infotainment.vehicle.Vehicle', MD: 'de.bmw.infotainment.misc.MDrive',
+    VEH: 'de.bmw.infotainment.vehicle.Vehicle', MD: 'de.bmw.infotainment.misc.MDrive', TPMS: 'de.bmw.infotainment.vehicle.TPMS',
 };
 const Car = {
     scenario: 'drive',       // drive (the diesel model loops) | parked | manual
@@ -133,6 +133,15 @@ function sendSlow() {
         feed(IF.KIF, 'statusKombiSelection', { statusActivationInstrumentPackBC: Car.bcSel, statusActivationInstrumentPackContent: 3 });
     }
     if (!Car.lost.outside) feed(IF.ENV, 'ExteriorTemperature', { temperatureExterior: Math.round((4.5 + 40) / 0.5) });
+    if (!Car.lost.tyres) {
+        // TPMS (x0.1 bar, temperature + 40): the tyres warm from the 4.5 degC morning over the first minutes of the drive
+        const warm = Math.min(1, (Car.at !== null ? Car.at : (Date.now() - Car.t0) / 1000) / 120);
+        const T = (base) => Math.round(base + 40 + warm * 14);
+        feed(IF.TPMS, 'statusTyrePressure', { actualValuePressureTyreFLH: 25 + Math.round(warm), actualValuePressureTyreFRH: Car.tyreLow ? 19 : 25 + Math.round(warm),
+            actualValuePressureTyreRLH: 27 + Math.round(warm), actualValuePressureTyreRRH: 27 + Math.round(warm) });
+        feed(IF.TPMS, 'statusTyreTemperature', { actualValueTemperatureTyreFLH: T(6), actualValueTemperatureTyreFRH: T(5), actualValueTemperatureTyreRLH: T(5), actualValueTemperatureTyreRRH: T(5) });
+        feed(IF.TPMS, 'statusTargetTyrePressure', { targetPressureTyreFLH: 25, targetPressureTyreFRH: 25, targetPressureTyreRLH: 27, targetPressureTyreRRH: 27 });
+    }
     feed(IF.VEH, 'statusDayNightChangeOver', { dayNightChangeOver: Car.dayNight });
     feed(IF.CCM, 'basicList', Car.ccList);
     feed(IF.LIGHT, 'IndicatorSteeringColumn', { operationColumnStalks: 0 });
@@ -201,6 +210,7 @@ function control(m) {
     else if (a === 'cc') ccMessage();
     else if (a === 'night') Car.dayNight = m.value ? 'NACHT' : 'TAG';
     else if (a === 'cold') Car.cold = !!m.value;
+    else if (a === 'tyreLow') Car.tyreLow = !!m.value;
     else if (a === 'lose') {
         Car.lost[m.value] = !!m.on;
         const lf = { rpm: [IF.CDS, 'statusEngineSpeed2'], speed: [IF.V2, 'statusCarSpeed2'], mode: [IF.FES, 'statusFESVehicleDynamicSwitchHMI'], kombi: [IF.KIF] }[m.value];

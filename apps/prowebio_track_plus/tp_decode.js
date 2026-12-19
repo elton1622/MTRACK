@@ -111,12 +111,51 @@ function engineType(v) {
     return null;
 }
 
-/** KombiIF.statusRangeTankStatus: fuel litres (255 none), range km (4095 none). */
+/** KombiIF.statusRangeTankStatus: fuel litres (255 none), range km (4095 none), odometer km (16777215 none). */
 function tank(v) {
-    if (!v || typeof v !== 'object') return { fuelL: null, rangeKm: null };
-    const f = v.fluidLevelFuelTank, r = v.range;
-    return { fuelL: num(f) && f >= 0 && f < 255 ? f : null, rangeKm: num(r) && r >= 0 && r < 4095 ? r : null };
+    if (!v || typeof v !== 'object') return { fuelL: null, rangeKm: null, odoKm: null };
+    const f = v.fluidLevelFuelTank, r = v.range, m = v.mileageKilometre;
+    return { fuelL: num(f) && f >= 0 && f < 255 ? f : null, rangeKm: num(r) && r >= 0 && r < 4095 ? r : null,
+        odoKm: num(m) && m >= 0 && m < 16777215 ? Math.floor(m) : null };
 }
+
+const CORNERS = ['FL', 'FR', 'RL', 'RR'];
+/**
+ * TPMS pressures (statusTyrePressure.actualValuePressureTyre..H, statusTargetTyrePressure.targetPressureTyre..H):
+ * x0.1 in the unit the car displays, 65532 and up invalid. The unit's ranges do not overlap for car tyres
+ * (bar 0.5..6.5, psi 7..65, kPa 65..600), so the value says which it is. -> bar, or null.
+ */
+function tyreBar(raw) {
+    if (!num(raw) || raw <= 0 || raw >= 65532) return null;
+    const v = raw / 10;
+    if (v >= 0.5 && v <= 6.5) return { bar: v, psi: false };
+    if (v >= 7 && v < 65) return { bar: v / 14.5038, psi: true };
+    if (v >= 65 && v <= 600) return { bar: v / 100, psi: false };
+    return null;
+}
+/** { FL, FR, RL, RR } in bar (null each where invalid), psi: the car reported psi; prefix: the fields' stem. */
+function tyrePressures(v, prefix) {
+    const out = { psi: false };
+    CORNERS.forEach((c) => {
+        const x = tyreBar(v && typeof v === 'object' ? v[prefix + c + 'H'] : null);
+        out[c] = x ? x.bar : null;
+        if (x && x.psi) out.psi = true;
+    });
+    return out;
+}
+/** TPMS statusTyreTemperature.actualValueTemperatureTyre..H: raw - 40 in the car's degrees (F where it shows psi). */
+function tyreTemps(v, fahrenheit) {
+    const out = {};
+    CORNERS.forEach((c) => {
+        const r = v && typeof v === 'object' ? v['actualValueTemperatureTyre' + c + 'H'] : null;
+        let t = num(r) && r >= 0 && r < 65532 ? r - 40 : null;
+        if (t !== null && fahrenheit) t = (t - 32) * 5 / 9;
+        out[c] = t !== null && t >= -45 && t <= 160 ? t : null;
+    });
+    return out;
+}
+/** Whether any corner holds a value. */
+function anyCorner(o) { return !!o && CORNERS.some((c) => num(o[c])); }
 
 /** EnvironmentalInformation.ExteriorTemperature.temperatureExterior: x0.5 - 40 degC, 255 invalid. */
 function ambient(v) {
@@ -207,5 +246,6 @@ function dayNight(v) {
 
 module.exports = {
     rpm, speed, engineTemps, gearbox, gearSelection, program, driveMode, engineType, tank, ambient,
+    CORNERS, tyreBar, tyrePressures, tyreTemps, anyCorner,
     toL100, bcAverage, bcTravel, clock, stalk, STALK_BC, bcSelection, ccCount, dayNight, MODE_NAMES,
 };

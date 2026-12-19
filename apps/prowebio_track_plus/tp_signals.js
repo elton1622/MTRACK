@@ -8,7 +8,7 @@
  *
  *   const sig = new Signals({ source, log, guard, onSignal });
  *   sig.start()        subscribes, one interface after another (the native binding wants that)
- *   sig.poll(key)      asks the car for speed or rpm now (when no notification came lately)
+ *   sig.poll(key)      asks the car for a value now (speed, rpm: when no notification came lately; the tyres)
  *   sig.stop()
  *   sig.status()       { iface: 'available' | 'waiting' | 'error: ...' }
  *
@@ -29,11 +29,18 @@ const SUBSCRIPTIONS = [
     ['de.bmw.body.Light', '1', ['IndicatorSteeringColumn']],
     ['de.bmw.infotainment.vehicle.Vehicle', '1', ['statusDayNightChangeOver']],
     ['de.bmw.infotainment.misc.MDrive', '1', ['dataDisplayGearbox']],
+    ['de.bmw.infotainment.vehicle.TPMS', '1', ['statusTyrePressure', 'statusTyreTemperature', 'statusTargetTyrePressure']],
 ];
-/** Fields polled through their getter when no notification came for a while. */
+/**
+ * Fields polled through their getter: speed and rpm when no notification came for a while; the tyres every
+ * TIMING.tyrePollMs (the car is not known to notify them: BMW's own screens read them).
+ */
 const POLL = {
     speed: ['de.bmw.infotainment.vehicle.Vehicle2', 'statusCarSpeed2'],
     rpm: ['de.bmw.infotainment.vehicle.CDS', 'statusEngineSpeed2'],
+    tyreP: ['de.bmw.infotainment.vehicle.TPMS', 'statusTyrePressure'],
+    tyreT: ['de.bmw.infotainment.vehicle.TPMS', 'statusTyreTemperature'],
+    tyreTarget: ['de.bmw.infotainment.vehicle.TPMS', 'statusTargetTyrePressure'],
 };
 
 class Signals {

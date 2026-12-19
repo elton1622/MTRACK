@@ -1,7 +1,7 @@
 {
   "id": "prowebio_track_plus",
   "title": "Track+",
-  "description": "An M Track-inspired digital cluster for iDrive 7: symmetrical RPM blades, a large gear and speed, shift lights, fuel and oil gauges and a BC panel, per driving mode. By Prowebio.",
+  "description": "An M Track-inspired digital cluster for iDrive 7 in the layout of BMW's M cluster: rev brackets, a large gear with km/h and mph, tyre pressures, fuel and oil dials, shift lights and a BC panel, per driving mode. By Prowebio.",
   "version": "0.1.0",
   "vendor": "Prowebio",
   "loggingId": "OATP",
@@ -61,6 +61,12 @@
     "de.bmw.infotainment.misc.MDrive": {
       "dataDisplayGearbox": "s",
       "_optional": "S or M next to the gear"
+    },
+    "de.bmw.infotainment.vehicle.TPMS": {
+      "statusTyrePressure": "rs",
+      "statusTyreTemperature": "rs",
+      "statusTargetTyrePressure": "rs",
+      "_optional": "tyre pressures and temperatures in the left block (read every 10 s)"
     }
   },
   "screens": [
@@ -311,18 +317,22 @@
       ]
     },
     {
-      "key": "bladeStyle",
-      "label": "RPM blades",
+      "key": "revFill",
+      "label": "Rev brackets",
       "type": "choice",
-      "default": "segmented",
+      "default": "trail",
       "options": [
         [
-          "segmented",
-          "Segmented"
+          "trail",
+          "Pointer with a fading trail"
         ],
         [
-          "solid",
-          "Solid"
+          "full",
+          "Filled to the pointer"
+        ],
+        [
+          "pointer",
+          "Pointer only"
         ]
       ]
     },
@@ -334,11 +344,11 @@
       "options": [
         [
           "both",
-          "Both blades"
+          "Both brackets"
         ],
         [
           "left",
-          "Left blade"
+          "Left bracket"
         ],
         [
           "off",
@@ -348,9 +358,41 @@
     },
     {
       "key": "modeTag",
-      "label": "Show the driving mode",
+      "label": "Driving mode at the top",
       "type": "bool",
       "default": true
+    },
+    {
+      "key": "speed2",
+      "label": "Second speed line",
+      "type": "choice",
+      "default": "mph",
+      "options": [
+        [
+          "mph",
+          "mph (as on the M cluster)"
+        ],
+        [
+          "off",
+          "Off"
+        ]
+      ]
+    },
+    {
+      "key": "leftBlock",
+      "label": "Left block",
+      "type": "choice",
+      "default": "tyres",
+      "options": [
+        [
+          "tyres",
+          "Tyre pressures and temperatures"
+        ],
+        [
+          "engine",
+          "Two readouts (below)"
+        ]
+      ]
     },
     {
       "key": "speedCal",
@@ -713,7 +755,7 @@
     },
     {
       "key": "leftTop",
-      "label": "Left panel, top",
+      "label": "Left block (engine), top",
       "type": "choice",
       "default": "oil",
       "options": [
@@ -761,7 +803,7 @@
     },
     {
       "key": "leftBottom",
-      "label": "Left panel, bottom",
+      "label": "Left block (engine), bottom",
       "type": "choice",
       "default": "coolant",
       "options": [

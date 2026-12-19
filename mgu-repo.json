@@ -8,18 +8,26 @@
       "manifest": "app.json",
       "icon": "icon.png",
       "title": "Track+",
-      "description": "An M Track-inspired digital cluster for iDrive 7 by Prowebio: symmetrical RPM blades, a large gear and speed, shift lights, fuel and oil gauges, a BC panel, per driving mode. Needs cluster-render (robertnisipeanu/idrive-apps).",
-      "mguHmi": ["ID7"],
+      "description": "An M Track-inspired digital cluster for iDrive 7 by Prowebio, in the layout of BMW's M cluster: rev brackets, a large gear with km/h and mph, tyre pressures, fuel and oil dials, shift lights, a BC panel, per driving mode. Needs cluster-render (robertnisipeanu/idrive-apps).",
+      "mguHmi": [
+        "ID7"
+      ],
       "requires": {
         "cluster-render": "0.9.0",
         "idrive7-renderd": "2.1.7"
       },
       "build": {
         "python": "kit/tools/build.py",
-        "args": ["{id}"],
+        "args": [
+          "{id}"
+        ],
         "sdk": "oap-sdk",
         "output": "dist/{id}@{version}.tgz",
-        "shared": ["kit/runtime", "kit/platform", "kit/tools"]
+        "shared": [
+          "kit/runtime",
+          "kit/platform",
+          "kit/tools"
+        ]
       }
     }
   ]

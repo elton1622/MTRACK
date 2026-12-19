@@ -10,9 +10,9 @@ the parked test below.
 | Area | Emulator / tests | Needs the car |
 |---|---|---|
 | Package build (kit `build.py`, RHMI screens, manifest, signals) | built and parsed; flags match those other installed apps use | the Store's build on the head unit with its own oap-sdk; installation; the tile |
-| Node 8 compatibility | all app code syntax-checked and the whole app run on Node 8.16.2; 60 automated tests on 8.16.2 and 22 | — |
-| cluster-render messages (assets, fonts, effect and text layers, uniforms, values, links, animations) | exact message stream checked against the protocol, layer and asset limits, pixel memory (about 2.6 MB of 16 MB) | the real service accepting every message (0.9.0+) |
-| Shaders (GLSL ES 1.00) | compiled and drawn in WebGL 1; budgets far under the KOMBI marks (≤ 2 texture reads, < 22 uniform vectors, small fixed loops) | the KOMBI's GPU compiling them, frame rate, no restarts (cluster-render's loss guard would quarantine) |
+| Node 8 compatibility | all app code syntax-checked and the whole app run on Node 8.16.2; 62 automated tests on 8.16.2 and 22 | — |
+| cluster-render messages (assets, fonts, effect and text layers, uniforms, values, links, animations) | exact message stream checked against the protocol, layer and asset limits, pixel memory (about 1.2 MB of assets of 16 MB; 45 layers of 64) | the real service accepting every message (0.9.0+) |
+| Shaders (GLSL ES 1.00) | compiled and drawn in WebGL 1; budgets inside the KOMBI marks (≤ 2 texture reads, ≤ 22 uniform vectors, small fixed loops, under 4,000 tokens) | the KOMBI's GPU compiling them, frame rate, no restarts (cluster-render's loss guard would quarantine) |
 | Text layers (distance-field fonts) | laid out as the service does, drawn in WebGL | the service's own SDF text shader on the KOMBI |
 | Geometry: 1920 × 720, hood line, BMW gear window, seat-belt light | every layer checked against the X3 measurements; test pattern | **the G21's real visible area** (photograph the test pattern) and where BMW's gear letter really sits |
 | Telltales above the theme | stand-in drawing only | that BMW's warning lights show over Track+ |
@@ -24,6 +24,9 @@ the parked test below.
 | BC button (stalk bit 0x40, BC page signal) | press, release, long press, other bits, deduplication | that this car sends them (Cockpit+ verified them on its car) |
 | BC peek | releases, comes back after its time | the delay until BMW's BC card shows (about 3 s expected) |
 | Track+ BC panel values | from KombiIF BC fields, dashes when missing | the values against BMW's own BC |
+| Odometer (`statusRangeTankStatus.mileageKilometre`) | decoded, dashes when invalid | the value against BMW's odometer |
+| Tyre pressures and temperatures (TPMS, read every 10 s) | decoded (bar / psi / kPa by range, + 40 °C), amber 0.3 bar under the car's target, dashes when missing | that a G21 answers the getters; the values against BMW's tyre page; how fresh they are while driving |
+| The M layout (brackets, dials, blocks) | traced from photos of BMW's cluster and overlaid on them ([DESIGN.md](DESIGN.md)) | how it looks on the G21's glass next to BMW's telltales; adjust nothing on the car, report photos |
 | Renderer restart, quarantine, kill file, switch-off | all release / recover as designed | — |
 | Watchdog (hang fade) | value animation sent; the emulator can play it or not | whether the G21's KOMBI plays renderer animations |
 | Night dimming | follows `statusDayNightChangeOver` | the signal on this car |
@@ -44,7 +47,7 @@ the cluster with a phone. Write down what Diagnostics says at each step.
    letter sits in the red box at the bottom right; and where the seat-belt light lands. If BMW's letter is
    elsewhere, set Appearance → *BMW gear letter position* (or *Bottom row → BMW's own bottom row*) and report
    the photo.
-4. **Theme in SPORT.** Press SPORT. Within about 1.5 s Track+ shows. Check: the blades move with the revs
+4. **Theme in SPORT.** Press SPORT. Within about 1.5 s Track+ shows. Check: the red pointers ride the revs on both brackets
    (blip the throttle gently), the gear reads P, the speed 0, fuel and oil gauges, panels, clock, outside
    temperature, range.
 5. **Driving modes.** Press COMFORT: BMW's cluster within about 3 s, BMW's BC card back. ECO PRO: BMW's.
@@ -58,7 +61,7 @@ the cluster with a phone. Write down what Diagnostics says at each step.
 9. **Demo.** Home → Play demo: the simulated drive with DEMO on the cluster. Releasing the parking brake is
    not needed: the demo stops as soon as the speed rises above 3 km/h or you leave P.
 10. **Watchdog test.** With Track+ showing (SPORT, parked), Diagnostics → *Watchdog test*. If the gear, speed
-    and blades fade out about half a second later (the panels within about 3.5 s) and everything comes back after
+    and brackets fade out about half a second later (the panels within about 3.5 s) and everything comes back after
     4 s, this KOMBI plays renderer animations and a hung app would fade out by itself. If nothing changes, it does not (as seen on a G01): note it, the theme is then
     removed only when the app ends (crash or exit closes its connection at once).
 11. **Switch off.** Home → Track+ OFF: BMW's cluster at once.

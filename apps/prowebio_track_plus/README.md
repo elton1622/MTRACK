@@ -20,10 +20,10 @@ cluster's whole 1920 × 720 panel through **cluster-render**, with its settings 
 |---|---|
 | Home | what the cluster shows now and why; Track+ ON/OFF; BMW display now / Resume; Play demo (parked); live preview |
 | Theme preview | a larger live preview; demo; test pattern; BC page |
-| Appearance | colours (Track, Silver, Amber), brightness, night dimming, black level, blade style, scale numerals, driving-mode tag, speed calibration, bottom row (Track+ or BMW's), BMW gear letter position, 24-hour clock, tank size |
+| Appearance | colours (Track, Silver, Amber), brightness, night dimming, black level, rev bracket fill, scale numerals, driving mode at the top, mph line, speed calibration, bottom row (Track+ or BMW's), BMW gear letter position, 24-hour clock, tank size |
 | RPM | engine (auto / diesel / petrol), scale maximum, redline, amber band, cold-engine indication, cold limit, warm temperature |
 | Shift lights | on/off, first light, shift point, flash, gear flash, colours, light-up lead |
-| BC widgets | BC button (Track+ panel / BMW's BC peek / off), peek time, pages, left and right panel readouts; the BC signal's status |
+| BC widgets | BC button (Track+ panel / BMW's BC peek / off), peek time, pages, left block (tyres or two readouts), readouts; the BC signal's status |
 | Driving modes | follow the driving mode; ECO PRO, COMFORT, SPORT, SPORT INDIVIDUAL, SPORT+, ADAPTIVE; no-signal fallback |
 | Diagnostics | the decision, the renderer, every signal, Check Control rule, speed timeout, watchdog, instant switching; test pattern, BMW display now, watchdog test |
 | About | version, safety, credits |

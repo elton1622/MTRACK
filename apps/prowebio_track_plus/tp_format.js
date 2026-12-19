@@ -24,6 +24,8 @@ function outside(c) {
     return (r > 0 ? '+' : '') + (Math.abs(r % 1) > 0 ? r.toFixed(1) : String(r));
 }
 function int(v) { return num(v) ? String(Math.round(v)) : DASH; }
+/** A tyre pressure in bar, to 0.1 as BMW shows it. */
+function bar(v) { return num(v) ? (Math.round(v * 10) / 10).toFixed(1) : DASH; }
 function dec1(v) { return num(v) ? (Math.round(v * 10) / 10).toFixed(1) : DASH; }
 function clock(c, h24) {
     if (!c || !num(c.h) || !num(c.m)) return '--:--';
@@ -38,4 +40,4 @@ function duration(min) {
     return h + ':' + (m < 10 ? '0' : '') + m;
 }
 
-module.exports = { DASH, speed, temp, outside, int, dec1, clock, duration };
+module.exports = { DASH, speed, temp, outside, int, bar, dec1, clock, duration };

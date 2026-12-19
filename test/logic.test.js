@@ -60,7 +60,17 @@ module.exports = {
         assert.strictEqual(D.engineType({ typeEngine: 6 }), 'diesel');
         assert.strictEqual(D.engineType({ typeEngine: 2 }), 'petrol');
         assert.strictEqual(D.engineType({}), null);
-        assert.deepStrictEqual(D.tank({ fluidLevelFuelTank: 38, range: 4095 }), { fuelL: 38, rangeKm: null });
+        assert.deepStrictEqual(D.tank({ fluidLevelFuelTank: 38, range: 4095 }), { fuelL: 38, rangeKm: null, odoKm: null });
+        assert.strictEqual(D.tank({ fluidLevelFuelTank: 38, range: 600, mileageKilometre: 58577 }).odoKm, 58577);
+        assert.strictEqual(D.tank({ mileageKilometre: 16777215 }).odoKm, null);
+        // TPMS: x0.1 in the car's unit (bar, psi or kPa by range), temperatures + 40, invalid -> null
+        const tp = D.tyrePressures({ actualValuePressureTyreFLH: 26, actualValuePressureTyreFRH: 12, actualValuePressureTyreRLH: 65535, actualValuePressureTyreRRH: 2500 }, 'actualValuePressureTyre');
+        assert.deepStrictEqual([tp.FL, tp.FR, tp.RL, tp.RR, tp.psi], [2.6, 1.2, null, 2.5, false]);
+        const ps = D.tyrePressures({ actualValuePressureTyreFLH: 330 }, 'actualValuePressureTyre');
+        assert.ok(ps.psi && Math.abs(ps.FL - 2.275) < 0.01 && ps.FR === null);
+        assert.deepStrictEqual(D.tyreTemps({ actualValueTemperatureTyreFLH: 67, actualValueTemperatureTyreFRH: 65535 }, false), { FL: 27, FR: null, RL: null, RR: null });
+        assert.ok(Math.abs(D.tyreTemps({ actualValueTemperatureTyreFLH: 120 }, true).FL - 26.67) < 0.01);   // 80 F
+        assert.strictEqual(D.anyCorner(D.tyreTemps({}, false)), false);
         const bc = D.bcAverage({ consumptionAverage1BC1: 59, statusUnitOfMeasurementConsumptionBC: 1, speedAverage1BC1: 470 });
         assert.ok(Math.abs(bc.consumption - 5.9) < 1e-9 && Math.abs(bc.avgSpeed - 47) < 1e-9);
         assert.strictEqual(D.bcAverage({ consumptionAverage1BC1: 59, statusUnitOfMeasurementConsumptionBC: 7 }).consumption, null);

@@ -3,21 +3,22 @@
  * tp_readouts.js - what a side panel or a BC page can show. Every readout is backed by a car signal; with no
  * valid value it reads "--". Pure, Node 8.
  *
- *   READOUTS[id] = { label, unit, value(t) -> string }   t: the telemetry snapshot (tp_telemetry.snapshot())
+ *   READOUTS[id] = { label, short, unit, value(t) -> string }   t: the telemetry snapshot (tp_telemetry.snapshot())
+ *   (short: the label in the BC block's narrow column)
  */
 const F = require('./tp_format');
 
 const READOUTS = {
-    oil: { label: 'OIL', unit: '°C', value: (t) => F.temp(t.oil) },
-    coolant: { label: 'COOLANT', unit: '°C', value: (t) => F.temp(t.coolant) },
-    outside: { label: 'OUTSIDE', unit: '°C', value: (t) => F.outside(t.outside) },
-    range: { label: 'RANGE', unit: 'km', value: (t) => F.int(t.rangeKm) },
-    fuelL: { label: 'FUEL', unit: 'L', value: (t) => F.int(t.fuelL) },
-    consumption: { label: 'AVG CONSUMPTION', unit: 'l/100 km', value: (t) => F.dec1(t.consumption) },
-    avgSpeed: { label: 'AVG SPEED', unit: 'km/h', value: (t) => F.int(t.avgSpeed) },
-    tripKm: { label: 'DISTANCE', unit: 'km', value: (t) => F.int(t.tripKm) },
-    tripTime: { label: 'DRIVE TIME', unit: 'h', value: (t) => F.duration(t.tripMin) },
-    none: { label: '', unit: '', value: () => '' },
+    oil: { short: 'OIL', label: 'OIL', unit: '°C', value: (t) => F.temp(t.oil) },
+    coolant: { short: 'COOL', label: 'COOLANT', unit: '°C', value: (t) => F.temp(t.coolant) },
+    outside: { short: 'OUT', label: 'OUTSIDE', unit: '°C', value: (t) => F.outside(t.outside) },
+    range: { short: 'RNG', label: 'RANGE', unit: 'km', value: (t) => F.int(t.rangeKm) },
+    fuelL: { short: 'FUEL', label: 'FUEL', unit: 'L', value: (t) => F.int(t.fuelL) },
+    consumption: { short: 'AVG', label: 'AVG CONSUMPTION', unit: 'l/100 km', value: (t) => F.dec1(t.consumption) },
+    avgSpeed: { short: 'AVG', label: 'AVG SPEED', unit: 'km/h', value: (t) => F.int(t.avgSpeed) },
+    tripKm: { short: 'DIST', label: 'DISTANCE', unit: 'km', value: (t) => F.int(t.tripKm) },
+    tripTime: { short: 'TIME', label: 'DRIVE TIME', unit: 'h', value: (t) => F.duration(t.tripMin) },
+    none: { short: '', label: '', unit: '', value: () => '' },
 };
 /** For the settings' choices: [id, name]. */
 const CHOICES = [

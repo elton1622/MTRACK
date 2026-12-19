@@ -9,7 +9,7 @@
  */
 
 const KEYS = ['speed', 'rpm', 'coolant', 'oil', 'stage', 'gear', 'program', 'mode', 'engine', 'fuelL', 'rangeKm', 'outside',
-    'consumption', 'avgSpeed', 'tripKm', 'tripMin', 'clock', 'dayNight', 'ccCount', 'bcSel', 'stalk'];
+    'consumption', 'avgSpeed', 'tripKm', 'tripMin', 'clock', 'dayNight', 'ccCount', 'bcSel', 'stalk', 'odoKm', 'tyreP', 'tyreT', 'tyreTarget'];
 
 class Telemetry {
     constructor(now) {

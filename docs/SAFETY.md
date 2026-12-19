@@ -44,7 +44,7 @@ therefore released, not frozen on screen.
 ## If the app itself stops
 
 - **Crash or exit:** the socket to cluster-render closes and the service drops every layer at once.
-- **Hang (the Node process alive but stuck):** every effect layer's alpha (the blades, gauges, shift lights, gear
+- **Hang (the Node process alive but stuck):** every effect layer's alpha (the rev brackets, dials, shift lights, gear
   and speed) follows a shared value whose own value is 1. While showing, Track+ restarts an animation every
   150 ms that holds it at 1 for 450 ms and then fades it to 0. Text layers cannot follow a shared value, so each
   one's colour gets a fade of its own, re-armed every second, holding for 2.5 s. If the app hangs, a KOMBI that
@@ -58,8 +58,11 @@ therefore released, not frozen on screen.
 
 ## Values
 
-- Every readout comes from a car signal. With no valid value it reads `--` (dashes), the gauges show unlit and
-  the blades sit at 0. Nothing is estimated or invented.
+- Every readout comes from a car signal. With no valid value it reads `--` (dashes), the dials and brackets show
+  no pointer (no rpm is not shown as 0, and not as OFF). Nothing is estimated or invented.
+- The tyre pressures and temperatures are BMW's own TPMS values, read (never written) every 10 s; BMW's TPMS
+  telltale and its tyre page stay the authority. Track+ only colours a tyre amber when it is 0.3 bar under the
+  car's own target pressure, and shows nothing it does not receive.
 - The speed is the car's `statusCarSpeed2` (the vehicle speed). BMW's speedometer usually reads a little high by
   design. **Speed calibration** (0 to +6 %, default 0) lets the number match BMW's; it never reads below the
   vehicle speed.

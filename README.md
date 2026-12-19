@@ -13,22 +13,39 @@ An MGU Store app for the KOMBI4 live-cockpit cluster (1920 × 720), built for a 
 
 ## What it shows
 
-- **Two symmetrical, segmented RPM blades** either side of the centre. They light progressively from the bottom
-  (white, then the amber band, red past the redline), with a bright leading tip, a fine machined bezel and soft
-  spill light.
-- **A large gear** in brushed white with its stage letter (D, or S / M; P, R, N as letters), and **the speed**
-  under it.
-- **Shift lights across the top** that fill from the outside in, amber to red. At the shift point they all turn
-  red and flash, and the gear turns red.
-- **Fuel** at the far left and **oil temperature** at the far right, as curved gauges.
-- **Side panels** you choose (oil, coolant, outside temperature, range, fuel, consumption, average speed, trip,
-  drive time). The right one is the **Track+ BC panel**, paged with the car's own BC button.
-- **Clock, outside temperature and range** in the bottom row. BMW's gear letter is left uncovered there.
-- **The driving mode** under the shift lights, and **DEMO** whenever simulated values are shown.
+Track+ follows the layout of BMW's own M cluster, the "large bracket" view of the G80 M3 and G82 M4, traced
+from photos of the real cluster ([docs/DESIGN.md](docs/DESIGN.md)) and redrawn by Track+'s own shaders:
+
+- **Two rev brackets**, mirror images either side of the centre: a dark glass band with a bright outer contour
+  that bends outward at mid-scale, ticks running in from the outer edge, the numerals on the centre's side
+  (0 to 6 on the diesel scale, 0 2 4 6 8 on a petrol one), the amber and red zones glowing along the outer edge,
+  and **the red pointer bar** riding the rpm with a soft trail under it. **OFF** beside the right bracket when the
+  engine is off.
+- **The gear** in large white figures, its shifter letter beside it, and **three setup bars** to its right (BMW
+  shows its shift setting there; Track+ shows how sporty the driving mode is). A rule with brighter ends under it.
+- **The speed in km/h**, with a smaller **mph** line under it as on the M cluster (it can be switched off).
+- **Tyre pressures and temperatures** (bar, °C) at the upper left; a tyre well under the car's own target
+  pressure turns amber. Or two readouts of your choice instead.
+- **The odometer** over a hairline, then the **Track+ BC panel** (a two-line title and two values), paged with the
+  car's own BC button.
+- **Fuel** (lower left) and **oil temperature** (lower right) as BMW's thin dials: a silver arc, a red pointer, a
+  grey sweep under it, cold (blue) and hot (red) zones on the oil dial.
+- **Range, clock and outside temperature** along the bottom, BMW's gear letter left uncovered there.
+- **Shift lights** across the top, dark until they light: amber to red from the outside in, all red at the shift
+  point (flashing), the gear turns red.
+- **The driving mode** where the M cluster has its badge, and **DEMO** whenever simulated values are shown.
+
+<p align="center"><img src="screenshots/19-engine-off.png" width="100%" alt="Ignition on, engine off: the reference photo's state"></p>
+
+What is not BMW's: no BMW software, artwork, logo, M badge or typeface. The figures use the open Saira typeface
+(the closest open match for BMW's square M figures), every shape is Track+'s own shader. Compare it with your own
+car before you rely on any detail.
 
 | Shift point (diesel, 4,400 rpm) | Cold engine: limit from the oil temperature |
 |---|---|
 | ![Shift point](screenshots/02-shift-point.png) | ![Cold engine](screenshots/05-cold-engine.png) |
+| **Petrol scale: 0 2 4 6 8** | **A tyre under its target pressure** |
+| ![Petrol](screenshots/15-petrol-profile.png) | ![Tyre low](screenshots/20-tyre-low.png) |
 | **COMFORT: BMW's own cluster, BC card back** | **What the driver sees (hood line)** |
 | ![Comfort](screenshots/08-comfort-factory.png) | ![Car view](screenshots/00-car-view.png) |
 
@@ -93,9 +110,9 @@ Update, remove and recovery are covered in [docs/INSTALL.md](docs/INSTALL.md).
 
 ```sh
 npm install && npx playwright install chromium   # Playwright, for screenshots only
-npm test                                         # 60 unit and integration tests (also on Node 8.16.2)
+npm test                                         # 62 unit and integration tests (also on Node 8.16.2)
 npm run emu                                      # cluster http://localhost:8090, centre screen http://localhost:8077
-npm run shots                                    # 28 scenarios with expected decisions, screenshots/
+npm run shots                                    # 31 scenarios with expected decisions, screenshots/
 npm run build                                    # the Store's build, locally (inspection only: a placeholder SDK)
 ```
 
@@ -115,10 +132,10 @@ car automatically.
 ## Licence and credits
 
 Track+ is MIT (`LICENSE`). It includes the MGU App Kit (MIT), the cluster-render Node client (MPL-2.0) and glyph
-atlases rendered from Saira Semi Condensed (SIL OFL 1.1). It is built on the work of robertnisipeanu
+atlases rendered from Saira and Saira Semi Condensed (SIL OFL 1.1). It is built on the work of robertnisipeanu
 (cluster-render, MGU Store), cauliflowermossgrape (MGU App Kit), bimmer-lab, pinguinooo and Hyperionism:
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 Track+ is unofficial. It is not made, approved or supported by BMW AG; BMW, iDrive and M are BMW's trademarks.
-It uses no BMW artwork or fonts. Readouts are for information; always follow BMW's own warnings. Set it up
+Its layout follows BMW's M cluster; it uses no BMW artwork, logos or fonts. Readouts are for information; always follow BMW's own warnings. Set it up
 parked, and use it at your own risk.

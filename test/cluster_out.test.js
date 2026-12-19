@@ -53,7 +53,7 @@ module.exports = {
         assert.ok(n1 > 50, 'the first view sends everything (' + n1 + ')');
         assert.strictEqual(out.apply(view(2000)), 0, 'the same view sends nothing');
         const n3 = out.apply(view(2100));
-        assert.strictEqual(n3, 2, 'a new rpm is one uniform on each blade (' + n3 + ')');
+        assert.strictEqual(n3, 4, 'a new rpm is two uniforms on each bracket, its scale position and its pointer (' + n3 + ')');
     },
     'no service for 10 s: reported down; a service without text layers: unsupported'() {
         let t = 1000;
@@ -115,7 +115,7 @@ module.exports = {
         c.texts = true; c.emit('ready');
         c.emit('layer', out.refs.mode, 'error', 'the renderer refused 3 glyphs');
         assert.strictEqual(out.state().layerError, '');
-        c.emit('layer', out.refs.bladeL, 'error', 'shader');
-        assert.ok(/bladeL/.test(out.state().layerError));
+        c.emit('layer', out.refs.revL, 'error', 'shader');
+        assert.ok(/revL/.test(out.state().layerError));
     },
 };

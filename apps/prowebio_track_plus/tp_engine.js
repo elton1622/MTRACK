@@ -122,7 +122,10 @@ class Engine extends EventEmitter {
             case 'dataDisplayGearbox': t.set('program', D.program(v)); break;
             case 'statusFESVehicleDynamicSwitchHMI': t.set('mode', D.driveMode(v)); break;
             case 'statusVehiclePartType': { const e = D.engineType(v); if (e) t.set('engine', e); break; }
-            case 'statusRangeTankStatus': { const x = D.tank(v); t.set('fuelL', x.fuelL); t.set('rangeKm', x.rangeKm); break; }
+            case 'statusRangeTankStatus': { const x = D.tank(v); t.set('fuelL', x.fuelL); t.set('rangeKm', x.rangeKm); if (x.odoKm !== null) t.set('odoKm', x.odoKm); break; }
+            case 'statusTyrePressure': { const x = D.tyrePressures(v, 'actualValuePressureTyre'); if (x.psi) this.tyrePsi = true; t.set('tyreP', D.anyCorner(x) ? x : null); break; }
+            case 'statusTargetTyrePressure': { const x = D.tyrePressures(v, 'targetPressureTyre'); t.set('tyreTarget', D.anyCorner(x) ? x : null); break; }
+            case 'statusTyreTemperature': { const x = D.tyreTemps(v, !!this.tyrePsi); t.set('tyreT', D.anyCorner(x) ? x : null); break; }
             case 'ExteriorTemperature': t.set('outside', D.ambient(v)); break;
             case 'statusBordcomputerAverage': { const x = D.bcAverage(v); t.set('consumption', x.consumption); t.set('avgSpeed', x.avgSpeed); break; }
             case 'statusBordcomputerTravelData': { const x = D.bcTravel(v); t.set('tripKm', x.tripKm); t.set('tripMin', x.tripMin); break; }
@@ -236,6 +239,11 @@ class Engine extends EventEmitter {
         // keep speed and rpm fresh: the car notifies only on change
         if (this.sig) {
             ['speed', 'rpm'].forEach((k) => { const a = this.tele.validAt(k); if (a === null || now - a > T.pollAfterMs) this.sig.poll(k, now); });
+            // the tyres, while the tyre block is chosen (the car is not known to notify them)
+            if ((this.get('leftBlock') || 'tyres') === 'tyres' && now - (this.tyrePollAt || -1e12) >= T.tyrePollMs) {
+                this.tyrePollAt = now;
+                ['tyreP', 'tyreT', 'tyreTarget'].forEach((k) => this.sig.poll(k, now));
+            }
         }
         const s = this._state(now);
         const d = this.decision = this.sup.decide(s, now);

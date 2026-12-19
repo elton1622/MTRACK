@@ -2,7 +2,8 @@
 /**
  * tp_preview.js - a live miniature of the Track+ cluster for the centre screen, drawn with the MGU App Kit's
  * 2D canvas (the centre screen cannot run the cluster's shaders). Same geometry (tp_geom.js) and values as the
- * real theme, simplified: segments, ticks, numerals, gear and speed, shift lights, gauges and the panels' values.
+ * real theme, simplified: the rev brackets with ticks, numerals and the pointer, gear and speed, shift lights,
+ * the dials and every text the cluster shows.
  * Node 8.
  *
  *   draw(cv, x, y, scale, m)   m: engine.previewModel() ({ view, t, sc, cold, rpm, shift, mode, get })
@@ -10,6 +11,7 @@
 const C = require('./tp_config');
 const G = require('./tp_geom');
 const V = require('./tp_view');
+const S = require('./tp_sheets');
 
 const hex2 = (v) => { const n = Math.max(0, Math.min(255, Math.round(v * 255))); return (n < 16 ? '0' : '') + n.toString(16); };
 const hex = (c, k, a) => '#' + hex2(c[0] * (k || 1)) + hex2(c[1] * (k || 1)) + hex2(c[2] * (k || 1)) + (a !== undefined ? hex2(a) : '');
@@ -22,73 +24,96 @@ function draw(cv, x0, y0, k, m) {
     cv.roundRect(x0 - 6, y0 - 6, W * k + 12, H * k + 12, 14, '#0a0b0e');
     cv.roundRect(x0, y0, W * k, H * k, 10, '#030304');
     if (!m || !m.sc) return;
-    const sc = m.sc, view = m.view;
-    const rpmF = num(m.rpm) ? Math.max(0, Math.min(1, m.rpm / sc.max)) : 0;
-    const warnF = sc.warn / sc.max, redF = sc.redline / sc.max, coldF = num(m.cold) ? m.cold / sc.max : 2;
-    const n = m.get('bladeStyle') === 'solid' ? 48 : Math.round(sc.max / 250);
-    const B = C.BLADE;
+    const sc = m.sc, view = m.view, B = C.BRACKET;
+    const rpmF = num(m.rpm) ? Math.max(0, Math.min(1, m.rpm / sc.max)) : -1;
+    const warnF = sc.warn / sc.max, redF = sc.redline / sc.max;
+    const fill = m.get('revFill') || 'trail';
+    // the rev brackets: the band in slices, the zones, the fill, the contours, ticks, numerals, the pointer
+    const N = 48;
     [-1, 1].forEach((side) => {
-        for (let i = 0; i < n; i++) {
-            const s0 = i / n + (n > 30 ? 0.0 : 0.006), s1 = (i + 1) / n - 0.006, mid = (i + 0.5) / n;
-            const w0 = G.bladeWidth(s0), w1 = G.bladeWidth(s1);
-            const q = [G.bladePoint(s0, B.r, side), G.bladePoint(s1, B.r, side), G.bladePoint(s1, B.r + w1, side), G.bladePoint(s0, B.r + w0, side)].map((p) => P(p[0], p[1]));
-            const lit = mid <= rpmF;
-            let col = mid >= redF ? (lit ? pal.red : pal.unlitRed) : mid >= warnF ? (lit ? pal.warn : pal.unlit) : (lit ? pal.lit : pal.unlit);
-            if (mid > coldF && !lit) col = [pal.warn[0] * 0.32, pal.warn[1] * 0.32, pal.warn[2] * 0.32];
-            cv.quad(q, hex(col, lit ? 1 : 1.6));
+        const X = (x) => G.mirrorX(x, side);
+        for (let i = 0; i < N; i++) {
+            const ya = B.top + (B.bottom - B.top) * i / N, yb = B.top + (B.bottom - B.top) * (i + 1) / N;
+            const s = G.bracketS((ya + yb) / 2);
+            let col = [pal.unlit[0] * 1.3, pal.unlit[1] * 1.3, pal.unlit[2] * 1.3];
+            if (rpmF >= 0 && s <= rpmF && fill !== 'pointer') {
+                const k2 = fill === 'full' ? 0.36 : 0.46 * Math.exp(-(rpmF - s) * G.bracketLen / 72);
+                col = [col[0] + (pal.lit[0] - col[0]) * k2, col[1] + (pal.lit[1] - col[1]) * k2, col[2] + (pal.lit[2] - col[2]) * k2];
+            }
+            const q = [[X(G.bracketOuterX(ya)), ya], [X(G.bracketInnerX(ya)), ya], [X(G.bracketInnerX(yb)), yb], [X(G.bracketOuterX(yb)), yb]].map((p) => P(p[0], p[1]));
+            cv.quad(q, hex(col));
+            // the warning and red zones glow along the outer edge only
+            if (s >= warnF) {
+                const z = [[X(G.bracketOuterX(ya)), ya], [X(G.bracketOuterX(ya) + G.bracketWidth(ya) * 0.3), ya], [X(G.bracketOuterX(yb) + G.bracketWidth(yb) * 0.3), yb], [X(G.bracketOuterX(yb)), yb]].map((p) => P(p[0], p[1]));
+                cv.quad(z, hex(s >= redF ? pal.red : pal.warn, 0.8));
+            }
         }
+        const outer = [], inner = [];
+        for (let y = B.top; y <= B.bottom; y += 12) { outer.push(P(X(G.bracketOuterX(y)), y)); inner.push(P(X(G.bracketInnerX(y)), y)); }
+        cv.polyline(outer, Math.max(1, 2.2 * k), hex(pal.silver));
+        cv.polyline(inner, Math.max(1, 1 * k), hex(pal.silver, 0.5));
         G.scaleMarks(sc.max).forEach((mk) => {
+            const y = G.bracketY(mk.s), xo = G.bracketOuterX(y), w = G.bracketWidth(y);
+            if (mk.s > 0.004 && mk.s < 0.996) { const a = P(X(xo + 2), y), b = P(X(xo + w * (mk.major ? B.tick.major : B.tick.minor)), y); cv.line(a[0], a[1], b[0], b[1], Math.max(1, 2.4 * k), hex(pal.value)); }
             if (mk.label === null) return;
-            const p = G.bladePoint(mk.s, B.r + G.bladeWidth(mk.s) + 38, side), pp = P(p[0], p[1]);
-            cv.text(mk.label, pp[0], pp[1] + 6, 15, hex(mk.s >= redF - 0.001 ? pal.red : pal.silver), { align: 'center', font: 'num', literal: true });
+            const n = S.numeralPos(mk.s, side), pp = P(n.x, n.baseline);
+            cv.text(mk.label, pp[0], pp[1], B.numeral.cap * k * 1.42, hex(pal.value), { align: n.align, font: 'num', literal: true });
         });
+        if (rpmF >= 0) {
+            const y = Math.max(B.top + 4.5, Math.min(B.bottom - 4.5, G.bracketY(rpmF)));
+            const a = P(X(G.bracketOuterX(y) - 1), y), b = P(X(G.bracketInnerX(y) + 1), y);
+            cv.line(a[0], a[1], b[0], b[1], Math.max(2, B.pointer.h * k), hex(pal.red));
+        }
     });
-    // shift lights
+    // shift lights (dark until lit)
     const lit = m.shift ? m.shift.lit : 0, flash = m.shift && (m.shift.atPoint || m.shift.flash);
     for (let i = 0; i < C.SHIFT.perSide; i++) {
         const on = flash ? m.shift.on : i < lit;
+        if (!on) continue;
         const t = i / (C.SHIFT.perSide - 1);
-        const col = flash ? pal.red : on ? (t < 0.5 ? pal.warn : t < 0.8 ? [1, 0.4, 0.1] : pal.red) : [0.16, 0.165, 0.19];
+        const col = flash ? pal.red : (t < 0.5 ? pal.warn : t < 0.8 ? [1, 0.4, 0.1] : pal.red);
         [-1, 1].forEach((side) => cv.quad(G.shiftSegment(i, side).map((p) => P(p[0], p[1])), hex(col)));
     }
-    // gauges
-    const gauge = (side, v, col) => {
-        const Gc = C.GAUGE, steps = 24;
-        for (let i = 0; i < steps; i++) {
-            const s0 = i / steps, s1 = (i + 1) / steps;
-            const q = [G.gaugePoint(s0, Gc.r - Gc.band, side), G.gaugePoint(s1, Gc.r - Gc.band, side), G.gaugePoint(s1, Gc.r, side), G.gaugePoint(s0, Gc.r, side)].map((p) => P(p[0], p[1]));
-            cv.quad(q, s1 <= v ? col : '#24262c');
+    // the dials: the arc, the pointer
+    const dial = (side, v) => {
+        const pts = [];
+        for (let i = 0; i <= 24; i++) pts.push(G.gaugePoint(i / 24, side));
+        cv.polyline(pts.map((p) => P(p[0], p[1])), Math.max(1, 2 * k), hex(pal.silver));
+        if (v >= 0) {
+            const p = G.gaugePoint(v, side), d = G.gaugeDir(v, side), len = C.GAUGE.pointer.len;
+            const a = P(p[0] + d[0] * 2, p[1] + d[1] * 2), b = P(p[0] + d[0] * len, p[1] + d[1] * len);
+            cv.line(a[0], a[1], b[0], b[1], Math.max(2, 6 * k), hex(pal.red));
         }
     };
     if (view) {
-        const fu = view.uniforms.fuel.u_value[0], oi = view.uniforms.oil.u_value[0];
-        gauge(-1, fu, fu >= 0 && fu < 0.15 ? hex(pal.warn) : hex(pal.lit));
-        gauge(1, oi, oi > 0.8 ? hex(pal.red) : hex(pal.lit));
-        // gear and speed
-        const tx = view.texts;
+        dial(-1, view.uniforms.fuel.u_value[0]);
+        dial(1, view.uniforms.oil.u_value[0]);
+        const tx = view.texts, CE = C.CENTRE;
+        // gear, setup bars, rule, speed
         const gg = V.gearGlyphs(m.t || {});
-        const gp = P(960, C.CENTRE.gear.baseline), spd = P(960, C.CENTRE.speed.baseline);
-        cv.text(gg.big, gp[0], gp[1], 190 * k * 1.38, hex(m.shift && m.shift.atPoint && m.shift.on && m.get('gearFlash') !== false ? pal.red : pal.value), { align: 'center', font: 'gear', literal: true });
-        if (gg.small) { const sp = P(860, C.CENTRE.gear.baseline - 140); cv.text(gg.small, sp[0], sp[1], 44 * k * 1.38, hex(pal.silver), { align: 'center', font: 'gear', literal: true }); }
-        const speedStr = view.uniforms.centre ? (m.speedText || '') : '';
-        cv.text(speedStr, spd[0], spd[1], 72 * k * 1.42, hex(pal.value), { align: 'center', font: 'num', literal: true });
-        const unit = P(960, C.CENTRE.unit.baseline);
-        cv.text('km/h', unit[0], unit[1], 19 * k * 1.4, hex(pal.silver), { align: 'center', literal: true });
-        if (tx.mode && tx.mode.text) { const mp = P(960, C.CENTRE.mode.baseline); cv.text(tx.mode.text, mp[0], mp[1], 17 * k * 1.4, hex([tx.mode.color[0], tx.mode.color[1], tx.mode.color[2]]), { align: 'center', font: 'bold', spacing: 2, literal: true }); }
-        if (tx.demo && tx.demo.text) { const dp = P(960, 182); cv.text('DEMO', dp[0], dp[1], 15 * k * 1.6, hex(pal.warn), { align: 'center', font: 'bold', spacing: 3, literal: true }); }
-        // panels
+        const gp = P(CE.gear.x, CE.gear.baseline), spd = P(CE.speed.x, CE.speed.baseline);
+        cv.text(gg.big, gp[0], gp[1], CE.gear.cap * k * 1.42, hex(m.shift && m.shift.atPoint && m.shift.on && m.get('gearFlash') !== false ? pal.red : pal.value), { align: 'center', font: 'gear', literal: true });
+        if (gg.small) { const sp = P(CE.gear.x - 62, CE.gear.baseline - CE.gear.cap + CE.stage.cap); cv.text(gg.small, sp[0], sp[1], CE.stage.cap * k * 1.42, hex(pal.silver), { align: 'right', font: 'gear', literal: true }); }
+        const st = view.uniforms.centre.u_stack;
+        for (let j = 0; j < 3; j++) {
+            const y = st[1] - CE.stack.bar - j * (CE.stack.bar + CE.stack.barGap), a = P(st[0], y);
+            cv.roundRect(a[0], a[1], (CE.stack.w - Math.abs(j - 1) * 6) * k, CE.stack.bar * k, CE.stack.bar * k / 2, hex(pal.silver, j < st[2] ? 1 : 0.2));
+        }
+        const ra = P(960 - CE.rule.half, CE.rule.y);
+        cv.fillRect(ra[0], ra[1], CE.rule.half * 2 * k, 1, hex(pal.silver, 0.5));
+        cv.text(m.speedText || '', spd[0], spd[1], CE.speed.cap * k * 1.42, hex(pal.value), { align: 'center', font: 'num', literal: true });
+        // every text layer that shows something
         V.TEXTS.forEach((spec) => {
-            if (!/^(l|r)\d(Label|Value)$|^title$|^clock$|^temp$|^range$/.test(spec.name)) return;
             const s = tx[spec.name];
-            if (!s || !s.text) return;
-            const isValue = /Value$/.test(spec.name);
-            const xx = typeof s.x === 'number' ? s.x : spec.x;
-            const p = P(xx, spec.baseline);
-            const size = spec.cap * k * (isValue ? 1.42 : 1.45);
-            cv.text(s.text, p[0], p[1], Math.max(9, size), hex([s.color[0], s.color[1], s.color[2]]), { align: spec.align, font: isValue ? 'num' : 'label', literal: true });
+            if (!s || !s.text || (spec.name === 'demo')) return;
+            if (V.STRIP_TEXTS.indexOf(spec.name) >= 0 && view.show.strip === false) return;
+            const xx = typeof s.x === 'number' ? s.x : spec.x, p = P(xx, spec.baseline);
+            const isNum = spec.face === 'num';
+            cv.text(s.text, p[0], p[1], Math.max(8, spec.cap * k * (isNum ? 1.42 : 1.45)), hex([s.color[0], s.color[1], s.color[2]]),
+                { align: spec.align, font: isNum ? 'num' : (spec.name === 'mode' ? 'bold' : 'label'), literal: true });
         });
+        if (tx.demo && tx.demo.text) { const dp = P(960, V.TEXT.demo.baseline); cv.text('DEMO', dp[0], dp[1], 15 * k * 1.6, hex(pal.warn), { align: 'center', font: 'bold', spacing: 3, literal: true }); }
     }
-    cv.fillRect(x0 + 160 * k, y0 + (C.CAR.stripY - 10) * k, (1760 - 160) * k, 1, '#ffffff22');
 }
 
 module.exports = { draw, hex };

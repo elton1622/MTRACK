@@ -25,49 +25,123 @@ function hoodY(x) {
 /** side: -1 the left blade, +1 the right one (its mirror image about x 960). */
 function mirrorX(x, side) { return side > 0 ? 2 * C.PANEL.cx - x : x; }
 
-const B = C.BLADE;
-const bladeCentreX = C.PANEL.cx + B.offset;      // the left blade's circle
+/* ---- the rev brackets ------------------------------------------------------------------------------------ */
 
-/** The blade's angle (deg) at s in 0..1. */
-function bladeAngle(s) { return B.a0 + (B.a1 - B.a0) * s; }
-/** Its thickness at s. */
-function bladeWidth(s) { return B.w0 + (B.w1 - B.w0) * s; }
-/** A point at radius rho (from the circle's centre) and s on the blade of side. */
-function bladePoint(s, rho, side) {
-    const a = bladeAngle(s) * RAD;
-    return [mirrorX(bladeCentreX - rho * Math.cos(a), side || -1), B.cy + rho * Math.sin(a)];
+const B = C.BRACKET;
+const halfOf = (y) => (y < B.bendY ? B.up : B.dn);
+
+/** The left bracket's outer contour x at y. */
+function bracketOuterX(y) {
+    const h = halfOf(y), dy = y - B.bendY;
+    return B.bendX + Math.sqrt(h.a * h.a + h.b * h.b * dy * dy) - h.a;
 }
-/** The arc length of the inner edge per unit of s, in px. */
-const bladeArcLen = B.r * Math.abs(B.a1 - B.a0) * RAD;
+/** How far y is from the bend toward that half's end, 0..1. */
+function bracketU(y) {
+    return y < B.bendY ? Math.min(1, (B.bendY - y) / (B.bendY - B.top)) : Math.min(1, (y - B.bendY) / (B.bottom - B.bendY));
+}
+/** The band's horizontal width at y. */
+function bracketWidth(y) { const h = halfOf(y); return B.wBend - (B.wBend - h.w) * Math.pow(bracketU(y), h.p); }
+/** The left bracket's inner contour x at y. */
+function bracketInnerX(y) { return bracketOuterX(y) + bracketWidth(y); }
+
+// arc length of the outer contour from the bottom end, every px of y
+const ARC = (() => {
+    const ys = [], ls = [];
+    let L = 0, px = bracketOuterX(B.bottom);
+    for (let y = B.bottom; y >= B.top; y--) {
+        const x = bracketOuterX(y);
+        if (y < B.bottom) L += Math.sqrt(1 + (x - px) * (x - px));
+        ys.push(y); ls.push(L); px = x;
+    }
+    return { ys, ls, len: L };
+})();
+const bracketLen = ARC.len;
+
+/** The scale position s (0 at the bottom end, 1 at the top) of a cross-section y (exact, from the table). */
+function bracketS(y) {
+    const i = B.bottom - y;
+    if (i <= 0) return (ARC.ls[0] - (y - B.bottom)) / ARC.len * 1;
+    if (i >= ARC.ls.length - 1) return 1 + (B.top - y) / ARC.len;
+    const i0 = Math.floor(i), f = i - i0;
+    return (ARC.ls[i0] + (ARC.ls[i0 + 1] - ARC.ls[i0]) * f) / ARC.len;
+}
+/** The cross-section y at scale position s (inverse of bracketS). */
+function bracketY(s) {
+    const L = Math.max(0, Math.min(1, s)) * ARC.len;
+    let lo = 0, hi = ARC.ls.length - 1;
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (ARC.ls[m] < L) lo = m; else hi = m; }
+    const d = ARC.ls[hi] - ARC.ls[lo] || 1;
+    return ARC.ys[lo] - (L - ARC.ls[lo]) / d;
+}
+
+/** Least squares: coefficients c of sum c_k * t^(k + k0) fitted to (t, v) pairs. */
+function polyFit(ts, vs, k0, n) {
+    const A = [], b = [];
+    for (let i = 0; i < n; i++) { A.push(new Array(n).fill(0)); b.push(0); }
+    ts.forEach((t, j) => {
+        const pw = []; for (let k = 0; k < n; k++) pw.push(Math.pow(t, k + k0));
+        for (let r = 0; r < n; r++) { b[r] += pw[r] * vs[j]; for (let c = 0; c < n; c++) A[r][c] += pw[r] * pw[c]; }
+    });
+    for (let c = 0; c < n; c++) {
+        let piv = c; for (let r = c + 1; r < n; r++) if (Math.abs(A[r][c]) > Math.abs(A[piv][c])) piv = r;
+        const tA = A[c]; A[c] = A[piv]; A[piv] = tA; const tb = b[c]; b[c] = b[piv]; b[piv] = tb;
+        for (let r = c + 1; r < n; r++) { const k = A[r][c] / A[c][c]; for (let q = c; q < n; q++) A[r][q] -= k * A[c][q]; b[r] -= k * b[c]; }
+    }
+    const x = new Array(n).fill(0);
+    for (let r = n - 1; r >= 0; r--) { let v = b[r]; for (let q = r + 1; q < n; q++) v -= A[r][q] * x[q]; x[r] = v / A[r][r]; }
+    return x;
+}
 
 /**
- * Where a point of the panel falls on the left blade's frame: { s, rho } (s outside 0..1 beyond the ends).
- * Points right of x 960 are folded onto the left blade first, as the shader does.
+ * The shaders' s(y): a cubic in t per half (t = 0 at the bend, 1 at that half's end), through sBend at the bend:
+ * s = sBend - (t, t^2, t^3) . lo below the bend, s = sBend + (t, t^2, t^3) . up above it.
  */
-function bladeCoords(x, y) {
-    const mx = x > C.PANEL.cx ? 2 * C.PANEL.cx - x : x;
-    const dx = bladeCentreX - mx, dy = y - B.cy;
-    const a = Math.atan2(dy, dx) / RAD;
-    return { s: (a - B.a0) / (B.a1 - B.a0), rho: Math.sqrt(dx * dx + dy * dy) };
+const bracketFit = (() => {
+    const sBend = bracketS(B.bendY);
+    const lo = { t: [], v: [] }, up = { t: [], v: [] };
+    for (let y = B.top; y <= B.bottom; y++) {
+        if (y >= B.bendY) { lo.t.push((y - B.bendY) / (B.bottom - B.bendY)); lo.v.push(sBend - bracketS(y)); }
+        if (y <= B.bendY) { up.t.push((B.bendY - y) / (B.bendY - B.top)); up.v.push(bracketS(y) - sBend); }
+    }
+    const fit = { sBend, lo: polyFit(lo.t, lo.v, 1, 3), up: polyFit(up.t, up.v, 1, 3) };
+    let err = 0;
+    for (let y = B.top; y <= B.bottom; y++) err = Math.max(err, Math.abs(fitS(fit, y) - bracketS(y)));
+    fit.maxErr = err;
+    return fit;
+})();
+function fitS(fit, y) {
+    const below = y >= B.bendY;
+    const t = below ? (y - B.bendY) / (B.bottom - B.bendY) : (B.bendY - y) / (B.bendY - B.top);
+    const c = below ? fit.lo : fit.up, v = c[0] * t + c[1] * t * t + c[2] * t * t * t;
+    return below ? fit.sBend - v : fit.sBend + v;
 }
 
-/** Scale marks for a max rpm: every 1000 a major tick with its numeral, every 500 a minor one (250 past 8000: none). */
+/**
+ * Scale marks for a max rpm: a numeral every 1000 rpm up to a 6000 scale, else every 2000 (as BMW's M scale
+ * 0 2 4 6 8), and a tick halfway between.
+ */
 function scaleMarks(maxRpm) {
-    const out = [];
-    const minor = maxRpm <= 9000 ? 500 : 1000;
-    for (let rpm = 0; rpm <= maxRpm + 1; rpm += minor) {
-        out.push({ rpm, s: rpm / maxRpm, major: rpm % 1000 === 0, label: rpm % 1000 === 0 ? String(rpm / 1000) : null });
+    const step = maxRpm <= 6000 ? 1000 : 2000, out = [];
+    for (let rpm = 0; rpm <= maxRpm + 1; rpm += step / 2) {
+        const major = rpm % step === 0;
+        out.push({ rpm, s: rpm / maxRpm, major, label: major ? String(rpm / 1000) : null });
     }
     return out;
 }
 
+/* ---- fuel and oil dials ------------------------------------------------------------------------------------ */
+
 const G = C.GAUGE;
-const gaugeCentreX = G.xEdge + G.r;
 function gaugeAngle(s) { return G.a0 + (G.a1 - G.a0) * s; }
-/** A point at radius rho on the gauge of side (-1 fuel on the left, +1 oil on the right). */
-function gaugePoint(s, rho, side) {
-    const a = gaugeAngle(s) * RAD;
-    return [mirrorX(gaugeCentreX - rho * Math.cos(a), side || -1), G.cy + rho * Math.sin(a)];
+/** A point at radius rho (default: on the arc) and s on the dial of side (-1 fuel on the left, +1 oil on the right). */
+function gaugePoint(s, side, rho) {
+    const a = gaugeAngle(s) * RAD, r = rho === undefined ? G.r : rho;
+    return [mirrorX(G.cx + r * Math.cos(a), side || -1), G.cy + r * Math.sin(a)];
+}
+/** The unit vector from the arc point at s toward the dial's focus (the pointer's direction). */
+function gaugeDir(s, side) {
+    const p = gaugePoint(s, -1), dx = G.focus[0] - p[0], dy = G.focus[1] - p[1], L = Math.sqrt(dx * dx + dy * dy);
+    return [(side > 0 ? -dx : dx) / L, dy / L];
 }
 
 /**
@@ -100,6 +174,6 @@ function visibleRect(r) {
 
 module.exports = {
     RAD, hoodY, mirrorX,
-    bladeCentreX, bladeAngle, bladeWidth, bladePoint, bladeArcLen, bladeCoords, scaleMarks,
-    gaugeCentreX, gaugeAngle, gaugePoint, shiftSegment, visibleRect,
+    bracketOuterX, bracketWidth, bracketInnerX, bracketU, bracketS, bracketY, bracketLen, bracketFit, fitS, scaleMarks,
+    gaugeAngle, gaugePoint, gaugeDir, shiftSegment, visibleRect,
 };

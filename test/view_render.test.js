@@ -11,7 +11,8 @@ const F = require(A + 'tp_fonts');
 
 const get = (o) => (k) => (o && Object.prototype.hasOwnProperty.call(o, k) ? o[k] : undefined);
 const T0 = { speed: 87.4, rpm: 3900, coolant: 90, oil: 104, stage: 'D', gear: 3, program: null, mode: 'sport', engine: 'diesel', fuelL: 38,
-    rangeKm: 643, outside: 4.5, consumption: 5.9, avgSpeed: 47, tripKm: 23, tripMin: 31, clock: { h: 7, m: 42 }, dayNight: 'day' };
+    rangeKm: 643, outside: 4.5, consumption: 5.9, avgSpeed: 47, tripKm: 23, tripMin: 31, clock: { h: 7, m: 42 }, dayNight: 'day', odoKm: 23810,
+    tyreP: { FL: 2.6, FR: 1.9, RL: 2.5, RR: 2.5 }, tyreT: { FL: 27, FR: 26, RL: 26, RR: 26 }, tyreTarget: { FL: 2.5, FR: 2.5, RL: 2.7, RR: 2.7 } };
 function build(t, settings, extra) {
     const g = get(settings);
     const sc = R.resolveScale(g, 'diesel');
@@ -32,7 +33,7 @@ module.exports = {
     },
     'view: every uniform it sets exists in its shader'() {
         const v = build(T0);
-        const src = { background: SH.background(), blade: SH.blade(), centre: SH.centre(), shift: SH.shift(), gauge: SH.gauge() };
+        const src = { background: SH.background(), bracket: SH.bracket(), centre: SH.centre(), shift: SH.shift(), gauge: SH.gauge() };
         V.EFFECTS.forEach((e) => Object.keys(v.uniforms[e.name]).forEach((u) => {
             assert.ok(new RegExp('uniform\\s+\\w+\\s+' + u + '\\b').test(src[e.shader]), e.name + ': ' + u + ' not in the ' + e.shader + ' shader');
         }));
@@ -47,26 +48,52 @@ module.exports = {
     },
     'view: no invented numbers when signals are missing'() {
         const v = build({ speed: null, rpm: null, mode: null });
-        assert.strictEqual(v.texts.l1Value.text, '--');
-        assert.strictEqual(v.texts.r1Value.text, '--');
+        ['pFL', 'pRR', 'tFR', 'r1Value', 'odoValue', 'range', 'temp'].forEach((n) => assert.strictEqual(v.texts[n].text, '--', n));
+        assert.strictEqual(v.texts.speed2.text, '--');
         assert.strictEqual(v.texts.clock.text, '--:--');
-        assert.strictEqual(v.texts.range.text, '-- km');
         assert.strictEqual(v.uniforms.fuel.u_value[0], -1);
         assert.strictEqual(v.uniforms.oil.u_value[0], -1);
-        assert.strictEqual(v.uniforms.bladeL.u_rpm[0], 0);
+        assert.strictEqual(v.uniforms.revL.u_rpm[0], -1, 'no rpm: no pointer');
+        assert.strictEqual(v.texts.off.text, '', 'no rpm is not "OFF"');
         assert.strictEqual(v.texts.mode.text, '');
+        assert.strictEqual(v.uniforms.centre.u_stack[2], 0, 'no mode: no setup bars lit');
+        const e = build({ speed: null, rpm: null }, { leftBlock: 'engine' });
+        assert.strictEqual(e.texts.l1Value.text, '--');
+        assert.strictEqual(e.texts.pFL.text, '');
     },
     'view: speed calibration and BC page rows'() {
         const v = build(T0, { speedCal: 3 });
         const sp = v.uniforms.centre.u_dst.slice(12).filter((x, i) => i % 4 === 2 && x > 0).length;
         assert.strictEqual(sp, 2);    // "90"
         const r = build(T0, {}, { bc: { page: 'range', index: 1, count: 4 } });
-        assert.strictEqual(r.texts.title.text, 'RANGE');
+        assert.strictEqual(r.texts.title1.text, 'RANGE');
         assert.strictEqual(r.texts.r1Value.text, '643');
         assert.strictEqual(r.texts.r2Unit.text, 'L');
         const off = build(T0, { bcMode: 'off' });
-        assert.strictEqual(off.texts.title.text, '');
-        assert.strictEqual(off.uniforms.bg.u_dots[0], 0);
+        assert.strictEqual(off.texts.title1.text, '');
+        assert.strictEqual(off.texts.r1Unit.text, 'l/100 km');
+        assert.strictEqual(off.texts.odoValue.text, '23810');
+    },
+    'view: the M layout\'s own readouts: km/h and mph, OFF, the setup bars, the tyres'() {
+        const v = build(T0);
+        assert.strictEqual(v.texts.speed2.text, '54');                     // 87.4 km/h
+        assert.strictEqual(build(T0, { speed2: 'off' }).texts.speed2.text, '');
+        assert.strictEqual(v.texts.off.text, '');
+        assert.strictEqual(build(Object.assign({}, T0, { rpm: 0 })).texts.off.text, 'OFF');
+        assert.strictEqual(v.uniforms.centre.u_stack[2], 2);               // SPORT
+        assert.strictEqual(build(T0, {}, { mode: 'sportplus' }).uniforms.centre.u_stack[2], 3);
+        assert.deepStrictEqual([v.texts.pFL.text, v.texts.tFL.text], ['2.6', '27']);
+        assert.ok(v.texts.pFR.color[0] > 0.9 && v.texts.pFR.color[2] < 0.3, 'FR 0.6 bar under its target: amber');
+        assert.ok(v.texts.pFL.color[2] > 0.8, 'FL at its target: white');
+        assert.strictEqual(v.uniforms.bg.u_ring[3] > 0, true);
+        assert.strictEqual(build(T0, { leftBlock: 'engine' }).uniforms.bg.u_ring[3], 0);
+        // the pointer on the bracket at the rpm's cross-section, the dial's pointer at the arc
+        const y = v.uniforms.revL.u_ptr[0];
+        assert.ok(Math.abs(Geo.bracketS(y) - 3900 / 6000) < 0.003, 'pointer at 3900 of 6000');
+        const fp = v.uniforms.fuel.u_ptr, arc = Geo.gaugePoint(38 / 59, -1);
+        assert.ok(Math.abs(fp[0] - arc[0]) < 0.01 && Math.abs(fp[1] - arc[1]) < 0.01);
+        const n = v.uniforms.fuel.u_norm, e = Geo.gaugePoint(0, -1);
+        assert.ok((e[0] - fp[0]) * n[0] + (e[1] - fp[1]) * n[1] > 0, 'the fill side is the empty side');
     },
     'view: BMW strip mode opens the strip and hides our row'() {
         const v = build(T0, { strip: 'bmw' });
@@ -84,7 +111,7 @@ module.exports = {
     'night dims everything'() {
         const d = build(T0), n = build(T0, {}, { night: true });
         assert.ok(n.bright < d.bright && n.bright > 0.2);
-        assert.ok(n.texts.l1Value.color[0] < d.texts.l1Value.color[0]);
+        assert.ok(n.texts.r1Value.color[0] < d.texts.r1Value.color[0]);
     },
     'layout: layers inside the panel, under the hood line, clear of BMW gear window and seat-belt light'() {
         const gw = C.CAR.gearWindow, belt = { x: C.CAR.belt[0], y: C.CAR.belt[1], w: C.CAR.belt[2] - C.CAR.belt[0], h: C.CAR.belt[3] - C.CAR.belt[1] };
@@ -99,25 +126,58 @@ module.exports = {
             const glyphTop = t.baseline - t.cap - 4;
             [t.rect.x, t.rect.x + t.rect.w].forEach((x) => assert.ok(glyphTop >= Geo.hoodY(Math.max(0, Math.min(1920, x))), t.name + ' under the hood at x ' + x));
         });
-        ['clock', 'temp'].forEach((n) => {
-            const t = V.TEXT[n], w = F.width(F.lbl, n === 'clock' ? '00:00' : '+12.5 \u00b0C', t.cap, t.spacing);
+        ['clock', 'temp', 'range'].forEach((n) => {
+            const t = V.TEXT[n], w = F.width(F.num, n === 'clock' ? '00:00' : n === 'range' ? '1000' : '+12.5', t.cap, t.spacing);
             assert.ok(!overlap({ x: t.x, y: t.baseline - t.cap, w, h: t.cap }, belt), n + ' under the seat-belt light');
+            assert.ok(!overlap({ x: t.x, y: t.baseline - t.cap, w: w + 50, h: t.cap }, gw), n + ' over BMW\'s gear letter');
         });
     },
-    'layout: the blades, numerals and shift lights stay visible'() {
-        for (let s = 0; s <= 1.0001; s += 0.05) {
+    'geometry: the bracket traced from the photos; its scale fit in the shader within half a pixel'() {
+        // the outer contour at the photo's measured points (panel px, docs/DESIGN.md)
+        [[123, 672], [198, 621], [273, 569], [360, 540], [423, 556], [513, 588], [597, 620]].forEach((m) => {
+            assert.ok(Math.abs(Geo.bracketOuterX(m[0]) - m[1]) < 6, 'outer contour at y ' + m[0] + ': ' + Geo.bracketOuterX(m[0]).toFixed(1));
+        });
+        assert.ok(Math.abs(Geo.bracketWidth(360) - 70) < 0.01 && Math.abs(Geo.bracketWidth(117) - 40) < 0.01);
+        assert.ok(Geo.bracketFit.maxErr * Geo.bracketLen < 0.5, 'fit error ' + (Geo.bracketFit.maxErr * Geo.bracketLen).toFixed(2) + ' px');
+        for (let s = 0; s <= 1.0001; s += 0.1) assert.ok(Math.abs(Geo.bracketS(Geo.bracketY(s)) - s) < 1e-3, 'inverse at ' + s);
+        assert.strictEqual(Geo.bracketY(0), C.BRACKET.bottom);
+        assert.strictEqual(Geo.bracketY(1), C.BRACKET.top);
+        assert.deepStrictEqual(Geo.scaleMarks(6000).filter((m) => m.label).map((m) => m.label), ['0', '1', '2', '3', '4', '5', '6']);
+        assert.deepStrictEqual(Geo.scaleMarks(8000).filter((m) => m.label).map((m) => m.label), ['0', '2', '4', '6', '8']);
+    },
+    'layout: the brackets, numerals, dials and shift lights stay visible and clear of each other'() {
+        for (let y = C.BRACKET.top; y <= C.BRACKET.bottom; y += 6) {
             [-1, 1].forEach((side) => {
-                const p = Geo.bladePoint(s, C.BLADE.r + Geo.bladeWidth(s), side);
-                assert.ok(p[1] > Geo.hoodY(p[0]) + 10, 'blade at s ' + s.toFixed(2));
-                const n = S.numeralPos(s, side);
-                assert.ok(n[1] - C.BLADE.numeral.cap > Geo.hoodY(n[0]), 'numeral at s ' + s.toFixed(2));
+                const xo = Geo.mirrorX(Geo.bracketOuterX(y), side);
+                assert.ok(y > Geo.hoodY(xo) + 10, 'bracket at y ' + y);
             });
         }
+        [6000, 8000].forEach((max) => Geo.scaleMarks(max).forEach((m) => {
+            if (!m.label) return;
+            [-1, 1].forEach((side) => {
+                const n = S.numeralPos(m.s, side);
+                assert.ok(n.baseline - C.BRACKET.numeral.cap > Geo.hoodY(n.x), 'numeral ' + m.label + ' under the hood');
+                const w = F.width(F.num, m.label, C.BRACKET.numeral.cap, 0), r = S.bracketRect(side);
+                const x0 = n.align === 'left' ? n.x : n.x - w;
+                assert.ok(x0 >= r.x + 2 && x0 + w <= r.x + r.w - 2, 'numeral ' + m.label + ' inside its layer');
+            });
+        }));
         for (let i = 0; i < C.SHIFT.perSide; i++) [-1, 1].forEach((side) => Geo.shiftSegment(i, side).forEach((p) => assert.ok(p[1] > Geo.hoodY(p[0]), 'shift light ' + i)));
+        for (let s = 0; s <= 1.0001; s += 0.1) [-1, 1].forEach((side) => {
+            const p = Geo.gaugePoint(s, side), r = S.gaugeRect(side);
+            assert.ok(p[0] > r.x + 4 && p[0] < r.x + r.w - 4 && p[1] > r.y + 4 && p[1] < C.CAR.stripY - 4, 'dial arc inside its layer, above the bottom row');
+        });
+        // the centre column's texts clear of each other and of the brackets' inner contours
+        const box = (n) => { const t = V.TEXT[n]; return { x: t.rect.x, y: t.baseline - t.cap, w: t.rect.w, h: t.cap }; };
+        assert.ok(!overlap(box('unit'), box('unit2')) && !overlap(box('speed2'), box('unit')));
+        ['unit', 'unit2', 'speed2'].forEach((n) => {
+            const b = box(n);
+            assert.ok(b.x + b.w < 1920 - Geo.bracketInnerX(b.y + b.h) - 4, n + ' clear of the right bracket');
+        });
     },
     'sheets: drawn inside their rects, nothing cut at the edges'() {
         [6000, 8000].forEach((max) => [-1, 1].forEach((side) => {
-            const b = S.bladeSheet(side, R.resolveScale(get({ rpmMax: max }), max > 6000 ? 'petrol' : 'diesel'), {});
+            const b = S.bracketSheet(side, R.resolveScale(get({ rpmMax: max }), max > 6000 ? 'petrol' : 'diesel'), {});
             const sh = b.sheet;
             let sum = 0, edge = 0;
             for (let y = 0; y < sh.h; y++) for (let x = 0; x < sh.w; x++) {
@@ -126,7 +186,7 @@ module.exports = {
                 if (x === 0 || y === 0 || x === sh.w - 1 || y === sh.h - 1) edge += v;
             }
             assert.ok(sum > 50000, 'something drawn');
-            assert.strictEqual(edge, 0, 'blade sheet ' + side + ' max ' + max + ' cut at its edge');
+            assert.strictEqual(edge, 0, 'bracket sheet ' + side + ' max ' + max + ' cut at its edge');
         }));
         ['fuel', 'oil'].forEach((k) => {
             const sh = S.gaugeSheet(k).sheet;
@@ -136,13 +196,15 @@ module.exports = {
         });
     },
     'fonts cover every string the theme can show'() {
-        const strings = ['SPORT+', 'SPORT INDIVIDUAL', 'ECO PRO', 'COMFORT', 'ADAPTIVE', 'DEMO', 'km/h', 'TRIP AVERAGE', 'RANGE', 'SINCE START', 'TEMPERATURES',
-            'AVG CONSUMPTION', 'l/100 km', 'AVG SPEED', 'DISTANCE', 'DRIVE TIME', 'OIL', 'COOLANT', 'OUTSIDE', 'FUEL', '\u00b0C', '+4.5 \u00b0C', '\u00d71000 rpm', '12:59', '-- km'];
+        const B = require(A + 'tp_bc'), RO = require(A + 'tp_readouts').READOUTS;
+        const strings = ['SPORT+', 'SPORT INDIVIDUAL', 'ECO PRO', 'COMFORT', 'ADAPTIVE', 'DEMO', 'km/h', 'mph', 'km', 'OFF', 'TOTAL', 'bar', '\u00b0C', 'l/100 km'];
+        Object.keys(B.PAGES).forEach((k) => strings.push(B.PAGES[k].title, B.PAGES[k].sub));
+        Object.keys(RO).forEach((k) => strings.push(RO[k].label, RO[k].short, RO[k].unit));
         strings.forEach((s) => assert.ok(F.covers(F.lbl, s), s));
-        ['0123456789', '--', '-:--', '5.9', '1:05', 'PRNDSM'].forEach((s) => assert.ok(F.covers(F.num, s), s));
+        ['0123456789', '--', '-:--', '5.9', '1:05', 'PRNDSM', '1/2', '+12.5', '-4', '12:59'].forEach((s) => assert.ok(F.covers(F.num, s), s));
     },
     'shaders stay inside what KOMBIs were seen to take'() {
-        const all = { background: SH.background(), blade: SH.blade(), centre: SH.centre(), shift: SH.shift(), gauge: SH.gauge(), testPattern: SH.testPattern() };
+        const all = { background: SH.background(), bracket: SH.bracket(), centre: SH.centre(), shift: SH.shift(), gauge: SH.gauge(), testPattern: SH.testPattern() };
         Object.keys(all).forEach((n) => {
             const src = all[n].replace(/\/\/.*$/gm, '');
             const tokens = (src.match(/[A-Za-z_]\w*|\d+\.?\d*|[-+*/<>=!&|]=?|[(){}[\];,.?:]/g) || []).length;

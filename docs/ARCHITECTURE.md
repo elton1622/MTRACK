@@ -23,8 +23,8 @@
 |---|---|
 | `main.js` | the kit entry: `background()` starts the engine with the car, `start()` adds the centre-screen pages |
 | `tp_config.js` | every tunable: geometry, palettes, engine profiles, timings, safety bounds |
-| `tp_geom.js` | blade, gauge and shift-light geometry; the hood line |
-| `tp_signals.js` | subscriptions (must match `app.json` signals) and getter polling for speed and rpm |
+| `tp_geom.js` | the bracket (contour, width, arc-length scale and its cubic fit), the dials, the shift lights; the hood line |
+| `tp_signals.js` | subscriptions (must match `app.json` signals) and getter polling for speed, rpm and the tyres |
 | `tp_decode.js` | raw fields to values (null for invalid) |
 | `tp_telemetry.js` | last valid value per signal, with freshness |
 | `tp_guard.js` | `blocker()` (priority-ordered release reasons), `Supervisor` (1 s show hold), error guard |
@@ -44,16 +44,17 @@
 
 | Layer | Kind | Rect | What |
 |---|---|---|---|
-| bg | effect | whole panel | near-black base, soft lift, bottom hairline, BC page dots, **a window over BMW's gear letter** |
-| fuel, oil | effect + R8 sheet | 150 × 386 at each edge | curved band gauges filled from the bottom; ticks, labels, icons from the sheet |
-| bladeL, bladeR | effect + R8 sheet | 232 × 604 each | the mirrored segmented RPM blades, bezel, glow, cold-limit hatching; ticks and numerals from the sheet |
-| centre | effect + num atlas | 540 × 470 | the gear and stage letter and the speed as distance-field glyph cells, the rule between |
-| shift | effect | 740 × 56 | 2 × 10 slanted shift lights |
-| 19 text layers | text (SDF fonts) | panels, mode tag, DEMO, km/h, bottom row | cluster-render lays the strings out |
+| bg | effect | whole panel | black (the black level), the side blocks' hairlines and tyre symbol, **a window over BMW's gear letter** |
+| fuel, oil | effect + R8 sheet | 196 × 280 in the lower corners | BMW-style dials: silver arc, red pointer toward the dial's focus, grey sweep, cold and hot zones; labels, ticks, icons from the sheet |
+| revL, revR | effect + R8 sheet | 300 × 548 each | the mirrored rev brackets: per cross-section the outer contour, band width and scale position (a cubic per half, `tp_geom.bracketFit`), zones, trail, red pointer, contours, cold-limit hatching; ticks and numerals from the sheet |
+| centre | effect + num atlas | 448 × 248 | the gear, its shifter letter and the km/h speed as distance-field glyph cells, the three setup bars, the rule |
+| shift | effect | 740 × 56 | 2 × 10 slanted shift lights, dark until lit |
+| 38 text layers | text (SDF fonts) | mode, DEMO, km/h, mph, OFF, tyre block, engine block, odometer, BC block, bottom row | cluster-render lays the strings out; the unused block's layers hold empty strings |
 
-26 layers, 6 assets (2 font atlases, 4 sheets), about 2.6 MB of cluster-render's 16 MB pixel memory, 5 distinct
-shaders (under the 16-shader burst). The speed and gear are drawn by Track+'s shader, not text layers, so the
-watchdog value can fade them. An rpm change costs one uniform message per blade (about 100 bytes).
+45 layers (of 64 per client), 6 assets (2 font atlases, 4 sheets, about 1.2 MB of cluster-render's 16 MB pixel
+memory), 5 distinct shaders (under the 16-shader burst). The speed and gear are drawn by Track+'s shader, not text
+layers, so the watchdog value can fade them. An rpm change costs two uniform messages per bracket (its scale
+position and its pointer's place, about 100 bytes each).
 
 ## Safety flow
 

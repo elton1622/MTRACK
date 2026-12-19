@@ -4,16 +4,23 @@
  * strings, colours and places per text layer. Pure (no I/O, no clock of its own), Node 8. tp_cluster.js sends
  * only what changed; the emulator and the tests read it directly.
  *
- *   EFFECTS / TEXTS      the layers (names, rects, faces, sizes)
+ *   EFFECTS / TEXTS      the layers (names, rects, faces, sizes); STRIP_TEXTS: the bottom row's
  *   build(input)         -> { uniforms: { layer: { name: [numbers] } }, texts: { name: { text, color, x } }, show: { layer: bool } }
  *
  * input = { t (telemetry snapshot), sc (scale), cold (rpm or null), rpm (displayed rpm), shift ({lit, flash, on}),
  *           mode (slot or null), bc ({ page, index, count }), demo, night, get (settings) }
+ *
+ * The layout is BMW's M cluster's ("large bracket" view, docs/DESIGN.md): the rev brackets left and right of
+ * the centre, the gear with the setup bars over a rule, the speed in km/h and mph under it, the tyre block and
+ * the fuel dial on the left, the odometer, the BC block and the oil dial on the right, range, clock and outside
+ * temperature along the bottom (BMW's gear letter left open).
  */
 const C = require('./tp_config');
 const F = require('./tp_fonts');
 const Fm = require('./tp_format');
+const G = require('./tp_geom');
 const S = require('./tp_sheets');
+const D = require('./tp_decode');
 const { READOUTS } = require('./tp_readouts');
 const { PAGES } = require('./tp_bc');
 const M = require('./tp_modes');
@@ -21,15 +28,16 @@ const M = require('./tp_modes');
 const num = (v) => typeof v === 'number' && isFinite(v);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const PANEL_RECT = { x: 0, y: 0, w: C.PANEL.w, h: C.PANEL.h };
+const CE = C.CENTRE, P = C.PANELS;
 
 /** The effect layers, bottom to top. */
 const EFFECTS = [
     { name: 'bg', shader: 'background', rect: PANEL_RECT, z: 0 },
     { name: 'fuel', shader: 'gauge', rect: S.gaugeRect(-1), z: 10, sheet: 'fuel' },
     { name: 'oil', shader: 'gauge', rect: S.gaugeRect(1), z: 10, sheet: 'oil' },
-    { name: 'bladeL', shader: 'blade', rect: S.bladeRect(-1), z: 10, sheet: 'bladeL' },
-    { name: 'bladeR', shader: 'blade', rect: S.bladeRect(1), z: 10, sheet: 'bladeR' },
-    { name: 'centre', shader: 'centre', rect: C.CENTRE.rect, z: 20, atlas: 'num' },
+    { name: 'revL', shader: 'bracket', rect: S.bracketRect(-1), z: 10, sheet: 'revL' },
+    { name: 'revR', shader: 'bracket', rect: S.bracketRect(1), z: 10, sheet: 'revR' },
+    { name: 'centre', shader: 'centre', rect: CE.rect, z: 20, atlas: 'num' },
     { name: 'shift', shader: 'shift', rect: C.SHIFT.rect, z: 20 },
 ];
 
@@ -39,35 +47,59 @@ function textRect(face, cap, baseline, x, align, w) {
     const rx = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x;
     return { x: Math.round(rx), y: Math.round(b.top), w: w, h: Math.ceil(b.size), size: b.size };
 }
+const T = (name, face, cap, baseline, x, align, w, spacing, max) => ({ name, face, cap, baseline, x, align, w, spacing: spacing || 0, max });
 
-const P = C.PANELS;
-function panelTexts(side, rowsAt) {
-    const L = side < 0 ? P.left : P.right, out = [];
-    rowsAt.forEach((row, i) => {
-        const id = (side < 0 ? 'l' : 'r') + (i + 1);
-        out.push({ name: id + 'Label', face: 'lbl', cap: P.labelCap, baseline: row.label, x: L.x, align: L.align, w: 380, spacing: 2.2, max: 24, role: 'label' });
-        out.push({ name: id + 'Value', face: 'num', cap: P.valueCap, baseline: row.value, x: L.x, align: L.align, w: 260, spacing: 0, max: 8, role: 'value' });
-        out.push({ name: id + 'Unit', face: 'lbl', cap: P.unitCap, baseline: row.value, x: L.x, align: L.align, w: 150, spacing: 0.6, max: 10, role: 'unit' });
-    });
-    return out;
-}
+const TY = P.tyres, EN = P.engine, BCP = P.bc, ST = P.strip;
+const TYRE_TEXTS = [];
+D.CORNERS.forEach((c, i) => {
+    const col = TY.cols[i % 2], row = i < 2 ? 0 : 2;
+    TYRE_TEXTS.push(T('p' + c, 'num', TY.cap, TY.rows[row], col, 'center', 110, 0, 5));
+    TYRE_TEXTS.push(T('t' + c, 'num', TY.cap, TY.rows[row + 1], col, 'center', 110, 0, 5));
+});
+const ENGINE_TEXTS = [];
+EN.rows.forEach((row, i) => {
+    const id = 'l' + (i + 1);
+    ENGINE_TEXTS.push(T(id + 'Label', 'lbl', EN.labelCap, row.label, EN.x, 'left', 220, 2.2, 24));
+    ENGINE_TEXTS.push(T(id + 'Value', 'num', EN.valueCap, row.value, EN.x, 'left', 160, 0, 8));
+    ENGINE_TEXTS.push(T(id + 'Unit', 'lbl', EN.unitCap, row.value, EN.x, 'left', 110, 0.6, 10));
+});
+const BC_TEXTS = [
+    T('odoLabel', 'lbl', 13, BCP.odo.baseline, BCP.odo.x, 'left', 80, 1.5, 8),
+    T('odoValue', 'num', 22, BCP.odo.baseline, BCP.odo.x + 58, 'left', 170, 0, 8),
+    T('odoUnit', 'lbl', 15, BCP.odo.baseline, BCP.odo.x + 150, 'left', 60, 0.5, 4),
+    T('title1', 'lbl', BCP.titleCap, BCP.title.rows[0], BCP.title.x, 'left', 280, 2, 24),
+    T('title2', 'lbl', BCP.titleCap - 2, BCP.title.rows[1], BCP.title.x, 'left', 280, 2, 24),
+];
+BCP.rows.forEach((y, i) => {
+    const id = 'r' + (i + 1);
+    BC_TEXTS.push(T(id + 'Label', 'lbl', BCP.labelCap, y, BCP.labelX, 'left', 60, 1.5, 6));
+    BC_TEXTS.push(T(id + 'Value', 'num', BCP.valueCap, y, BCP.valueX, 'left', 130, 0, 8));
+    BC_TEXTS.push(T(id + 'Unit', 'lbl', BCP.unitCap, y, BCP.valueX + 80, 'left', 110, 0.5, 10));
+});
+const STRIP_TEXTS = [
+    T('range', 'num', ST.cap, ST.baseline, ST.rangeX, 'left', 110, 0, 5),
+    T('rangeUnit', 'lbl', ST.unitCap, ST.baseline, ST.rangeX + 70, 'left', 50, 0.5, 3),
+    T('clock', 'num', ST.cap, ST.baseline, ST.clockX, 'left', 130, 0, 8),
+    T('temp', 'num', ST.cap, ST.baseline, ST.tempX, 'left', 100, 0, 6),
+    T('tempUnit', 'lbl', ST.unitCap, ST.baseline, ST.tempX + 70, 'left', 40, 0, 3),
+];
 
 /** The text layers (cluster-render text layers from the two faces). */
 const TEXTS = [
-    { name: 'mode', face: 'lbl', cap: C.CENTRE.mode.cap, baseline: C.CENTRE.mode.baseline, x: 960, align: 'center', w: 420, spacing: 4, max: 20 },
-    { name: 'demo', face: 'lbl', cap: 15, baseline: 182, x: 960, align: 'center', w: 300, spacing: 5, max: 8 },
-    { name: 'unit', face: 'lbl', cap: C.CENTRE.unit.cap, baseline: C.CENTRE.unit.baseline, x: 960, align: 'center', w: 200, spacing: 1.5, max: 8 },
-    { name: 'title', face: 'lbl', cap: 14, baseline: P.title, x: P.right.x, align: 'right', w: 400, spacing: 3, max: 24 },
-    { name: 'clock', face: 'lbl', cap: P.strip.cap, baseline: P.strip.baseline, x: P.strip.clockX, align: 'left', w: 140, spacing: 1, max: 8 },
-    { name: 'temp', face: 'lbl', cap: P.strip.cap, baseline: P.strip.baseline, x: P.strip.tempX, align: 'left', w: 180, spacing: 1, max: 10 },
-    { name: 'range', face: 'lbl', cap: P.strip.cap, baseline: P.strip.baseline, x: P.strip.rangeX, align: 'right', w: 220, spacing: 1, max: 12 },
-].concat(panelTexts(-1, P.rows), panelTexts(1, P.rows));
+    T('mode', 'lbl', CE.mode.cap, CE.mode.baseline, 960, 'center', 420, 4, 20),
+    T('demo', 'lbl', 14, CE.mode.baseline + 30, 960, 'center', 300, 5, 8),
+    T('unit', 'lbl', CE.unit.cap, CE.unit.baseline, CE.unit.x, 'left', 90, 0.5, 6),
+    T('speed2', 'num', CE.speed2.cap, CE.speed2.baseline, CE.speed2.x, 'center', 200, 0, 4),
+    T('unit2', 'lbl', CE.unit2.cap, CE.unit2.baseline, CE.unit2.x, 'left', 70, 0.5, 4),
+    T('off', 'lbl', P.off.cap, P.off.baseline, P.off.x, 'left', 80, 1.5, 4),
+    T('tyreBar', 'lbl', 14, TY.header.bar, TY.header.x, 'left', 70, 0.5, 4),
+    T('tyreDeg', 'lbl', 14, TY.header.deg, TY.header.x, 'left', 50, 0, 3),
+].concat(TYRE_TEXTS, ENGINE_TEXTS, BC_TEXTS, STRIP_TEXTS);
 TEXTS.forEach((t) => { t.rect = textRect(F[t.face], t.cap, t.baseline, t.x, t.align, t.w); });
 const TEXT = {};
 TEXTS.forEach((t) => { TEXT[t.name] = t; });
 
 function palette(get) { return C.PALETTES[get('palette')] || C.PALETTES.track; }
-const scale3 = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
 const rgba = (c, k) => [clamp(c[0] * k, 0, 1), clamp(c[1] * k, 0, 1), clamp(c[2] * k, 0, 1), 1];
 
 /** The glyph cells (dst panel px, src atlas uv) of a string centred on x, capitals cap tall on baseline. */
@@ -85,7 +117,7 @@ function cells(str, cap, baseline, xCentre, align) {
         }
         pen += g[6] * k + (i + 1 < cs.length ? (face.kern[cs[i] + ',' + cs[i + 1]] || 0) * k : 0);
     }
-    return { cells: out, w, k };
+    return { cells: out, w, k, x0: align === 'right' ? xCentre - w : align === 'left' ? xCentre : xCentre - w / 2 };
 }
 
 /** What the gear spot shows: { big, small } (small: D, S or M next to a gear number). */
@@ -100,7 +132,10 @@ function gearGlyphs(t) {
     return { big: '-', small: '' };
 }
 
-function readout(id, t) { return READOUTS[id] || READOUTS.none; }
+/** The setup bars beside the gear: how sporty the driving mode is (BMW shows its shift setting there). */
+const STACK = { ecopro: 1, comfort: 1, adaptive: 1, sport: 2, sportind: 2, sportplus: 3 };
+
+function readout(id) { return READOUTS[id] || READOUTS.none; }
 
 function build(input) {
     const get = input.get, t = input.t, sc = input.sc, pal = palette(get);
@@ -108,43 +143,47 @@ function build(input) {
         (input.night ? clamp((num(get('nightLevel')) ? get('nightLevel') : 55) / 100, 0.25, 1) : 1);
     const black = clamp(num(get('blackLevel')) ? get('blackLevel') : 4, 0, 24) / 255;
     const U = {}, X = {}, show = {};
-    const rpmFrac = num(input.rpm) ? clamp(input.rpm / sc.max, 0, 1) : 0;
+    const hasRpm = num(input.rpm);
+    const rpmFrac = hasRpm ? clamp(input.rpm / sc.max, 0, 1) : -1;
     const coldFrac = num(input.cold) ? clamp(input.cold / sc.max, 0, 1) : 2;
-    const segs = get('bladeStyle') === 'solid' ? 1 : Math.round(sc.max / 250);
     // at and past the shift point every light is red; it flashes when the flash is on (the app switches it)
     const atPoint = !!(input.shift && (input.shift.atPoint || input.shift.flash));
     const lightsOn = atPoint && (input.shift.on || get('shiftFlash') === false);
     const flashU = [atPoint ? 1 : 0, lightsOn ? 1 : 0];
+    const tyres = (get('leftBlock') || 'tyres') === 'tyres';
 
-    // background
+    // background: black, BMW's gear letter open, the side blocks' hairlines and the tyre symbol
     const gw = C.CAR.gearWindow, gx = num(get('gearWindowX')) && get('gearWindowX') > 0 ? get('gearWindowX') : gw.x;
     const strip = get('strip') !== 'bmw';
-    const bcOn = get('bcMode') === 'trackplus' && input.bc && input.bc.count > 1;
+    const r = BCP.rule;
     U.bg = {
         u_rect: [0, 0, C.PANEL.w, C.PANEL.h], u_bright: [bright], u_base: [black, black, black * 1.15],
         u_line: pal.silver, u_gearWin: strip ? [gx, gw.y, gw.w, gw.h] : [0, 0, 0, 0], u_strip: [strip ? 1 : 0],
-        u_dots: bcOn ? [Math.min(6, input.bc.count), input.bc.index, P.dots, P.right.x - 3] : [0, 0, 0, 0],
+        u_lines: [TY.divider[0], TY.divider[1], TY.divider[2], tyres ? 0.32 : 0,
+            r[0], r[1] - 52, r[2], 0.42, r[1] - 44, r[1], r[2], 0.85],
+        u_ring: [TY.icon[0], TY.icon[1], TY.icon[2], tyres ? 0.75 : 0],
     };
-    // blades
-    const bladeCommon = {
-        u_bright: [bright], u_rpm: [rpmFrac],
-        u_zone: [clamp(sc.warn / sc.max, 0, 1), clamp(sc.redline / sc.max, 0, 1), get('coldEngine') === false ? 2 : coldFrac, segs],
-        u_flash: flashU, u_style: [segs > 1 ? 1 : 0, 1, 1, 0],
-        u_lit: pal.lit, u_litLow: pal.litLow, u_warn: pal.warn, u_red: pal.red, u_unlit: pal.unlit, u_unlitRed: pal.unlitRed, u_label: pal.silver,
+    // the rev brackets
+    const B = C.BRACKET, half = B.pointer.h / 2;
+    const ptrY = hasRpm ? clamp(G.bracketY(rpmFrac), B.top + half, B.bottom - half) : -100;
+    const fill = get('revFill') === 'pointer' ? 0 : get('revFill') === 'full' ? 2 : 1;
+    const revCommon = {
+        u_bright: [bright], u_rpm: [Math.round(rpmFrac * 10000) / 10000], u_ptr: [Math.round(ptrY * 100) / 100, 0],
+        u_zone: [clamp(sc.warn / sc.max, 0, 1), clamp(sc.redline / sc.max, 0, 1), get('coldEngine') === false ? 2 : coldFrac, 0],
+        u_style: [fill, 1, 1, 0],
+        u_lit: pal.lit, u_litLow: pal.litLow, u_warn: pal.warn, u_red: pal.red, u_unlit: pal.unlit, u_silver: pal.silver, u_num: pal.value,
     };
-    ['bladeL', 'bladeR'].forEach((n, i) => {
-        const r = S.bladeRect(i ? 1 : -1);
-        U[n] = Object.assign({ u_rect: [r.x, r.y, r.w, r.h], u_side: [i ? 1 : -1] }, bladeCommon);
+    ['revL', 'revR'].forEach((n, i) => {
+        const rr = S.bracketRect(i ? 1 : -1);
+        U[n] = Object.assign({ u_rect: [rr.x, rr.y, rr.w, rr.h], u_side: [i ? 1 : -1] }, revCommon);
     });
-    // gear and speed
+    // the gear, the setup bars, the rule and the speed
     const gg = gearGlyphs(t);
-    const CE = C.CENTRE;
     const big = cells(gg.big, CE.gear.cap, CE.gear.baseline, CE.gear.x, 'center');
     let cellList = big.cells.slice(0, 2);
     while (cellList.length < 2) cellList.push(null);
     if (gg.small && big.cells.length) {
-        const left = big.cells[0].dst[0];
-        const sm = cells(gg.small, CE.stage.cap, CE.gear.baseline - CE.gear.cap + CE.stage.cap, left - 16, 'right');
+        const sm = cells(gg.small, CE.stage.cap, CE.gear.baseline - CE.gear.cap + CE.stage.cap, big.x0 - 14, 'right');
         cellList.push(sm.cells[0] || null);
     } else cellList.push(null);
     const spd = Fm.speed(t.speed, get('speedCal'));
@@ -155,76 +194,114 @@ function build(input) {
     cellList.forEach((c) => { (c ? c.dst : [0, 0, 0, 0]).forEach((v) => dst.push(Math.round(v * 100) / 100)); (c ? c.src : [0, 0, 0, 0]).forEach((v) => src.push(Math.round(v * 1e5) / 1e5)); });
     const aaOf = (k) => clamp(0.5 / (F.num.sdf * 2 * k) * 1.3, 0.004, 0.25);
     const gearRed = lightsOn && get('gearFlash') !== false;
-    const ruleOn = 1;
+    const stackX = Math.round(Math.max(CE.gear.x + 30, big.x0 + big.w + CE.stack.gap));
     U.centre = {
         u_rect: [CE.rect.x, CE.rect.y, CE.rect.w, CE.rect.h], u_bright: [bright],
         u_dst: dst, u_src: src, u_gearCol: gearRed ? pal.red : pal.value, u_stageCol: pal.silver, u_speedCol: pal.value,
         u_aa: [aaOf(big.k), aaOf(CE.stage.cap / F.num.capHeight), aaOf(sp.k)],
-        u_rule: [CE.rule.y, CE.rule.w / 2, ruleOn * 0.55, 0], u_ruleCol: pal.silver,
+        u_rule: [CE.rule.y, CE.rule.half, CE.rule.cap, 1], u_ruleCol: pal.silver,
+        u_stack: [stackX, CE.gear.baseline, input.mode && STACK[input.mode] ? STACK[input.mode] : 0, 1],
     };
-    // shift lights
+    // shift lights: dark until they light
     const mono = get('shiftStyle') === 'mono';
     U.shift = {
         u_rect: [C.SHIFT.rect.x, C.SHIFT.rect.y, C.SHIFT.rect.w, C.SHIFT.rect.h], u_bright: [bright],
-        u_lit: [input.shift ? Math.round(input.shift.lit * 100) / 100 : 0], u_flash: flashU, u_mono: [mono ? 1 : 0],
+        u_lit: [input.shift ? Math.round(input.shift.lit * 100) / 100 : 0], u_flash: flashU, u_mono: [mono ? 1 : 0], u_ghost: [0],
         u_c1: pal.warn, u_c2: [1.0, 0.40, 0.10], u_red: pal.red, u_unlit: pal.unlit, u_white: pal.lit,
     };
     show.shift = get('shiftLights') !== false;
-    // gauges
+    // the dials: the pointer's place and direction on the left dial's frame (the right one is its mirror)
     const Gc = C.GAUGE;
+    const dial = (value) => {
+        if (value < 0) return { u_ptr: [-1000, -1000, 1, 0], u_norm: [0, 1] };
+        const p = G.gaugePoint(value, -1), d = G.gaugeDir(value, -1), e = G.gaugePoint(value - 0.1, -1);
+        let n = [-d[1], d[0]];
+        if ((e[0] - p[0]) * n[0] + (e[1] - p[1]) * n[1] < 0) n = [d[1], -d[0]];
+        const r4 = (v) => Math.round(v * 1e4) / 1e4;
+        return { u_ptr: [r4(p[0]), r4(p[1]), r4(d[0]), r4(d[1])], u_norm: [r4(n[0]), r4(n[1])] };
+    };
+    const dialCommon = { u_bright: [bright], u_strip: [strip ? 1 : 0], u_lit: pal.lit, u_warn: pal.warn, u_red: pal.red, u_cold: pal.cold, u_silver: pal.silver, u_num: pal.value };
     const tank = num(get('tankLitres')) && get('tankLitres') > 0 ? get('tankLitres') : 59;
     const fuelV = num(t.fuelL) ? clamp(t.fuelL / tank, 0, 1) : -1;
-    const lowRange = num(t.rangeKm) && t.rangeKm < Gc.fuel.reserveKm;
-    U.fuel = {
-        u_rect: [Gc.rect.x, Gc.rect.y, Gc.rect.w, Gc.rect.h], u_bright: [bright], u_side: [-1], u_value: [Math.round(fuelV * 1000) / 1000],
-        u_zone: [lowRange ? 2 : Gc.fuel.low, lowRange ? 2 : 0.07, 2, 2], u_cold: [-1],
-        u_lit: pal.lit, u_warn: pal.warn, u_red: pal.red, u_unlit: pal.unlit, u_label: pal.silver,
-    };
+    const lowFuel = (num(t.rangeKm) && t.rangeKm < Gc.fuel.reserveKm) || (fuelV >= 0 && fuelV < Gc.fuel.low);
+    const rf = S.gaugeRect(-1);
+    U.fuel = Object.assign({ u_rect: [rf.x, rf.y, rf.w, rf.h], u_side: [-1], u_value: [Math.round(fuelV * 1000) / 1000],
+        u_zone: [-1, 2, 0, lowFuel ? 1 : 0] }, dial(fuelV), dialCommon);
     const om = Gc.oil, oilV = num(t.oil) ? clamp((t.oil - om.min) / (om.max - om.min), 0, 1) : -1;
     const ro = S.gaugeRect(1);
-    U.oil = {
-        u_rect: [ro.x, ro.y, ro.w, ro.h], u_bright: [bright], u_side: [1], u_value: [Math.round(oilV * 1000) / 1000],
-        u_zone: [-1, -1, (om.hot - om.min) / (om.max - om.min), (om.crit - om.min) / (om.max - om.min)],
-        u_cold: [(om.cold - om.min) / (om.max - om.min)],
-        u_lit: pal.lit, u_warn: pal.warn, u_red: pal.red, u_unlit: pal.unlit, u_label: pal.silver,
-    };
+    U.oil = Object.assign({ u_rect: [ro.x, ro.y, ro.w, ro.h], u_side: [1], u_value: [Math.round(oilV * 1000) / 1000],
+        u_zone: [(om.cold - om.min) / (om.max - om.min), (om.hot - om.min) / (om.max - om.min), 0, 0] }, dial(oilV), dialCommon);
 
     // text
-    const label = rgba(pal.label, bright), value = rgba(pal.value, bright), unit = rgba(pal.silver, bright * 0.92);
-    const accent = rgba(pal.warn, bright);
+    const label = rgba(pal.label, bright), value = rgba(pal.value, bright), unit = rgba(pal.label, bright * 0.95);
+    const dim = rgba(pal.label, bright * 0.8), accent = rgba(pal.warn, bright);
+    const valueCol = (v) => (v === Fm.DASH || v === '-:--' ? dim : value);
     const modeCol = input.mode === 'sportplus' ? rgba(pal.red, bright) : (input.mode === 'sport' || input.mode === 'sportind') ? accent : rgba(pal.silver, bright);
-    const T = {};
-    T.mode = { text: get('modeTag') === false ? '' : (input.mode ? M.LABEL[input.mode] : ''), color: modeCol };
-    T.demo = { text: input.demo ? 'DEMO' : '', color: accent };
-    T.unit = { text: 'km/h', color: unit };
-    // panels: label, value, unit; the unit sits right after the value (left panel) or the value before it (right)
-    const rows = (side, ids) => ids.forEach((id, i) => {
-        const r = readout(id, t), p = (side < 0 ? 'l' : 'r') + (i + 1);
-        const v = r.value(t);
-        T[p + 'Label'] = { text: r.label, color: label };
-        T[p + 'Value'] = { text: v, color: v === Fm.DASH || v === '-:--' ? rgba(pal.label, bright) : value };
-        T[p + 'Unit'] = { text: r.unit, color: unit };
-        const vw = F.width(F.num, v, P.valueCap, 0), uw = F.width(F.lbl, r.unit, P.unitCap, 0.6);
-        if (side < 0) X[p + 'Unit'] = Math.round(P.left.x + vw + 9);
-        else X[p + 'Value'] = Math.round(P.right.x - uw - (r.unit ? 9 : 0));
+    const X_ = {};
+    const TX = {};
+    TX.mode = { text: get('modeTag') === false ? '' : (input.mode ? M.LABEL[input.mode] : ''), color: modeCol };
+    TX.demo = { text: input.demo ? 'DEMO' : '', color: accent };
+    TX.unit = { text: 'km/h', color: unit };
+    const mph = get('speed2') !== 'off';
+    TX.speed2 = { text: mph ? Fm.speed(num(t.speed) ? t.speed / 1.609344 : null, get('speedCal')) : '', color: value };
+    TX.unit2 = { text: mph ? 'mph' : '', color: unit };
+    TX.off = { text: hasRpm && input.rpm < 1 ? 'OFF' : '', color: label };
+    // left: tyres (pressure over temperature per corner; amber well under the car's own target) or two readouts
+    TX.tyreBar = { text: tyres ? 'bar' : '', color: label };
+    TX.tyreDeg = { text: tyres ? '\u00b0C' : '', color: label };
+    const tp = t.tyreP || {}, tt = t.tyreT || {}, tg = t.tyreTarget || {};
+    D.CORNERS.forEach((c) => {
+        const pv = Fm.bar(tp[c]), low = num(tp[c]) && num(tg[c]) && tp[c] < tg[c] - 0.3;
+        TX['p' + c] = { text: tyres ? pv : '', color: low ? accent : valueCol(pv) };
+        const tv = Fm.temp(tt[c]);
+        TX['t' + c] = { text: tyres ? tv : '', color: tv === Fm.DASH ? dim : rgba(pal.value, bright * 0.86) };
     });
-    rows(-1, [get('leftTop') || 'oil', get('leftBottom') || 'coolant']);
+    [get('leftTop') || 'oil', get('leftBottom') || 'coolant'].forEach((id, i) => {
+        const rd = readout(id), p = 'l' + (i + 1), v = rd.value(t);
+        TX[p + 'Label'] = { text: tyres ? '' : rd.label, color: label };
+        TX[p + 'Value'] = { text: tyres ? '' : v, color: valueCol(v) };
+        TX[p + 'Unit'] = { text: tyres ? '' : rd.unit, color: unit };
+        X_[p + 'Unit'] = Math.round(EN.x + F.width(F.num, v, EN.valueCap, 0) + 8);
+    });
+    // right: the odometer, then the BC page (or two readouts with the BC off)
+    const odo = Fm.int(t.odoKm);
+    TX.odoLabel = { text: 'TOTAL', color: label };
+    TX.odoValue = { text: odo, color: valueCol(odo) };
+    TX.odoUnit = { text: 'km', color: unit };
+    X_.odoValue = Math.round(BCP.odo.x + F.width(F.lbl, 'TOTAL', 13, 1.5) + 11);
+    X_.odoUnit = Math.round(X_.odoValue + F.width(F.num, odo, 22, 0) + 7);
     const bcMode = get('bcMode') || 'trackplus';
+    const bcRows = (ids) => ids.forEach((id, i) => {
+        const rd = readout(id), p = 'r' + (i + 1), v = rd.value(t);
+        TX[p + 'Label'] = { text: rd.short || '', color: label };
+        TX[p + 'Value'] = { text: v, color: valueCol(v) };
+        TX[p + 'Unit'] = { text: rd.unit, color: unit };
+        X_[p + 'Unit'] = Math.round(BCP.valueX + F.width(F.num, v, BCP.valueCap, 0) + 8);
+    });
     if (bcMode === 'trackplus' && input.bc && input.bc.page && PAGES[input.bc.page]) {
         const pg = PAGES[input.bc.page];
-        T.title = { text: pg.title, color: rgba(pal.warn, bright * 0.9) };
-        rows(1, pg.rows);
+        TX.title1 = { text: pg.title, color: value };
+        TX.title2 = { text: pg.sub || '', color: label };
+        bcRows(pg.rows);
     } else {
-        T.title = { text: '', color: label };
-        rows(1, [get('rightTop') || 'consumption', get('rightBottom') || 'avgSpeed']);
+        TX.title1 = { text: '', color: label };
+        TX.title2 = { text: '', color: label };
+        bcRows([get('rightTop') || 'consumption', get('rightBottom') || 'avgSpeed']);
     }
-    const stripCol = rgba(pal.value, bright * 0.86);
-    T.clock = { text: Fm.clock(t.clock, get('clock24') !== false), color: stripCol };
-    T.temp = { text: Fm.outside(t.outside) + ' \u00b0C', color: stripCol };
-    T.range = { text: (num(t.rangeKm) ? Fm.int(t.rangeKm) : Fm.DASH) + ' km', color: stripCol };
+    // the bottom row
+    const stripCol = rgba(pal.value, bright * 0.92);
+    const rangeV = num(t.rangeKm) ? Fm.int(t.rangeKm) : Fm.DASH, tempV = Fm.outside(t.outside);
+    TX.range = { text: rangeV, color: stripCol };
+    TX.rangeUnit = { text: 'km', color: unit };
+    TX.clock = { text: Fm.clock(t.clock, get('clock24') !== false), color: stripCol };
+    TX.temp = { text: tempV, color: stripCol };
+    TX.tempUnit = { text: '\u00b0C', color: unit };
+    X_.rangeUnit = Math.round(ST.rangeX + F.width(F.num, rangeV, ST.cap, 0) + 6);
+    X_.tempUnit = Math.round(ST.tempX + F.width(F.num, tempV, ST.cap, 0) + 6);
     show.strip = strip;
-    Object.keys(X).forEach((k) => { if (T[k]) T[k].x = X[k]; });
-    return { uniforms: U, texts: T, show, bright };
+    Object.keys(X_).forEach((k) => { X[k] = X_[k]; });
+    Object.keys(X).forEach((k) => { if (TX[k]) TX[k].x = X[k]; });
+    return { uniforms: U, texts: TX, show, bright };
 }
 
-module.exports = { EFFECTS, TEXTS, TEXT, build, cells, gearGlyphs, textRect, palette };
+module.exports = { EFFECTS, TEXTS, TEXT, STRIP_TEXTS: STRIP_TEXTS.map((t) => t.name), build, cells, gearGlyphs, textRect, palette, STACK };

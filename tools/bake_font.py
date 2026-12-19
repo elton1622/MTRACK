@@ -9,7 +9,8 @@ atlas per face. The table uses cluster-render's font format (PROTOCOL.md "Text")
 `code -> [x, y, w, h, left, top, advance]` in atlas px, `line` the line height. Text layers and Track+'s own
 digit shader both read it.
 
-Source faces: Saira Semi Condensed Medium and Regular, SIL Open Font License 1.1 (tools/fonts-src/). The
+Source faces: Saira (variable, at weight 700 / width 125) and Saira Semi Condensed Regular, SIL Open Font
+License 1.1 (tools/fonts-src/). The
 atlases are renderings for this app only: the font files themselves are not modified or redistributed under
 the reserved name.
 
@@ -26,8 +27,9 @@ SRC = os.path.join(HERE, 'fonts-src')
 OUT = os.path.join(ROOT, 'apps', 'prowebio_track_plus')
 
 FACES = {
-    # big readouts: gear, speed, panel values. 128 px em, 12 px field: sharp from about 24 to 320 px.
-    'num': {'file': 'SairaSemiCondensed-Medium.ttf', 'size': 128, 'sdf': 12, 'atlas': (1024, 512),
+    # big readouts: gear, speed, scale numerals, panel values. Saira at weight 700, width 125: wide and square,
+    # the closest open face to an M cluster's numerals. 128 px em, 12 px field: sharp from about 20 to 320 px.
+    'num': {'file': 'Saira-Variable.ttf', 'axes': [700, 125], 'size': 128, 'sdf': 12, 'atlas': (2048, 512),
             'chars': '0123456789.,:-+%/ PRNDSMEFLHC°–'},
     # labels and units: printable ASCII and a few symbols. 52 px em, 7 px field.
     'lbl': {'file': 'SairaSemiCondensed-Regular.ttf', 'size': 52, 'sdf': 7, 'atlas': (1024, 512),
@@ -36,9 +38,16 @@ FACES = {
 SS = 4   # supersampling of the source raster before the distance transform
 
 
+def load(path, size, axes):
+    f = ImageFont.truetype(path, size)
+    if axes:
+        f.set_variation_by_axes(axes)
+    return f
+
+
 def glyph_field(font, ch, size, spread):
     """The glyph's SDF tile (uint8) and its box relative to the pen at the baseline, in base px."""
-    big = ImageFont.truetype(font.path, size * SS)
+    big = load(font.path, size * SS, font.axes)
     l, t, r, b = big.getbbox(ch, anchor='ls')     # left, top (negative: above baseline), right, bottom
     if r <= l or b <= t:
         return None, None
@@ -64,8 +73,9 @@ def glyph_field(font, ch, size, spread):
 
 def bake(name, cfg):
     path = os.path.join(SRC, cfg['file'])
-    font = ImageFont.truetype(path, cfg['size'])
+    font = load(path, cfg['size'], cfg.get('axes'))
     font.path = path
+    font.axes = cfg.get('axes')
     size, spread = cfg['size'], cfg['sdf']
     ascent, descent = font.getmetrics()
     line = ascent + descent
@@ -108,7 +118,7 @@ def bake(name, cfg):
     xh = font.getbbox('x', anchor='ls')
     data = {
         'name': name,
-        'face': os.path.splitext(cfg['file'])[0],
+        'face': os.path.splitext(cfg['file'])[0] + (' wght %d wdth %d' % tuple(cfg['axes']) if cfg.get('axes') else ''),
         'size': size, 'line': line, 'ascent': ascent, 'descent': descent,
         'capHeight': -cap[1], 'xHeight': -xh[1],
         'sdf': spread, 'w': W, 'h': H2,

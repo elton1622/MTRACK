@@ -7,7 +7,8 @@ under its own licence; the full texts are in `LICENSES/`.
 |---|---|---|---|
 | MGU App Kit (runtime, build tools, stub head unit, centre-screen emulator) | `kit/` (unmodified; ships `kit/runtime` in the app) | MIT, `LICENSES/MIT-MGU-App-Kit.txt` | [cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps), via [bimmer-lab/apps](https://github.com/bimmer-lab/apps) `bfecc14` (`kit/NOTICE.md`) |
 | cluster-render Node client | `apps/prowebio_track_plus/cluster_render_client.js` (unmodified) | MPL-2.0, `LICENSES/MPL-2.0.txt` | [robertnisipeanu/idrive-apps](https://github.com/robertnisipeanu/idrive-apps) `native/cluster-render/js/`, cluster-render 0.9.14 |
-| Saira Semi Condensed typeface | `tools/fonts-src/*.ttf` (unmodified); distance-field renderings in `apps/prowebio_track_plus/tp_font_*.js` | SIL OFL 1.1, `LICENSES/OFL-1.1-SairaSemiCondensed.txt` | [google/fonts](https://github.com/google/fonts) `ofl/sairasemicondensed`, The Saira Project Authors. Reserved Font Name "Saira": the font files are not modified |
+| Saira typeface (variable, used at weight 700 / width 125 for the figures) | `tools/fonts-src/Saira-Variable.ttf` (unmodified); distance-field rendering in `apps/prowebio_track_plus/tp_font_num.js` | SIL OFL 1.1, `LICENSES/OFL-1.1-Saira.txt` | [google/fonts](https://github.com/google/fonts) `ofl/saira`, The Saira Project Authors. The font file is not modified |
+| Saira Semi Condensed typeface (labels) | `tools/fonts-src/SairaSemiCondensed-*.ttf` (unmodified); distance-field rendering in `apps/prowebio_track_plus/tp_font_lbl.js` | SIL OFL 1.1, `LICENSES/OFL-1.1-SairaSemiCondensed.txt` | [google/fonts](https://github.com/google/fonts) `ofl/sairasemicondensed`, The Saira Project Authors. Reserved Font Name "Saira": the font files are not modified |
 | Playwright (development only, not shipped) | `package.json` devDependency | Apache-2.0 | npm |
 
 The app package the head unit builds contains a `NOTICE` file with the MIT, MPL-2.0 and OFL notices
@@ -27,8 +28,16 @@ below came from them (details and commits in [docs/RESEARCH.md](docs/RESEARCH.md
 - **pinguinooo/idrive7-apps** (MIT): adam_mtrack's and adam_shiftlights' car findings: renderer animations not
   played on a G01, the dead-man recipe with an own value of 1, Check Control signals, guards, shift-flash behaviour.
 - **Hyperionism/idrive7-cockpit-plus** (GPL-3.0): the BC stalk bit 0x40 and the BC-page signal (car-verified),
-  KombiIF BC decoding, the panel release that brings back BMW's 0x200 BC card.
+  KombiIF BC decoding, the panel release that brings back BMW's 0x200 BC card, the TPMS fields (pressure units by
+  range, temperature + 40, target pressures) and the odometer field.
 - **cauliflowermossgrape/idrive7-apps** (MIT): the kit, the vehicle signals reference and scalings.
 
 BMW, iDrive and M are trademarks of BMW AG. Track+ is not made, approved or supported by BMW. It uses no BMW
 artwork, fonts or logos, and includes no BMW code (the head unit supplies its own SDK at install).
+
+## Trademarks and BMW's design
+
+BMW, M and iDrive are trademarks of BMW AG. Track+ is not made, endorsed or supported by BMW. Its layout follows
+the arrangement of BMW's own M cluster ("large bracket" view), traced from public product photos
+([docs/DESIGN.md](docs/DESIGN.md)); it contains no BMW software, artwork, logos or typefaces: every shape is drawn by
+Track+'s own shaders and the figures use the open Saira typeface.

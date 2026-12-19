@@ -26,66 +26,83 @@ const CAR = {
     belt: [587, 663, 626, 700],
 };
 
-/** The RPM blades (both mirrored about x 960). Angles in degrees from the leftward horizontal, + downward. */
-const BLADE = {
-    // the left blade is an arc of the circle centred at (cx + offset, cy): its inner edge at radius r
-    offset: 150, cy: 365, r: 430,
-    a0: 31,          // s = 0 (0 rpm), the lower end
-    a1: -33,         // s = 1 (max rpm), the upper end
-    w0: 14, w1: 44,  // thickness at s = 0 and s = 1 (it grows outward)
-    gap: 3,          // px between segments
-    tick: { gap: 7, minor: 9, major: 16 },
-    numeral: { gap: 30, cap: 26 },   // outside the blade, centred this far past its outer edge
-    rect: { x: 572, y: 40, w: 232, h: 604 },  // the left blade's layer (the right one is its mirror image)
+/**
+ * The rev brackets (mirrored about x 960), traced from photos of BMW's own M cluster on a G-series KOMBI
+ * (docs/DESIGN.md): a tapered band whose outer contour bends outward at the middle of the scale. The left
+ * bracket's outer contour is x(y) = bendX + sqrt(a^2 + (b (y - bendY))^2) - a, with (a, b) of `up` above the
+ * bend and of `dn` below it. The band runs inward (toward the centre) from that contour, its horizontal width
+ * w(y) = wBend - (wBend - wEnd) u^p with u = |y - bendY| / (the half's height). Cross-sections are horizontal,
+ * as the photos' ticks are. The scale runs along the outer contour's arc length: 0 rpm at `bottom`, the
+ * maximum at `top`.
+ */
+const BRACKET = {
+    bendX: 540, bendY: 360, top: 117, bottom: 603,
+    up: { a: 40, b: 0.70, w: 40, p: 1.5 }, dn: { a: 22, b: 0.44, w: 40, p: 1.3 },
+    wBend: 70,
+    tick: { major: 0.45, minor: 0.28 },          // tick lengths, in band widths, inward from the outer contour
+    numeral: { cap: 28, gap: 16 },               // gap: from the inner contour to the numeral's near edge
+    pointer: { h: 9 },                           // the red pointer bar's height
+    rect: { x: 500, y: 92, w: 300, h: 548 },     // the left bracket's layer (the right one is its mirror image)
 };
 
+/** Shift lights across the top, between the brackets' tops: lit from the outside in, invisible while off. */
 const SHIFT = {
     rect: { x: 590, y: 10, w: 740, h: 56 },
-    perSide: 10, seg: 26, segGap: 8, centreGap: 36, h: 11, y: 31, sag: 10, slant: 5,
+    perSide: 10, seg: 26, segGap: 8, centreGap: 36, h: 10, y: 34, sag: 8, slant: 5,
 };
 
+/** The centre column: the gear with the setup bars beside it, the rule, the speed, a second speed in mph. */
 const CENTRE = {
-    rect: { x: 690, y: 150, w: 540, h: 470 },
-    gear: { cap: 190, baseline: 418, x: 960 },
-    stage: { cap: 44 },
-    speed: { cap: 78, baseline: 537, x: 960 },
-    unit: { cap: 19, baseline: 576 },
-    rule: { y: 445, w: 300 },
-    mode: { cap: 17, baseline: 150 },
+    rect: { x: 736, y: 296, w: 448, h: 248 },
+    gear: { cap: 92, baseline: 405, x: 960 },
+    stage: { cap: 30 },
+    stack: { gap: 18, w: 44, bar: 9, barGap: 6 },
+    rule: { y: 429, half: 216, cap: 46 },
+    speed: { cap: 54, baseline: 525, x: 960 },
+    unit: { cap: 15, baseline: 490, x: 1081 },
+    speed2: { cap: 44, baseline: 597, x: 960 },
+    unit2: { cap: 15, baseline: 579, x: 1049 },
+    mode: { cap: 17, baseline: 141 },
 };
 
-/** Fuel (far left) and oil temperature (far right) gauges: arcs mirrored about x 960. */
+/**
+ * Fuel (lower left) and oil temperature (lower right, its mirror image): a thin arc of the circle (cx, cy, r),
+ * s = 0 (empty, cold) at angle a0 and s = 1 at a1 (degrees on the screen, y down, from +x). The red pointer and
+ * the fill under it point at `focus` rather than at the circle's centre, as on BMW's dial.
+ */
 const GAUGE = {
-    // the left gauge is an arc of the circle centred at (xEdge + r, cy); its band runs from radius r - band to r
-    xEdge: 80, cy: 455, r: 520,
-    a0: 18, a1: -18,                // s = 0 at the bottom, s = 1 at the top
-    band: 8,
-    rect: { x: 36, y: 268, w: 150, h: 386 },
+    cx: 270, cy: 515, r: 138, a0: 108, a1: 205, focus: [322, 555],
+    line: 2.2, pointer: { len: 56, w: 7 }, fill: 58, zone: 9,
+    labelCap: 20,
+    rect: { x: 112, y: 436, w: 196, h: 280 },
     oil: { min: 50, max: 150, cold: 70, hot: 130, crit: 140 },
     fuel: { low: 0.15, reserveKm: 50 },
 };
 
-/** Side information panels and the bottom row. */
+/** The side blocks and the bottom row. */
 const PANELS = {
-    left: { x: 205, align: 'left' },
-    right: { x: 1715, align: 'right' },
-    rows: [{ label: 300, value: 362 }, { label: 438, value: 500 }],
-    title: 240, dots: 568,
-    labelCap: 15, valueCap: 42, unitCap: 18,
-    strip: { baseline: 702, cap: 20, clockX: 205, tempX: 372, rangeX: 1342 },
+    // left: tyre pressures (bar) over temperatures (degC), front over rear
+    tyres: { icon: [336, 238, 11], header: { x: 360, bar: 247, deg: 276 }, cols: [331, 436], rows: [327, 363, 420, 456], cap: 22, divider: [300, 468, 388] },
+    // left, instead of the tyres: two readouts
+    engine: { x: 312, rows: [{ label: 300, value: 340 }, { label: 404, value: 444 }], labelCap: 13, valueCap: 30, unitCap: 15 },
+    // right: the odometer over a hairline, the BC page's two title lines, two rows
+    bc: { odo: { x: 1396, baseline: 294 }, rule: [1393, 1698, 312], title: { x: 1465, rows: [356, 396] }, labelX: 1465, valueX: 1520, rows: [450, 501],
+        labelCap: 12, valueCap: 24, unitCap: 15, titleCap: 16 },
+    strip: { baseline: 704, cap: 24, unitCap: 15, rangeX: 283, clockX: 429, tempX: 1490 },
+    off: { x: 1310, baseline: 630, cap: 16 },
 };
 
-/** Colours, sRGB 0..1. */
+/** Colours, sRGB 0..1. "track" is the M cluster's: white figures, silver contours, a grey fill, red. */
 const PALETTES = {
-    track: { lit: [0.93, 0.94, 0.96], litLow: [0.72, 0.75, 0.80], warn: [1.0, 0.64, 0.12], red: [1.0, 0.17, 0.16],
-        unlit: [0.105, 0.11, 0.128], unlitRed: [0.24, 0.05, 0.06], silver: [0.66, 0.68, 0.72], label: [0.56, 0.58, 0.62],
-        value: [0.95, 0.955, 0.965] },
-    silver: { lit: [0.80, 0.82, 0.86], litLow: [0.60, 0.62, 0.67], warn: [1.0, 0.64, 0.12], red: [1.0, 0.17, 0.16],
-        unlit: [0.10, 0.105, 0.12], unlitRed: [0.22, 0.05, 0.06], silver: [0.62, 0.64, 0.68], label: [0.52, 0.54, 0.58],
-        value: [0.90, 0.91, 0.93] },
-    amber: { lit: [1.0, 0.70, 0.30], litLow: [0.86, 0.55, 0.20], warn: [1.0, 0.50, 0.08], red: [1.0, 0.16, 0.12],
-        unlit: [0.11, 0.095, 0.08], unlitRed: [0.24, 0.05, 0.05], silver: [0.74, 0.62, 0.46], label: [0.62, 0.53, 0.40],
-        value: [1.0, 0.86, 0.66] },
+    track: { lit: [0.93, 0.94, 0.95], litLow: [0.55, 0.57, 0.60], warn: [1.0, 0.50, 0.10], red: [0.95, 0.10, 0.09],
+        unlit: [0.062, 0.064, 0.072], unlitRed: [0.30, 0.04, 0.04], silver: [0.78, 0.80, 0.83], label: [0.58, 0.60, 0.63],
+        value: [0.94, 0.945, 0.95], cold: [0.20, 0.45, 0.95] },
+    silver: { lit: [0.80, 0.82, 0.86], litLow: [0.45, 0.47, 0.50], warn: [1.0, 0.55, 0.12], red: [0.95, 0.12, 0.10],
+        unlit: [0.06, 0.062, 0.07], unlitRed: [0.26, 0.04, 0.04], silver: [0.66, 0.68, 0.72], label: [0.52, 0.54, 0.58],
+        value: [0.88, 0.89, 0.91], cold: [0.25, 0.45, 0.90] },
+    amber: { lit: [1.0, 0.70, 0.30], litLow: [0.60, 0.42, 0.18], warn: [1.0, 0.45, 0.08], red: [1.0, 0.14, 0.10],
+        unlit: [0.07, 0.06, 0.05], unlitRed: [0.28, 0.05, 0.04], silver: [0.80, 0.66, 0.48], label: [0.62, 0.53, 0.40],
+        value: [1.0, 0.86, 0.66], cold: [0.30, 0.50, 0.95] },
 };
 
 /** Engine profiles: scale and shift-light defaults. Diesel numbers are B47-class defaults: check them against
@@ -105,7 +122,8 @@ const TIMING = {
     speedStaleMs: 1000,      // no valid speed for this long: released (bounds below)
     speedStaleMinMs: 500, speedStaleMaxMs: 3000,
     rpmStaleMs: 1500,
-    pollAfterMs: 200,        // ask the car for speed / rpm when no notification came for this long
+    pollAfterMs: 200,         // ask the car for speed / rpm when no notification came for this long
+    tyrePollMs: 10000,        // and for the tyres this often
     pollBackoffMs: 2000,
     ccHoldMs: 15000,         // a new Check Control message: Track+ gives way this long
     heldBackoffMs: 10000,    // BMW took the panel: ask again after this
@@ -130,4 +148,4 @@ const RENDERER = {
     app: 'prowebio_track_plus',
 };
 
-module.exports = { PANEL, CAR, BLADE, SHIFT, CENTRE, GAUGE, PANELS, PALETTES, PROFILES, TIMING, FILES, RENDERER };
+module.exports = { PANEL, CAR, BRACKET, SHIFT, CENTRE, GAUGE, PANELS, PALETTES, PROFILES, TIMING, FILES, RENDERER };

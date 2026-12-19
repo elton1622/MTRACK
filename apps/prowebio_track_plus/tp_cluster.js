@@ -34,7 +34,7 @@ const sameNums = (a, b) => {
     return true;
 };
 /** Uniform type for an array uniform (u_dst / u_src are vec4[6]). */
-const ARRAY_TYPE = { u_dst: 'vec4', u_src: 'vec4' };
+const ARRAY_TYPE = { u_dst: 'vec4', u_src: 'vec4', u_lines: 'vec4' };
 
 class ClusterOut extends EventEmitter {
     constructor(o) {
@@ -147,13 +147,12 @@ class ClusterOut extends EventEmitter {
         const fn = atlas(F.num), fl = atlas(F.lbl);
         this.fontRef = { num: fn.font, lbl: fl.font };
         // sheets (filled by sheets())
-        ['bladeL', 'bladeR', 'fuel', 'oil'].forEach((n) => {
-            const r = n === 'bladeL' ? S.bladeRect(-1) : n === 'bladeR' ? S.bladeRect(1) : S.gaugeRect(n === 'oil' ? 1 : -1);
-            add('sheet:' + n, cr.asset({ target, format: 'r8', w: r.w, h: r.h, sampling: 'bilinear' }));
+        V.EFFECTS.forEach((e) => {
+            if (e.sheet) add('sheet:' + e.sheet, cr.asset({ target, format: 'r8', w: e.rect.w, h: e.rect.h, sampling: 'bilinear' }));
         });
         // the watchdog: one shared value every layer's u_alive follows; its own value 1
         this.alive = add('value:alive', cr.value({ target, type: 'float', v: 1 }));
-        const shaders = { background: SH.background(), blade: SH.blade(), centre: SH.centre(), shift: SH.shift(), gauge: SH.gauge() };
+        const shaders = { background: SH.background(), bracket: SH.bracket(), centre: SH.centre(), shift: SH.shift(), gauge: SH.gauge() };
         V.EFFECTS.forEach((e) => {
             const r = e.rect;
             const ref = add(e.name, cr.effect({ target, klass: 'content', z: e.z, x: r.x, y: r.y, w: r.w, h: r.h, visible: false, fs: shaders[e.shader] }));
@@ -181,9 +180,9 @@ class ClusterOut extends EventEmitter {
         if (key === this.sheetKey) return;
         this.sheetKey = key;
         const t0 = Date.now();
-        const l = S.bladeSheet(-1, scale, opts), r = S.bladeSheet(1, scale, opts);
-        this.cr.pixels(this.refs['sheet:bladeL'], null, l.sheet.data);
-        this.cr.pixels(this.refs['sheet:bladeR'], null, r.sheet.data);
+        const l = S.bracketSheet(-1, scale, opts), r = S.bracketSheet(1, scale, opts);
+        this.cr.pixels(this.refs['sheet:revL'], null, l.sheet.data);
+        this.cr.pixels(this.refs['sheet:revR'], null, r.sheet.data);
         if (!this.gaugeDone) {
             this.cr.pixels(this.refs['sheet:fuel'], null, S.gaugeSheet('fuel').sheet.data);
             this.cr.pixels(this.refs['sheet:oil'], null, S.gaugeSheet('oil').sheet.data);
@@ -233,7 +232,7 @@ class ClusterOut extends EventEmitter {
         // which layers may show at all (shift lights off, BMW's strip)
         const en = Object.assign({}, this.enabled);
         en.shift = view.show.shift !== false;
-        ['clock', 'temp', 'range'].forEach((k) => { en[k] = view.show.strip !== false; });
+        V.STRIP_TEXTS.forEach((k) => { en[k] = view.show.strip !== false; });
         let changed = false;
         Object.keys(en).forEach((k) => { if (this.enabled[k] !== en[k]) { this.enabled[k] = en[k]; changed = true; } });
         if (changed) this._visibility();

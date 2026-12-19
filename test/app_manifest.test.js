@@ -14,6 +14,8 @@ const PROVEN = {
     DataPowerTrain2: 's', statusFESVehicleDynamicSwitchHMI: 'rs', basicList: 'rs', newCCMessage: 'rs', statusRangeTankStatus: 'rs',
     statusBordcomputerAverage: 'rs', statusBordcomputerTravelData: 'rs', statusShowTimeDate: 'rs', statusKombiSelection: 'rs',
     ExteriorTemperature: 's', IndicatorSteeringColumn: 's', statusDayNightChangeOver: 'rs', dataDisplayGearbox: 's',
+    // TPMS: as cluster_themes (bimmer-lab) and Cockpit+ declare them; read through the getter (polled)
+    statusTyrePressure: 'rs', statusTyreTemperature: 'rs', statusTargetTyrePressure: 'rs',
 };
 
 function jsFiles() { return fs.readdirSync(APP).filter((f) => /^(tp_.*|main)\.js$/.test(f) && !/^tp_font_/.test(f)); }
