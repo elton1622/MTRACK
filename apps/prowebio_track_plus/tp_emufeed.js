@@ -1,0 +1,96 @@
+'use strict';
+/**
+ * tp_emufeed.js - EMULATOR ONLY. Stands in for the car's SOME/IP when the environment variable
+ * TRACKPLUS_EMU_FEED names the emulator's socket (emulator/server.js). On a car that variable is never set,
+ * and main.js never loads this file then.
+ *
+ * From the emulator, line-delimited JSON:
+ *   { "iface": "...", "field": "...", "value": {...} }   a notification
+ *   { "iface": "...", "available": false }               the provider is gone (a lost signal)
+ *   { "ui": { "do": "demo" | "stopDemo" | "restore" | "resume" | "test" | "untest" | "bc" | "set", key, value } }
+ *                                                        what the centre screen's buttons do (scripted runs)
+ * To the emulator: { "status": {...} } once a second and when the engine's status changes.
+ * watch() keeps the last value of each field for getValue(), as the car's getters answer.
+ */
+const net = require('net');
+
+function create(path, log) {
+    const handlers = {};      // iface -> [{ field: fn }]
+    const last = {};          // iface.field -> value
+    const avail = {};         // iface -> bool
+    let sock = null, buf = '', attached = null;
+    function dispatch(m) {
+        if (!m) return;
+        if (m.ui) return ui(m.ui);
+        if (!m.iface) return;
+        if (m.available === false) { avail[m.iface] = false; return; }
+        avail[m.iface] = true;
+        if (!m.field) return;
+        last[m.iface + '.' + m.field] = m.value;
+        (handlers[m.iface] || []).forEach((h) => { if (h[m.field]) h[m.field](m.value); });
+    }
+    function ui(u) {
+        const e = attached && attached.engine, s = attached && attached.settings;
+        if (!e) return;
+        const act = {
+            demo: () => e.startDemo(), stopDemo: () => e.stopDemo('stopped'), restore: () => e.restore(), resume: () => e.resume(),
+            test: () => e.testPattern(true), untest: () => e.testPattern(false), bc: () => e.simulateBc(),
+            set: () => s && s.set(u.key, u.value), tab: () => attached.page && attached.page.goTab && attached.page.goTab(u.value),
+        }[u.do];
+        if (act) { const r = act(); if (r) log.warn('emulator ui ' + u.do + ': ' + r); }
+    }
+    function send(obj) { if (sock) { try { sock.write(JSON.stringify(obj) + '\n'); } catch (e) { /* gone */ } } }
+    function connect() {
+        sock = net.connect(path);
+        sock.setEncoding('utf8');
+        sock.on('data', (d) => {
+            buf += d;
+            let i;
+            while ((i = buf.indexOf('\n')) >= 0) {
+                const line = buf.slice(0, i); buf = buf.slice(i + 1);
+                if (!line) continue;
+                try { dispatch(JSON.parse(line)); } catch (e) { log.warn('emu feed: ' + e.message); }
+            }
+        });
+        sock.on('error', () => {});
+        sock.on('close', () => { sock = null; setTimeout(connect, 500); });
+    }
+    connect();
+    log.warn('EMULATOR FEED ACTIVE (' + path + '): vehicle signals come from the emulator, not a car');
+    const statusOut = () => {
+        const e = attached && attached.engine;
+        if (!e) return;
+        const st = e.status();
+        send({ status: { reason: st.reason, text: st.reasonText, showing: st.showing, mode: st.mode, theme: st.theme, demo: st.demo, test: st.test,
+            parked: st.parked, bc: st.bc, scale: st.scale, cold: st.cold, renderer: st.renderer && { link: st.renderer.link, target: st.renderer.target, errors: st.renderer.errors, layerError: st.renderer.layerError },
+            msgRate: st.msgRate, errors: st.errors, killed: st.killed } });
+    };
+    return {
+        watch(iface, instance, h) {
+            (handlers[iface] = handlers[iface] || []).push(h);
+            const res = {
+                iface, error: null,
+                get available() { return avail[iface] !== false; },
+                proxy: {
+                    getValue: (field) => new Promise((resolve, reject) => {
+                        const k = iface + '.' + field;
+                        if (avail[iface] === false || !(k in last)) reject(new Error('no value'));
+                        else setTimeout(() => resolve(last[k]), 2);
+                    }),
+                },
+                shutdown: () => Promise.resolve(),
+            };
+            return Promise.resolve(res);
+        },
+        /** main.js: the engine (and page) whose status goes to the emulator and whose actions it can press. */
+        attach(o) {
+            const first = !attached || attached.engine !== o.engine;
+            attached = Object.assign({}, attached, o);
+            if (!first) return;
+            o.engine.on('status', statusOut);
+            setInterval(statusOut, 1000);
+        },
+    };
+}
+
+module.exports = { create };

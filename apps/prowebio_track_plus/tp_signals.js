@@ -1,0 +1,106 @@
+'use strict';
+/**
+ * tp_signals.js - Track+'s read-only subscriptions to the car (SOME/IP, through the MGU App Kit's signals.js).
+ * Node 8.
+ *
+ * Nothing here writes to the car: every interface is subscribed (notifications) or read (getters). The BC
+ * button is only watched; the factory button keeps working as it always does.
+ *
+ *   const sig = new Signals({ source, log, guard, onSignal });
+ *   sig.start()        subscribes, one interface after another (the native binding wants that)
+ *   sig.poll(key)      asks the car for speed or rpm now (when no notification came lately)
+ *   sig.stop()
+ *   sig.status()       { iface: 'available' | 'waiting' | 'error: ...' }
+ *
+ * source: the kit's signals module ({ watch(iface, instance, handlers, log) }), or the emulator's feed
+ * (tp_emufeed.js) when TRACKPLUS_EMU_FEED is set - never on a car.
+ */
+
+/** [interface, instance, [fields]]: must match app.json "signals" (test/app_manifest.test.js checks it). */
+const SUBSCRIPTIONS = [
+    ['de.bmw.infotainment.vehicle.Vehicle2', '1', ['statusCarSpeed2', 'statusVehiclePartType']],
+    ['de.bmw.infotainment.vehicle.CDS', '1', ['statusEngineSpeed2', 'statusEngineTemperature']],
+    ['de.bmw.infrastructure.VehicleInformation', '1', ['statusGearboxDrive', 'DataPowerTrain2']],
+    ['de.bmw.infotainment.drivingexcitement.FES', '1', ['statusFESVehicleDynamicSwitchHMI']],
+    ['de.bmw.infotainment.checkcontrol.CheckControlMaster', '1', ['basicList']],
+    ['de.bmw.infotainment.KombiInterface_2', '1', ['newCCMessage']],
+    ['de.bmw.infotainment.KombiIF', '1', ['statusRangeTankStatus', 'statusBordcomputerAverage', 'statusBordcomputerTravelData', 'statusShowTimeDate', 'statusKombiSelection']],
+    ['de.bmw.infrastructure.EnvironmentalInformation', '1', ['ExteriorTemperature']],
+    ['de.bmw.body.Light', '1', ['IndicatorSteeringColumn']],
+    ['de.bmw.infotainment.vehicle.Vehicle', '1', ['statusDayNightChangeOver']],
+    ['de.bmw.infotainment.misc.MDrive', '1', ['dataDisplayGearbox']],
+];
+/** Fields polled through their getter when no notification came for a while. */
+const POLL = {
+    speed: ['de.bmw.infotainment.vehicle.Vehicle2', 'statusCarSpeed2'],
+    rpm: ['de.bmw.infotainment.vehicle.CDS', 'statusEngineSpeed2'],
+};
+
+class Signals {
+    constructor(o) {
+        this.source = o.source;
+        this.log = o.log;
+        this.guard = o.guard || ((n, fn) => fn);
+        this.onSignal = o.onSignal;
+        this.subs = {};
+        this.st = {};
+        this.inFlight = {};
+        this.fails = {};
+        this.stopped = false;
+    }
+    async start() {
+        for (let i = 0; i < SUBSCRIPTIONS.length && !this.stopped; i++) {
+            const s = SUBSCRIPTIONS[i], iface = s[0];
+            const handlers = {};
+            s[2].forEach((field) => {
+                handlers[field] = this.guard('signal ' + field, (v) => this.onSignal(iface, field, v));
+            });
+            this.st[iface] = 'waiting';
+            try {
+                const sub = await this.source.watch(iface, s[1], handlers, this.log);
+                if (this.stopped) { if (sub && sub.shutdown) sub.shutdown(); return; }
+                this.subs[iface] = sub;
+                this.st[iface] = sub && sub.error ? 'error: ' + sub.error : 'subscribed';
+            } catch (e) {
+                this.st[iface] = 'error: ' + (e && e.message || e);
+            }
+        }
+        this.log.info('signals: ' + Object.keys(this.st).map((k) => k.split('.').pop() + ' ' + this.st[k]).join(', '));
+    }
+    /** Ask the car for speed or rpm through the getter; at most one request at a time, backing off on failure. */
+    poll(key, now) {
+        const p = POLL[key];
+        const sub = p && this.subs[p[0]];
+        if (!sub || !sub.proxy || typeof sub.proxy.getValue !== 'function' || this.inFlight[key]) return;
+        const f = this.fails[key];
+        if (f && f.n >= 3 && now - f.at < 2000) return;
+        this.inFlight[key] = true;
+        const done = () => { this.inFlight[key] = false; };
+        let pr;
+        try { pr = sub.proxy.getValue(p[1], 500); } catch (e) { done(); return; }
+        Promise.resolve(pr).then(this.guard('poll ' + key, (v) => {
+            done();
+            this.fails[key] = null;
+            this.onSignal(p[0], p[1], v, true);
+        }), () => {
+            done();
+            const g = this.fails[key] || { n: 0, at: 0 };
+            this.fails[key] = { n: g.n + 1, at: now };
+        });
+    }
+    stop() {
+        this.stopped = true;
+        Object.keys(this.subs).forEach((k) => { try { const s = this.subs[k]; if (s && s.shutdown) s.shutdown(); } catch (e) { /* stopping */ } });
+        this.subs = {};
+    }
+    status() {
+        const out = {};
+        Object.keys(this.st).forEach((k) => {
+            const sub = this.subs[k];
+            out[k] = sub && sub.available ? 'available' : this.st[k];
+        });
+        return out;
+    }
+}
+
+module.exports = { Signals, SUBSCRIPTIONS, POLL };

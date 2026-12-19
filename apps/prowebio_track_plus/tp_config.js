@@ -31,17 +31,17 @@ const BLADE = {
     // the left blade is an arc of the circle centred at (cx + offset, cy): its inner edge at radius r
     offset: 150, cy: 365, r: 430,
     a0: 31,          // s = 0 (0 rpm), the lower end
-    a1: -37,         // s = 1 (max rpm), the upper end
+    a1: -33,         // s = 1 (max rpm), the upper end
     w0: 14, w1: 44,  // thickness at s = 0 and s = 1 (it grows outward)
     gap: 3,          // px between segments
     tick: { gap: 7, minor: 9, major: 16 },
     numeral: { gap: 30, cap: 26 },   // outside the blade, centred this far past its outer edge
-    rect: { x: 572, y: 40, w: 776, h: 616 },  // the layer's rect on the panel
+    rect: { x: 588, y: 40, w: 216, h: 604 },  // the left blade's layer (the right one is its mirror image)
 };
 
 const SHIFT = {
-    rect: { x: 560, y: 14, w: 800, h: 72 },
-    perSide: 10, seg: 30, segGap: 7, centreGap: 30, h: 15, y: 40, sag: 13, slant: 7,
+    rect: { x: 590, y: 10, w: 740, h: 56 },
+    perSide: 10, seg: 26, segGap: 8, centreGap: 36, h: 11, y: 31, sag: 10, slant: 5,
 };
 
 const CENTRE = {

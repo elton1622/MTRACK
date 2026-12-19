@@ -1,0 +1,29 @@
+* { box-sizing: border-box; }
+body { margin: 0; background: #0b0c0f; color: #cfd3da; font: 13px/1.4 -apple-system, "Segoe UI", Roboto, sans-serif; }
+header { display: flex; align-items: center; gap: 16px; padding: 8px 14px; background: #111318; border-bottom: 1px solid #1f232b; }
+.brand { font-weight: 600; color: #fff; font-size: 15px; }
+.brand span { color: #7c838f; font-weight: 400; }
+#chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.chip { padding: 2px 8px; border-radius: 10px; background: #1b1f27; color: #aab1bd; }
+.chip.ok { background: #13301f; color: #7fd3a0; }
+.chip.warn { background: #3a2a10; color: #ffb547; }
+.chip.bad { background: #3a1214; color: #ff6b6b; }
+main { display: flex; gap: 12px; padding: 12px; align-items: flex-start; }
+.stagewrap { flex: 1; min-width: 0; }
+#stage { position: relative; width: 100%; aspect-ratio: 1920 / 720; background: #000; border-radius: 14px; overflow: hidden; }
+#stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+body.only header, body.only aside, body.only #why, body.only .toggles, body.only #centre { display: none; }
+body.only main { padding: 0; }
+body.only #stage { border-radius: 0; width: 1920px; height: 720px; }
+#why { margin: 8px 2px; color: #e6e9ee; font-size: 14px; min-height: 20px; }
+.row { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
+.toggles label { margin-right: 12px; color: #9aa1ac; }
+aside { width: 380px; flex: none; background: #111318; border: 1px solid #1f232b; border-radius: 10px; padding: 8px 12px; max-height: calc(100vh - 70px); overflow: auto; }
+aside h3 { margin: 10px 0 4px; font-size: 11px; text-transform: uppercase; letter-spacing: 1.5px; color: #7c838f; }
+button { background: #1d2129; color: #d9dde4; border: 1px solid #2b313c; border-radius: 6px; padding: 5px 9px; cursor: pointer; font: inherit; }
+button:hover { background: #262b35; }
+button.on { background: #3a2a10; border-color: #6a4a14; color: #ffc86b; }
+.manual label { display: grid; grid-template-columns: 60px 1fr 50px; align-items: center; gap: 6px; color: #9aa1ac; }
+#log { font: 11px/1.35 ui-monospace, Menlo, monospace; white-space: pre-wrap; max-height: 260px; overflow: auto; color: #8f97a3; margin: 0; }
+#centre iframe { width: 100%; aspect-ratio: 1920 / 760; border: 0; border-radius: 10px; margin-top: 10px; background: #000; }
+#centre a { color: #8fb4ff; }

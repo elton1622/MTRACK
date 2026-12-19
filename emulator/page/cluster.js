@@ -1,0 +1,377 @@
+'use strict';
+/*
+ * The emulator page: draws what the stand-in cluster-render holds for the `panel` target, the way the service
+ * draws it, in WebGL 1 (GLSL ES 1.00, as the KOMBI):
+ *   - effect layers: the app's own fragment shaders over a quad at the layer's rect, v_uv 0,0 at its top-left,
+ *     uniforms (arrays too), samplers bound to the app's assets, uniforms linked to shared values
+ *   - text layers: laid out from the font's glyph table (advances, kerning, spacing, alignment, whole pixels),
+ *     each glyph a quad sampling the distance-field atlas
+ *   - order: class (ambient, content, overlay, alert), then z, then the newer on top; only while the panel is
+ *     shown or lingering
+ * Under it, a stand-in for BMW's own cluster (not BMW's artwork): gauges, the right-hand BC card in slot 0x200
+ * (the KOMBI takes it off screen while the panel shows), the bottom strip with the gear letter. Over it, the
+ * telltales (the panel is under them on the car) and the hood line (the car view).
+ * ?only=1 shows just the 1920 x 720 stage (screenshots); ?car=0 starts without the car view.
+ */
+(function () {
+    const Q = new URLSearchParams(location.search);
+    if (Q.get('only') === '1') document.body.classList.add('only');
+    if (Q.get('car') === '0') document.getElementById('carview').checked = false;
+    if (Q.get('backdrop') === '0') document.getElementById('showBackdrop').checked = false;
+    if (Q.get('tell') === '0') document.getElementById('telltales').checked = false;
+
+    const W = 1920, H = 720;
+    const HOOD = [[0, 273], [100, 138], [200, 85], [300, 57], [400, 36], [500, 21], [600, 18], [700, 12], [800, 3], [900, 2],
+        [1000, 1], [1100, 2], [1200, 5], [1300, 10], [1400, 19], [1500, 37], [1600, 67], [1700, 84], [1800, 128], [1900, 196], [1920, 240]];
+    const glc = document.getElementById('gl');
+    const gl = glc.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false, preserveDrawingBuffer: true });
+    const deriv = gl.getExtension('OES_standard_derivatives');
+    const bctx = document.getElementById('backdrop').getContext('2d');
+    const octx = document.getElementById('over').getContext('2d');
+    let scene = null, car = null, app = null;
+    window.__emu = { frames: 0, errors: [], ready: false };
+
+    /* ---------------- GL helpers ---------------- */
+    const quad = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, quad);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1, 1]), gl.STATIC_DRAW);
+    const VS = 'attribute vec2 a_position; uniform vec4 e_rect; varying vec2 v_uv;\n' +
+        'void main() { v_uv = a_position; vec2 p = e_rect.xy + a_position * e_rect.zw; gl_Position = vec4(p.x / 960.0 - 1.0, 1.0 - p.y / 360.0, 0.0, 1.0); }';
+    function compile(type, src) {
+        const s = gl.createShader(type);
+        gl.shaderSource(s, src); gl.compileShader(s);
+        if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) { const e = gl.getShaderInfoLog(s); gl.deleteShader(s); throw new Error(e); }
+        return s;
+    }
+    function program(vs, fs) {
+        const p = gl.createProgram();
+        gl.attachShader(p, compile(gl.VERTEX_SHADER, vs)); gl.attachShader(p, compile(gl.FRAGMENT_SHADER, fs));
+        gl.bindAttribLocation(p, 0, 'a_position');
+        gl.linkProgram(p);
+        if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+        const info = {};
+        const n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+        for (let i = 0; i < n; i++) {
+            const u = gl.getActiveUniform(p, i);
+            const name = u.name.replace(/\[0\]$/, '');
+            info[name] = { loc: gl.getUniformLocation(p, u.name), type: u.type, size: u.size };
+        }
+        return { p, u: info };
+    }
+    const TEXT_FS = (deriv ? '#extension GL_OES_standard_derivatives : enable\n' : '') +
+        'precision mediump float; varying vec2 v_t; uniform sampler2D u_atlas; uniform vec4 u_color; uniform float u_sdf; uniform float u_aa;\n' +
+        'void main() { float v = texture2D(u_atlas, v_t).r; float a;\n' +
+        ' if (u_sdf > 0.0) { float w = ' + (deriv ? 'max(fwidth(v) * 0.75, 0.002)' : 'u_aa') + '; a = smoothstep(0.5 - w, 0.5 + w, v); } else a = v;\n' +
+        ' a *= u_color.a; gl_FragColor = vec4(u_color.rgb * a, a); }';
+    const TEXT_VS = 'attribute vec2 a_position; attribute vec2 a_t; varying vec2 v_t; void main() { v_t = a_t; gl_Position = vec4(a_position.x / 960.0 - 1.0, 1.0 - a_position.y / 360.0, 0.0, 1.0); }';
+    let textProg = null;
+    function textProgram() {
+        if (textProg) return textProg;
+        const p = gl.createProgram();
+        gl.attachShader(p, compile(gl.VERTEX_SHADER, TEXT_VS)); gl.attachShader(p, compile(gl.FRAGMENT_SHADER, TEXT_FS));
+        gl.bindAttribLocation(p, 0, 'a_position'); gl.bindAttribLocation(p, 1, 'a_t');
+        gl.linkProgram(p);
+        textProg = { p, atlas: gl.getUniformLocation(p, 'u_atlas'), color: gl.getUniformLocation(p, 'u_color'), sdf: gl.getUniformLocation(p, 'u_sdf'), aa: gl.getUniformLocation(p, 'u_aa'), buf: gl.createBuffer() };
+        return textProg;
+    }
+
+    const programs = {};     // client:ref:hash -> program | { error }
+    const textures = {};     // client:ref -> { tex, version, loading }
+    function texture(cid, a) {
+        const key = cid + ':' + a.ref;
+        let t = textures[key];
+        if (!t) { t = textures[key] = { tex: gl.createTexture(), version: -1, loading: false, ready: false }; }
+        if (t.version !== a.version && !t.loading && a.have) {
+            t.loading = true;
+            const want = a.version;
+            fetch('/asset?c=' + cid + '&r=' + a.ref).then((r) => r.arrayBuffer()).then((buf) => {
+                const px = new Uint8Array(buf);
+                gl.bindTexture(gl.TEXTURE_2D, t.tex);
+                gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+                const fmt = a.format === 'r8' ? gl.LUMINANCE : gl.RGBA;
+                gl.texImage2D(gl.TEXTURE_2D, 0, fmt, a.w, a.h, 0, fmt, gl.UNSIGNED_BYTE, px);
+                const f = a.sampling === 'bilinear' ? gl.LINEAR : gl.NEAREST;
+                gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, f);
+                gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, f);
+                gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+                gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+                t.version = want; t.loading = false; t.ready = true;
+            }).catch(() => { t.loading = false; });
+        }
+        return t.ready ? t.tex : null;
+    }
+    function effectProgram(cid, l) {
+        const key = cid + ':' + l.ref + ':' + l.fsHash;
+        if (programs[key]) return programs[key];
+        programs[key] = { pending: true };
+        fetch('/shader?c=' + cid + '&r=' + l.ref).then((r) => r.text()).then((fs) => {
+            try { programs[key] = program(VS, fs); } catch (e) {
+                programs[key] = { error: String(e.message || e) };
+                window.__emu.errors.push('layer ' + l.ref + ': ' + e.message);
+                fetch('/shader-error', { method: 'POST', body: JSON.stringify({ c: cid, r: l.ref, reason: String(e.message || e) }) });
+            }
+        });
+        return programs[key];
+    }
+    function setUniform(u, v) {
+        const T = gl;
+        switch (u.type) {
+            case T.FLOAT: gl.uniform1fv(u.loc, v); break;
+            case T.FLOAT_VEC2: gl.uniform2fv(u.loc, v); break;
+            case T.FLOAT_VEC3: gl.uniform3fv(u.loc, v); break;
+            case T.FLOAT_VEC4: gl.uniform4fv(u.loc, v); break;
+            case T.FLOAT_MAT4: gl.uniformMatrix4fv(u.loc, false, v); break;
+            default: break;
+        }
+    }
+    const width = { 5126: 1, 35664: 2, 35665: 3, 35666: 4, 35676: 16 };
+
+    function drawEffect(cid, client, l) {
+        const pr = effectProgram(cid, l);
+        if (!pr || !pr.p) return;
+        gl.useProgram(pr.p);
+        gl.bindBuffer(gl.ARRAY_BUFFER, quad);
+        gl.enableVertexAttribArray(0);
+        gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+        gl.uniform4f(gl.getUniformLocation(pr.p, 'e_rect'), l.x, l.y, l.w, l.h);
+        Object.keys(pr.u).forEach((name) => {
+            const u = pr.u[name];
+            if (u.type === gl.SAMPLER_2D) return;
+            let v = l.uniforms[name] ? l.uniforms[name].v : null;
+            if (l.links[name] !== undefined) v = l.links[name];
+            if (!v) return;
+            const need = (width[u.type] || 1) * u.size;
+            const arr = new Float32Array(need);
+            for (let i = 0; i < need && i < v.length; i++) arr[i] = v[i];
+            setUniform(u, arr);
+        });
+        let unit = 0, ok = true;
+        Object.keys(l.binds).forEach((sampler) => {
+            const a = client.assets.find((x) => x.ref === l.binds[sampler]);
+            const tex = a && texture(cid, a);
+            if (!tex) { ok = false; return; }
+            gl.activeTexture(gl.TEXTURE0 + unit);
+            gl.bindTexture(gl.TEXTURE_2D, tex);
+            if (pr.u[sampler]) gl.uniform1i(pr.u[sampler].loc, unit);
+            unit++;
+        });
+        if (!ok) return;
+        gl.drawArrays(gl.TRIANGLES, 0, 6);
+    }
+
+    function codes(s) { const out = []; for (const ch of String(s)) out.push(ch.codePointAt(0)); return out; }
+    function drawText(cid, client, l) {
+        const f = client.fonts.find((x) => x.ref === l.font);
+        if (!f || !l.text) return;
+        const a = client.assets.find((x) => x.ref === f.asset);
+        const tex = a && texture(cid, a);
+        if (!tex) return;
+        const size = l.size || l.h, k = size / f.line, cs = codes(l.text), space = f.glyphs['32'];
+        // the service's layout: advances, kerning and spacing between characters, whole-pixel glyph corners
+        const items = [];
+        let pen = 0, n = 0;
+        for (let i = 0; i < cs.length && n < l.max; i++) {
+            const g = f.glyphs[String(cs[i])];
+            if (g && g[2] && g[3]) { items.push({ g, x: pen }); n++; }
+            pen += (g ? g[6] : space ? space[6] : 0) * k;
+            if (i + 1 < cs.length) pen += (f.kerning[cs[i] + ',' + cs[i + 1]] || 0) * k + (l.spacing || 0);
+        }
+        const wText = pen;
+        const x0 = l.align === 'center' ? Math.round(l.x + (l.w - wText) / 2) : l.align === 'right' ? Math.round(l.x + l.w - wText) : l.x;
+        const v = [];
+        items.forEach((it) => {
+            const g = it.g;
+            const gx = Math.round(x0 + it.x + g[4] * k), gy = Math.round(l.y + g[5] * k), gw = g[2] * k, gh = g[3] * k;
+            // cut at the rect
+            const cx0 = Math.max(gx, l.x), cy0 = Math.max(gy, l.y), cx1 = Math.min(gx + gw, l.x + l.w), cy1 = Math.min(gy + gh, l.y + l.h);
+            if (cx1 <= cx0 || cy1 <= cy0) return;
+            const u0 = (g[0] + (cx0 - gx) / k) / a.w, v0 = (g[1] + (cy0 - gy) / k) / a.h, u1 = (g[0] + (cx1 - gx) / k) / a.w, v1 = (g[1] + (cy1 - gy) / k) / a.h;
+            v.push(cx0, cy0, u0, v0, cx1, cy0, u1, v0, cx0, cy1, u0, v1, cx0, cy1, u0, v1, cx1, cy0, u1, v0, cx1, cy1, u1, v1);
+        });
+        if (!v.length) return;
+        const tp = textProgram();
+        gl.useProgram(tp.p);
+        gl.bindBuffer(gl.ARRAY_BUFFER, tp.buf);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.STREAM_DRAW);
+        gl.enableVertexAttribArray(0); gl.enableVertexAttribArray(1);
+        gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 16, 0);
+        gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 16, 8);
+        gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.uniform1i(tp.atlas, 0);
+        const c = l.color || [1, 1, 1, 1];
+        gl.uniform4f(tp.color, c[0], c[1], c[2], c[3]);
+        gl.uniform1f(tp.sdf, f.sdf || 0);
+        gl.uniform1f(tp.aa, Math.min(0.25, 0.5 / ((f.sdf || 1) * 2 * k)));
+        gl.drawArrays(gl.TRIANGLES, 0, v.length / 4);
+        gl.disableVertexAttribArray(1);
+    }
+
+    const CLASS = { ambient: 0, content: 1, overlay: 2, alert: 3 };
+    function drawPanel() {
+        gl.viewport(0, 0, W, H);
+        gl.clearColor(0, 0, 0, 0);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+        if (!scene) return;
+        const st = scene.panel.state;
+        if (st !== 'shown' && st !== 'lingering') return;
+        gl.enable(gl.BLEND);
+        const all = [];
+        scene.clients.forEach((c) => c.layers.forEach((l) => { if (l.target === 'panel' && l.visible && !l.error) all.push({ c, l }); }));
+        all.sort((a, b) => (CLASS[a.l.klass] - CLASS[b.l.klass]) || (a.l.z - b.l.z) || (a.c.id - b.c.id) || (a.l.order - b.l.order));
+        all.forEach((it) => {
+            if (it.l.kind === 'effect') {
+                gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+                drawEffect(it.c.id, it.c, it.l);
+            } else {
+                gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+                drawText(it.c.id, it.c, it.l);
+            }
+        });
+    }
+
+    /* ---------------- BMW's cluster, a stand-in (not BMW's artwork) ---------------- */
+    function arcGauge(x, y, r, v, max, label, unit, ticks) {
+        const ctx = bctx, a0 = Math.PI * 0.75, a1 = Math.PI * 2.25;
+        ctx.lineWidth = 3; ctx.strokeStyle = '#3a3f4a';
+        ctx.beginPath(); ctx.arc(x, y, r, a0, a1); ctx.stroke();
+        ctx.lineWidth = 2;
+        for (let i = 0; i <= ticks; i++) {
+            const a = a0 + (a1 - a0) * i / ticks;
+            ctx.strokeStyle = '#6d7480';
+            ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * (r - 14), y + Math.sin(a) * (r - 14)); ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); ctx.stroke();
+            ctx.fillStyle = '#8b929d'; ctx.font = '22px sans-serif'; ctx.textAlign = 'center';
+            ctx.fillText(String(Math.round(max * i / ticks / (label === 'rpm' ? 1000 : 1))), x + Math.cos(a) * (r - 40), y + Math.sin(a) * (r - 40) + 8);
+        }
+        const a = a0 + (a1 - a0) * Math.min(1, Math.max(0, v / max));
+        ctx.strokeStyle = '#ff6a3a'; ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * (r * 0.25), y + Math.sin(a) * (r * 0.25)); ctx.lineTo(x + Math.cos(a) * (r - 6), y + Math.sin(a) * (r - 6)); ctx.stroke();
+        ctx.fillStyle = '#e8eaee'; ctx.font = '600 54px sans-serif';
+        ctx.fillText(label === 'rpm' ? '' : String(Math.round(v)), x, y + 18);
+        ctx.fillStyle = '#7c838f'; ctx.font = '20px sans-serif'; ctx.fillText(unit, x, y + 48);
+    }
+    function drawBackdrop() {
+        const ctx = bctx;
+        ctx.clearRect(0, 0, W, H);
+        if (!document.getElementById('showBackdrop').checked) { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); return; }
+        const g = ctx.createLinearGradient(0, 0, 0, H);
+        g.addColorStop(0, '#0d1424'); g.addColorStop(1, '#05070c');
+        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+        const d = car ? car.sim : { speed: 0, rpm: 0, gear: 0, stage: 'P' };
+        arcGauge(330, 360, 250, d.speed, 260, 'km/h', 'km/h', 13);
+        arcGauge(1590, 360, 250, d.rpm, 6000, 'rpm', '1/min x1000', 6);
+        // the map area (slot 0x100), drawn by BMW
+        ctx.fillStyle = '#0c1a2c'; ctx.fillRect(700, 170, 520, 360);
+        ctx.fillStyle = '#284a6e'; ctx.font = '22px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('BMW map / assist view', 960, 360);
+        // the HMI's right-hand widget, slot 0x200: off screen while the panel shows (cluster-render README)
+        const panelOn = scene && (scene.panel.state === 'shown' || scene.panel.state === 'lingering');
+        if (!panelOn) {
+            ctx.fillStyle = 'rgba(20,32,52,0.95)'; ctx.fillRect(1260, 420, 330, 150);
+            ctx.strokeStyle = '#2f4b72'; ctx.strokeRect(1260, 420, 330, 150);
+            ctx.fillStyle = '#8fb4ff'; ctx.font = '600 18px sans-serif'; ctx.textAlign = 'left'; ctx.fillText('BC (slot 0x200)', 1280, 450);
+            ctx.fillStyle = '#e8eaee'; ctx.font = '30px sans-serif'; ctx.fillText('5.9 l/100 km', 1280, 500);
+            ctx.fillStyle = '#9aa1ac'; ctx.font = '22px sans-serif'; ctx.fillText('47 km/h avg', 1280, 540);
+        }
+        // the bottom strip, with BMW's gear letter at about x 1380-1460
+        ctx.fillStyle = '#05070b'; ctx.fillRect(0, 660, W, 60);
+        ctx.fillStyle = '#c9ced6'; ctx.font = '26px sans-serif'; ctx.textAlign = 'left';
+        ctx.fillText('12:00', 210, 700); ctx.fillText('+4.5°C', 380, 700);
+        ctx.textAlign = 'right'; ctx.fillText('640 km', 1340, 700);
+        ctx.textAlign = 'center'; ctx.font = '700 30px sans-serif';
+        ctx.fillStyle = '#fff'; ctx.fillText(d.stage === 'P' ? 'P' : d.stage === 'D' && d.gear ? 'D' + d.gear : d.stage || 'P', 1420, 702);
+        // a Check Control pop-up: drawn by the KOMBI UNDER the panel (cluster-render 0.8.19 notes)
+        if (scene && car && car.ccShown) {
+            ctx.fillStyle = 'rgba(40,40,46,0.97)'; ctx.fillRect(660, 230, 600, 200);
+            ctx.strokeStyle = '#ffb547'; ctx.lineWidth = 3; ctx.strokeRect(660, 230, 600, 200);
+            ctx.fillStyle = '#ffb547'; ctx.font = '700 34px sans-serif'; ctx.fillText('Check Control', 960, 300);
+            ctx.fillStyle = '#e8eaee'; ctx.font = '26px sans-serif'; ctx.fillText('Emulated message (under the panel)', 960, 360);
+        }
+    }
+    function hoodY(x) { for (let i = 1; i < HOOD.length; i++) if (x <= HOOD[i][0]) { const a = HOOD[i - 1], b = HOOD[i]; return a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]); } return 240; }
+    function drawOver() {
+        const ctx = octx;
+        ctx.clearRect(0, 0, W, H);
+        if (document.getElementById('telltales').checked) {
+            // telltales are drawn by the KOMBI OVER the panel (cluster-render.conf, verified on the car)
+            ctx.fillStyle = '#e0242a';
+            ctx.beginPath(); ctx.arc(606, 672, 7, 0, Math.PI * 2); ctx.fill();
+            ctx.fillRect(600, 680, 12, 16);
+            ctx.strokeStyle = '#e0242a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(594, 684); ctx.lineTo(620, 696); ctx.stroke();
+        }
+        if (document.getElementById('carview').checked) {
+            ctx.fillStyle = 'rgba(0,0,0,0.88)';
+            ctx.beginPath(); ctx.moveTo(0, 0);
+            for (let x = 0; x <= W; x += 10) ctx.lineTo(x, hoodY(x));
+            ctx.lineTo(W, 0); ctx.closePath(); ctx.fill();
+            ctx.strokeStyle = 'rgba(255,170,60,0.35)'; ctx.lineWidth = 1.5;
+            ctx.beginPath(); for (let x = 0; x <= W; x += 10) ctx[x ? 'lineTo' : 'moveTo'](x, hoodY(x)); ctx.stroke();
+        }
+    }
+
+    /* ---------------- the stream, the chips, the controls ---------------- */
+    function chips() {
+        const el = document.getElementById('chips');
+        if (!scene) { el.innerHTML = '<span class="chip bad">no data</span>'; return; }
+        const st = scene.panel.state, ours = scene.clients.find((c) => c.app === 'prowebio_track_plus');
+        const layers = ours ? ours.layers : [];
+        const shown = layers.filter((l) => l.state === 'shown').length, err = layers.filter((l) => l.state === 'error').length;
+        const items = [
+            ['panel ' + st + (scene.panel.holder ? ' (' + scene.panel.holder + ')' : ''), st === 'shown' ? 'ok' : st === 'lingering' ? 'warn' : ''],
+            [(ours ? layers.length : 0) + ' layers, ' + shown + ' shown' + (err ? ', ' + err + ' error' : ''), err ? 'bad' : ''],
+            [scene.pixelKB + ' KB pixel memory', ''],
+            [Math.round(scene.bytesPerSec / 1024 * 10) / 10 + ' KB/s', ''],
+            [app ? 'app: ' + app.text : 'app: not connected', app && app.showing ? 'ok' : 'warn'],
+        ];
+        el.innerHTML = items.map((i) => '<span class="chip ' + i[1] + '">' + i[0] + '</span>').join('');
+        const why = document.getElementById('why');
+        why.textContent = app ? 'Track+: ' + app.text + (app.bc ? '  |  BC: ' + (app.bc.mode || '') + ' ' + (app.bc.page || '') + ' (' + app.bc.clicks + ' clicks)' : '') +
+            (app.renderer && app.renderer.layerError ? '  |  ' + app.renderer.layerError : '') : '';
+    }
+    let logText = '';
+    const es = new EventSource('/events');
+    es.onmessage = (e) => {
+        const m = JSON.parse(e.data);
+        if (m.t !== 'scene') return;
+        scene = m.scene; car = m.car; app = m.app;
+        if (m.logs) { const t = m.logs.join('\n'); if (t !== logText) { logText = t; const el = document.getElementById('log'); el.textContent = t; el.scrollTop = 1e9; } }
+        if (m.centre && !document.querySelector('#centre iframe') && Q.get('only') !== '1') {
+            document.getElementById('centre').innerHTML = '<a href="' + m.centre + '" target="_blank">Centre screen (MGU App Kit emulator)</a><iframe src="' + m.centre + '"></iframe>';
+        }
+        document.querySelectorAll('[data-f]').forEach((b) => b.classList.toggle('on', !!scene.faults[b.dataset.f]));
+        document.querySelectorAll('[data-l]').forEach((b) => b.classList.toggle('on', !!(car.lost && car.lost[b.dataset.l])));
+        window.__emu.scene = scene; window.__emu.app = app; window.__emu.ready = true;
+    };
+    function frame() {
+        drawBackdrop();
+        drawPanel();
+        drawOver();
+        chips();
+        window.__emu.frames++;
+        requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+
+    const post = (m) => fetch('/control', { method: 'POST', body: JSON.stringify(m) });
+    window.__emu.post = post;
+    document.querySelectorAll('[data-c]').forEach((b) => b.addEventListener('click', () => post(JSON.parse(b.dataset.c))));
+    const toggles = {};
+    document.querySelectorAll('[data-t]').forEach((b) => b.addEventListener('click', () => {
+        const k = b.dataset.t; toggles[k] = !toggles[k]; b.classList.toggle('on', toggles[k]);
+        post({ action: k, value: toggles[k], on: toggles[k] });
+    }));
+    document.querySelectorAll('[data-f]').forEach((b) => b.addEventListener('click', () => post({ action: 'fault', value: b.dataset.f, on: !(scene && scene.faults[b.dataset.f]) })));
+    document.querySelectorAll('[data-l]').forEach((b) => b.addEventListener('click', () => post({ action: 'lose', value: b.dataset.l, on: !(car && car.lost && car.lost[b.dataset.l]) })));
+    document.getElementById('anims').addEventListener('change', (e) => post({ action: 'anims', on: e.target.checked }));
+    document.querySelectorAll('.manual input').forEach((inp) => {
+        const out = inp.parentElement.querySelector('output');
+        const upd = () => {
+            out.textContent = inp.value;
+            const m = {};
+            document.querySelectorAll('.manual input').forEach((i) => { m[i.id.slice(2)] = Number(i.value); });
+            m.stage = m.gear > 0 ? 'D' : 'P';
+            m.coolant = 90; m.range = Math.round(m.fuelL * 100 / 5.9);
+            post({ action: 'manual', value: m });
+        };
+        inp.addEventListener('input', upd);
+        out.textContent = inp.value;
+    });
+})();

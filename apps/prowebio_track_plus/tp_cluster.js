@@ -1,0 +1,309 @@
+'use strict';
+/**
+ * tp_cluster.js - Track+ on the cluster through cluster-render (target `panel`, 1920 x 720). Node 8.
+ *
+ *   const out = new ClusterOut({ log, now });
+ *   out.start()                 connect; assets, fonts and every layer are made hidden at once (the client
+ *                               sends them when the socket opens, text once the service says it takes text)
+ *   out.apply(view)             send what changed since the last view (uniforms, strings, colours, places)
+ *   out.setShown(on)            every layer visible or hidden in one go (cluster-render flushes a target's
+ *                               changes together, so the theme appears and goes whole)
+ *   out.setPreload(on)          keep the scene loaded while hidden (instant return; iDrive 7)
+ *   out.sheets(scale, opts)     redraw the static art for a scale (numerals, ticks)
+ *   out.watchdog(on)            re-arm the fade the KOMBI plays if the app stops (no effect if it plays none)
+ *   out.testPattern(on)         the calibration pattern alone
+ *   out.stop()                  close: the service drops every layer and asset at once
+ *   out.state()                 { link, target, holder, quarantine, layerError, errors, features, budget, layers }
+ *
+ * Events: 'change' whenever the state above changes.
+ */
+const EventEmitter = require('events');
+const C = require('./tp_config');
+const F = require('./tp_fonts');
+const SH = require('./tp_shaders');
+const S = require('./tp_sheets');
+const V = require('./tp_view');
+
+let ClusterRender = null;
+try { ClusterRender = require('./cluster_render_client').ClusterRender; } catch (e) { /* tested without it */ }
+
+const EPS = 1e-4;
+const sameNums = (a, b) => {
+    if (!a || !b || a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) if (Math.abs(a[i] - b[i]) > EPS) return false;
+    return true;
+};
+/** Uniform type for an array uniform (u_dst / u_src are vec4[6]). */
+const ARRAY_TYPE = { u_dst: 'vec4', u_src: 'vec4' };
+
+class ClusterOut extends EventEmitter {
+    constructor(o) {
+        super();
+        this.log = o.log;
+        this.now = o.now || Date.now;
+        this.socket = o.socket || C.RENDERER.socket;
+        this.Client = o.Client || ClusterRender;
+        this.cr = null;
+        this.reset();
+    }
+    reset() {
+        this.link = 'off';
+        this.target = 'idle'; this.holder = ''; this.targetReason = '';
+        this.quarantine = '';
+        this.layerError = '';
+        this.errors = [];
+        this.features = {};
+        this.budget = null;
+        this.layerStates = {};
+        this.refs = {};          // name -> ref
+        this.names = {};         // ref -> name
+        this.sent = {};          // name -> { uniform: numbers } / { text, color, x }
+        this.shown = false;
+        this.preload = false;
+        this.test = false;
+        this.enabled = {};       // layer name -> allowed (shift lights off, strip, ...)
+        this.aliveAnim = 0;
+        this.connectAt = 0;
+    }
+
+    start() {
+        if (this.cr) return;
+        if (!this.Client) { this.link = 'unsupported'; this.emit('change'); return; }
+        this.reset();
+        const cr = this.cr = new this.Client(C.RENDERER.app, this.socket);
+        this.link = 'connecting';
+        this.connectAt = this.now();
+        cr.on('ready', () => {
+            this.link = 'ready';
+            this.features = { text: !!cr.texts, values: !!cr.values, preload: !!cr.preload, cutout: !!cr.cuts, backend: cr.backend, targets: cr.targets };
+            if (!cr.texts) this._err('hello', 'this cluster-render has no text layers: update cluster-render to 0.9.0 or newer');
+            this.log.info('cluster-render ready: ' + JSON.stringify(this.features));
+            this.emit('change');
+        });
+        cr.on('disconnected', () => {
+            this.link = 'connecting'; this.target = 'idle'; this.connectAt = this.now();
+            this.log.warn('cluster-render connection lost: reconnecting');
+            this.emit('change');
+        });
+        cr.on('layer', (ref, state, reason) => {
+            const name = this.names[ref] || String(ref);
+            this.layerStates[name] = { state, reason: reason || '' };
+            if (state === 'error') {
+                this._err('layer ' + name, reason || 'refused by the renderer');
+                if (!/^(text:|l\d|r\d|mode|demo|unit|title|clock|temp|range)/.test(name)) this.layerError = name + ': ' + (reason || 'error');
+            }
+            this.emit('change');
+        });
+        cr.on('target', (name, state, holder, reason) => {
+            if (name !== C.PANEL.target) return;
+            this.target = state; this.holder = holder || ''; this.targetReason = reason || '';
+            this.emit('change');
+        });
+        cr.on('quarantine', (reason) => { this.quarantine = reason || ''; this.emit('change'); });
+        cr.on('budget', (cap, max, reason) => { this.budget = { cap, max, reason }; });
+        cr.on('refused', (op, ref, reason) => {
+            const name = this.names[ref] || '';
+            this._err(op + (name ? ' ' + name : ''), reason);
+            if (/not supported on this car/.test(reason || '')) this.link = 'unsupported';
+            if ((op === 'layer' || op === 'bind' || op === 'asset' || op === 'uniform') && name && !/^text:/.test(name)) this.layerError = name + ': ' + reason;
+            this.emit('change');
+        });
+        this._build();
+        cr.connect();
+    }
+
+    stop() {
+        if (this.cr) { try { this.cr.close(); } catch (e) { /* closing anyway */ } }
+        this.cr = null;
+        const errs = this.errors;
+        this.reset();
+        this.errors = errs;
+        this.emit('change');
+    }
+
+    _err(what, reason) {
+        const e = { at: this.now(), what, reason: String(reason || '') };
+        this.errors.push(e);
+        if (this.errors.length > 20) this.errors.shift();
+        this.log.warn('cluster-render: ' + what + ': ' + e.reason);
+    }
+
+    /** Assets, fonts, the watchdog value and every layer, all hidden. */
+    _build() {
+        const cr = this.cr, target = C.PANEL.target;
+        const add = (name, ref) => { this.refs[name] = ref; this.names[ref] = name; return ref; };
+        // fonts: the two distance-field atlases (bilinear: a field must be filtered)
+        const atlas = (face) => {
+            const a = add('atlas:' + face.name, cr.asset({ target, format: 'r8', w: face.w, h: face.h, sampling: 'bilinear' }));
+            cr.pixels(a, null, face.pixels());
+            const f = add('font:' + face.name, cr.font(a, { line: face.line, glyphs: F.glyphTable(face), kerning: F.kerningTable(face), sdf: face.sdf }));
+            return { asset: a, font: f };
+        };
+        const fn = atlas(F.num), fl = atlas(F.lbl);
+        this.fontRef = { num: fn.font, lbl: fl.font };
+        // sheets (filled by sheets())
+        ['bladeL', 'bladeR', 'fuel', 'oil'].forEach((n) => {
+            const r = n === 'bladeL' ? S.bladeRect(-1) : n === 'bladeR' ? S.bladeRect(1) : S.gaugeRect(n === 'oil' ? 1 : -1);
+            add('sheet:' + n, cr.asset({ target, format: 'r8', w: r.w, h: r.h, sampling: 'bilinear' }));
+        });
+        // the watchdog: one shared value every layer's u_alive follows; its own value 1
+        this.alive = add('value:alive', cr.value({ target, type: 'float', v: 1 }));
+        const shaders = { background: SH.background(), blade: SH.blade(), centre: SH.centre(), shift: SH.shift(), gauge: SH.gauge() };
+        V.EFFECTS.forEach((e) => {
+            const r = e.rect;
+            const ref = add(e.name, cr.effect({ target, klass: 'content', z: e.z, x: r.x, y: r.y, w: r.w, h: r.h, visible: false, fs: shaders[e.shader] }));
+            cr.uniform(ref, 'u_rect', [r.x, r.y, r.w, r.h]);
+            cr.uniform(ref, 'u_alive', [1]);
+            cr.uniform(ref, 'u_bright', [1]);
+            if (e.sheet) cr.bind(ref, 'u_sheet', this.refs['sheet:' + e.sheet]);
+            if (e.atlas) cr.bind(ref, 'u_atlas', fn.asset);
+            if (this.alive) cr.link(ref, 'u_alive', this.alive);
+            this.enabled[e.name] = true;
+        });
+        V.TEXTS.forEach((t) => {
+            const r = t.rect;
+            const ref = add(t.name, cr.text({ target, klass: 'content', z: 30, x: r.x, y: r.y, w: r.w, h: r.h, visible: false,
+                font: this.fontRef[t.face], max: t.max, align: t.align, spacing: t.spacing, size: Math.round(r.size * 100) / 100, color: [1, 1, 1, 1], text: '' }));
+            if (!ref) this._err('text ' + t.name, 'the client refused the text layer');
+            this.enabled[t.name] = true;
+        });
+    }
+
+    /** Draws and sends the static art for a scale. */
+    sheets(scale, opts) {
+        if (!this.cr) return;
+        const key = JSON.stringify([scale.max, scale.redline, opts && opts.numerals]);
+        if (key === this.sheetKey) return;
+        this.sheetKey = key;
+        const t0 = Date.now();
+        const l = S.bladeSheet(-1, scale, opts), r = S.bladeSheet(1, scale, opts);
+        this.cr.pixels(this.refs['sheet:bladeL'], null, l.sheet.data);
+        this.cr.pixels(this.refs['sheet:bladeR'], null, r.sheet.data);
+        if (!this.gaugeDone) {
+            this.cr.pixels(this.refs['sheet:fuel'], null, S.gaugeSheet('fuel').sheet.data);
+            this.cr.pixels(this.refs['sheet:oil'], null, S.gaugeSheet('oil').sheet.data);
+            this.gaugeDone = true;
+        }
+        this.log.info('static art drawn in ' + (Date.now() - t0) + ' ms (max ' + scale.max + ', numerals ' + ((opts && opts.numerals) || 'both') + ')');
+    }
+
+    /** Sends what changed in view (tp_view.build()). Returns the number of messages sent. */
+    apply(view) {
+        if (!this.cr) return 0;
+        let n = 0;
+        const U = view.uniforms;
+        Object.keys(U).forEach((layer) => {
+            const ref = this.refs[layer];
+            if (!ref) return;
+            const sent = this.sent[layer] || (this.sent[layer] = {});
+            const u = U[layer];
+            Object.keys(u).forEach((name) => {
+                if (sameNums(sent[name], u[name])) return;
+                sent[name] = u[name].slice();
+                const type = ARRAY_TYPE[name];
+                this.cr.uniform(ref, name, u[name], type ? { type } : undefined);
+                n++;
+            });
+        });
+        const T = view.texts;
+        V.TEXTS.forEach((spec) => {
+            const want = T[spec.name];
+            const ref = this.refs[spec.name];
+            if (!want || !ref) return;
+            const sent = this.sent[spec.name] || (this.sent[spec.name] = {});
+            const text = F.covers(F[spec.face], want.text) ? want.text : String(want.text).replace(/[^\x20-\x7e\u00b0\u00b7\u00d7]/g, '?');
+            if (sent.text !== text) { this.cr.setText(ref, text); sent.text = text; n++; }
+            if (!sameNums(sent.color, want.color)) { this.cr.textStyle(ref, { color: want.color.map((c) => Math.round(c * 1000) / 1000) }); sent.color = want.color.slice(); n++; }
+            if (typeof want.x === 'number' && sent.x !== want.x) {
+                const w = spec.rect.w;
+                const x = spec.align === 'right' ? want.x - w : spec.align === 'center' ? want.x - w / 2 : want.x;
+                this.cr.set(ref, { x: Math.round(x) });
+                sent.x = want.x; n++;
+            }
+        });
+        // which layers may show at all (shift lights off, BMW's strip)
+        const en = Object.assign({}, this.enabled);
+        en.shift = view.show.shift !== false;
+        ['clock', 'temp', 'range'].forEach((k) => { en[k] = view.show.strip !== false; });
+        let changed = false;
+        Object.keys(en).forEach((k) => { if (this.enabled[k] !== en[k]) { this.enabled[k] = en[k]; changed = true; } });
+        if (changed) this._visibility();
+        return n;
+    }
+
+    _visibility() {
+        if (!this.cr) return;
+        V.EFFECTS.concat(V.TEXTS).forEach((l) => {
+            const ref = this.refs[l.name];
+            if (!ref) return;
+            const vis = this.shown && !this.test && this.enabled[l.name] !== false;
+            const key = 'vis:' + l.name;
+            if (this.sent[key] === vis) return;
+            this.sent[key] = vis;
+            this.cr.set(ref, { visible: vis });
+        });
+        if (this.refs.test) {
+            const vis = this.test;
+            if (this.sent['vis:test'] !== vis) { this.sent['vis:test'] = vis; this.cr.set(this.refs.test, { visible: vis }); }
+        }
+    }
+
+    setShown(on) {
+        if (!this.cr || this.shown === !!on) return;
+        this.shown = !!on;
+        this._visibility();
+        if (!on) this.watchdog(false);
+        this.log.info(on ? 'theme shown' : 'theme hidden');
+    }
+
+    setPreload(on) {
+        if (!this.cr || this.preload === !!on || !this.refs.bg) return;
+        this.preload = !!on;
+        this.cr.set(this.refs.bg, { preload: this.preload });
+    }
+
+    /**
+     * The watchdog: while shown, every TIMING.watchdogArmMs the app restarts an animation of the shared value
+     * that holds 1 for watchdogHoldMs and then fades to 0. If the app hangs, a KOMBI that plays renderer
+     * animations fades the theme out and BMW's cluster shows. A KOMBI that plays none keeps the own value 1
+     * (seen on a G01): then only the connection closing (crash, exit) removes the theme, at once.
+     */
+    watchdog(arm) {
+        if (!this.cr || !this.alive || !this.features.values) return;
+        const T = C.TIMING;
+        if (arm) {
+            this.aliveAnim = this.cr.animate(this.alive, { property: 'value', anim: this.aliveAnim || undefined,
+                keys: '0:1 ' + T.watchdogHoldMs + ':1 ' + (T.watchdogHoldMs + T.watchdogFadeMs) + ':0' });
+        } else if (this.aliveAnim) {
+            this.cr.stop(this.alive, this.aliveAnim);
+            this.aliveAnim = 0;
+        }
+    }
+
+    /** The calibration pattern on its own, over the whole panel (made on first use). */
+    testPattern(on) {
+        if (!this.cr) return;
+        if (on && !this.refs.test) {
+            const ref = this.cr.effect({ target: C.PANEL.target, klass: 'content', z: 900, x: 0, y: 0, w: C.PANEL.w, h: C.PANEL.h, visible: false, fs: SH.testPattern() });
+            this.refs.test = ref; this.names[ref] = 'test';
+            this.cr.uniform(ref, 'u_rect', [0, 0, C.PANEL.w, C.PANEL.h]);
+            this.cr.uniform(ref, 'u_alive', [1]);
+            this.cr.uniform(ref, 'u_bright', [1]);
+        }
+        this.test = !!on;
+        this._visibility();
+    }
+
+    state() {
+        const counts = {};
+        Object.keys(this.layerStates).forEach((k) => { const s = this.layerStates[k].state; counts[s] = (counts[s] || 0) + 1; });
+        return {
+            link: this.link, target: this.target, holder: this.holder, targetReason: this.targetReason,
+            quarantine: this.quarantine, layerError: this.layerError, errors: this.errors.slice(-6),
+            features: this.features, budget: this.budget, layers: counts, shown: this.shown, preload: this.preload,
+            refs: Object.keys(this.refs).length,
+        };
+    }
+}
+
+module.exports = { ClusterOut };

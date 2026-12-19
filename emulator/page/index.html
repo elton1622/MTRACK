@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Track+ emulator</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="brand">Track+ <span>cluster emulator</span></div>
+  <div id="chips"></div>
+</header>
+<main>
+  <section class="stagewrap">
+    <div id="stage">
+      <canvas id="backdrop" width="1920" height="720"></canvas>
+      <canvas id="gl" width="1920" height="720"></canvas>
+      <canvas id="over" width="1920" height="720"></canvas>
+    </div>
+    <div id="why"></div>
+    <div class="row toggles">
+      <label><input type="checkbox" id="carview" checked> Car view (hood line)</label>
+      <label><input type="checkbox" id="showBackdrop" checked> BMW cluster underneath</label>
+      <label><input type="checkbox" id="telltales" checked> Telltales</label>
+      <label><input type="checkbox" id="anims" checked> KOMBI plays renderer animations</label>
+    </div>
+    <div id="centre"></div>
+  </section>
+  <aside id="controls">
+    <h3>Vehicle</h3>
+    <div class="row">
+      <button data-c='{"action":"scenario","value":"drive"}'>Drive (diesel loop)</button>
+      <button data-c='{"action":"scenario","value":"parked"}'>Parked, idling</button>
+      <button data-c='{"action":"scenario","value":"manual"}'>Manual</button>
+    </div>
+    <div class="manual">
+      <label>RPM <input type="range" id="m_rpm" min="0" max="6500" step="10" value="800"><output></output></label>
+      <label>Speed <input type="range" id="m_speed" min="0" max="250" step="1" value="0"><output></output></label>
+      <label>Gear <input type="range" id="m_gear" min="0" max="8" step="1" value="0"><output></output></label>
+      <label>Oil °C <input type="range" id="m_oil" min="-10" max="150" step="1" value="95"><output></output></label>
+      <label>Fuel L <input type="range" id="m_fuelL" min="0" max="59" step="1" value="38"><output></output></label>
+    </div>
+    <h3>Driving mode</h3>
+    <div class="row">
+      <button data-c='{"action":"mode","value":7}'>ECO PRO</button>
+      <button data-c='{"action":"mode","value":4}'>COMFORT</button>
+      <button data-c='{"action":"mode","value":1}'>SPORT</button>
+      <button data-c='{"action":"mode","value":3}'>SPORT IND.</button>
+      <button data-c='{"action":"mode","value":2}'>SPORT+</button>
+      <button data-c='{"action":"mode","value":10}'>ADAPTIVE</button>
+    </div>
+    <h3>Buttons and messages</h3>
+    <div class="row">
+      <button data-c='{"action":"bc"}'>BC button</button>
+      <button data-c='{"action":"cc"}'>Check Control message</button>
+      <button data-t="night">Night</button>
+      <button data-t="cold">Cold engine</button>
+    </div>
+    <h3>Track+ (its centre-screen buttons)</h3>
+    <div class="row">
+      <button data-c='{"action":"app","value":{"do":"demo"}}'>Play demo</button>
+      <button data-c='{"action":"app","value":{"do":"stopDemo"}}'>Stop demo</button>
+      <button data-c='{"action":"app","value":{"do":"restore"}}'>BMW display now</button>
+      <button data-c='{"action":"app","value":{"do":"resume"}}'>Resume</button>
+      <button data-c='{"action":"app","value":{"do":"test"}}'>Test pattern</button>
+      <button data-c='{"action":"app","value":{"do":"untest"}}'>Test off</button>
+    </div>
+    <h3>Faults</h3>
+    <div class="row">
+      <button data-l="speed">Lose speed</button>
+      <button data-l="rpm">Lose rpm</button>
+      <button data-l="mode">Lose drive mode</button>
+      <button data-l="kombi">Lose KombiIF</button>
+    </div>
+    <div class="row">
+      <button data-f="stock">BMW holds the panel</button>
+      <button data-f="lock">Warning lock</button>
+      <button data-c='{"action":"fault","value":"restart"}'>Renderer restart</button>
+      <button data-f="quarantine">Quarantine</button>
+      <button data-t="kill">Kill file</button>
+    </div>
+    <h3>Log</h3>
+    <pre id="log"></pre>
+  </aside>
+</main>
+<script src="cluster.js"></script>
+</body>
+</html>
