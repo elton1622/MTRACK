@@ -112,11 +112,13 @@ void main() {
     float q = clamp((p.x - xo) / w, 0.0, 1.0);
     float has = step(0.0, u_rpm);
     // the band: dark glass, the zones along the outer edge
-    vec3 band = u_unlit * mix(1.45, 0.8, q);
+    // Keep the inner face dark behind the numbers and catch light at the rim.
+    float rim = 1.0 - smoothstep(0.0, 6.0, dO);
+    vec3 band = u_unlit * mix(1.85, 0.58, smoothstep(0.0, 1.0, q)) + u_silver * (0.18 * rim);
     if (s > u_zone.z && s > u_rpm) band = mix(band, u_warn * 0.30, step(0.5, fract((p.x + p.y) / 9.0)));
     float zs = smoothstep(u_zone.x - 0.004, u_zone.x + 0.012, s);
     vec3 zc = mix(u_warn, u_red, smoothstep(u_zone.x, u_zone.y, s));
-    band = mix(band, zc, zs * (1.0 - smoothstep(0.0, 0.42, q)) * mix(0.55, 0.95, smoothstep(u_zone.x, u_zone.y, s)));
+    band = mix(band, zc, zs * (1.0 - smoothstep(0.03, 0.57, q)) * mix(0.55, 0.95, smoothstep(u_zone.x, u_zone.y, s)));
     float under = p.y - u_ptr.x;
     float trail = u_style.x > 1.5 ? 0.36 : (u_style.x > 0.5 ? 0.46 * exp(-max(under, 0.0) / 72.0) : 0.0);
     band = mix(band, mix(u_litLow, u_lit, 0.35 + 0.65 * trail) * mix(1.05, 0.7, q), smoothstep(-0.5, 0.5, under) * trail * has);
@@ -124,7 +126,7 @@ void main() {
     // contours: a bright outer edge, a faint inner one
     float lo = (1.0 - smoothstep(0.55, 1.45, abs(dO + 0.4))) * inY;
     float li = (1.0 - smoothstep(0.35, 1.1, abs(dI))) * inY * 0.42;
-    acc = over(acc, u_silver * mix(0.9, 1.08, 1.0 - q), lo);
+    acc = over(acc, mix(u_silver, zc, zs), lo);
     acc = over(acc, u_silver * 0.85, li);
     // ticks and numerals
     float art = texture2D(u_sheet, v_uv).r * u_style.z;
@@ -132,11 +134,12 @@ void main() {
     // the pointer: a red bar across the band with a hot core, and its glow
     float pd = abs(p.y - u_ptr.x);
     float px = smoothstep(xo - 2.5, xo - 1.0, p.x) * (1.0 - smoothstep(xi + 1.0, xi + 2.5, p.x));
-    float bar = has * px * (1.0 - smoothstep(${f(B.pointer.h / 2 - 0.6)}, ${f(B.pointer.h / 2 + 0.6)}, pd));
+    float halfBar = ${f(B.pointer.h / 2)} * mix(1.0, 0.78, q);
+    float bar = has * px * (1.0 - smoothstep(halfBar - 0.6, halfBar + 0.6, pd));
     float gx = max(max(xo - p.x, p.x - xi), 0.0);
-    float glow = has * exp(-(max(pd - ${f(B.pointer.h / 2)}, 0.0) + gx) / 5.5) * (1.0 - bar) * u_style.y;
+    float glow = has * exp(-(max(pd - halfBar, 0.0) + gx) / 5.5) * (1.0 - bar) * u_style.y;
     acc = over(acc, u_red, glow * 0.55);
-    acc = over(acc, mix(u_red, vec3(1.0, 0.80, 0.74), exp(-pd * pd / 5.0) * 0.5), bar);
+    acc = over(acc, mix(u_red, vec3(1.0, 0.80, 0.74), (1.0 - smoothstep(0.0, 2.4, pd)) * 0.72), bar);
     gl_FragColor = vec4(acc.rgb / max(acc.a, 0.001) * u_bright, clamp(acc.a, 0.0, 1.0) * u_alive);
 }
 `;
@@ -180,7 +183,7 @@ void main() {
     float rIn = 1.0 - smoothstep(u_rule.y - 0.5, u_rule.y + 0.5, rx);
     float rd = abs(p.y - u_rule.x);
     float rule = rIn * mix((1.0 - smoothstep(0.2, 0.9, rd)) * 0.42, 1.0 - smoothstep(0.8, 1.6, rd), ends) * u_rule.w;
-    acc = over(acc, u_ruleCol, rule);
+    acc = over(acc, u_ruleCol, rule * mix(0.72, 1.0, smoothstep(0.0, u_rule.y, rx)));
     // the setup bars: three, rounded at the right, the lit ones light from the bottom
     if (u_stack.w > 0.5) {
         for (int j = 0; j < 3; j++) {
@@ -202,11 +205,11 @@ void main() {
         float cov = smoothstep(0.5 - aa, 0.5 + aa, v);
         if (which < 1.5) {
             acc = over(acc, u_gearCol, smoothstep(0.12, 0.5, v) * (1.0 - cov) * 0.16);
-            acc = over(acc, u_gearCol * mix(1.0, 0.84, smoothstep(0.35, 1.0, cellT.y)), cov);
+            acc = over(acc, u_gearCol * mix(1.0, 0.93, smoothstep(0.55, 1.0, cellT.y)), cov);
         } else if (which < 2.5) {
             acc = over(acc, u_stageCol, cov);
         } else {
-            acc = over(acc, u_speedCol * mix(1.0, 0.88, smoothstep(0.4, 1.0, cellT.y)), cov);
+            acc = over(acc, u_speedCol * mix(1.0, 0.96, smoothstep(0.55, 1.0, cellT.y)), cov);
         }
     }
     gl_FragColor = vec4(acc.rgb / max(acc.a, 0.001) * u_bright, clamp(acc.a, 0.0, 1.0) * u_alive);
