@@ -86,9 +86,9 @@ class ShiftLights {
         if (!this.flashing && rpm >= point) { this.flashing = true; this.flashSince = now; }
         else if (this.flashing && rpm < point - this.hyst) this.flashing = false;
         const flash = this.flashing && enabledFlash !== false;
-        // the first half of each period is lit, so the flash shows red at once
+        // the first half of each period is lit, so the flash shows red at once; with the flash off: solid red
         const on = !flash || Math.floor((now - this.flashSince) / this.flashMs) % 2 === 0;
-        return { lit: this.flashing ? this.n : f * this.n, flash, on, point };
+        return { lit: this.flashing ? this.n : f * this.n, atPoint: this.flashing, flash, on, point };
     }
 }
 

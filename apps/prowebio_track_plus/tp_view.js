@@ -111,8 +111,10 @@ function build(input) {
     const rpmFrac = num(input.rpm) ? clamp(input.rpm / sc.max, 0, 1) : 0;
     const coldFrac = num(input.cold) ? clamp(input.cold / sc.max, 0, 1) : 2;
     const segs = get('bladeStyle') === 'solid' ? 1 : Math.round(sc.max / 250);
-    const flash = input.shift && input.shift.flash && get('shiftFlash') !== false;
-    const flashU = [flash ? 1 : 0, flash && input.shift.on ? 1 : 0];
+    // at and past the shift point every light is red; it flashes when the flash is on (the app switches it)
+    const atPoint = !!(input.shift && (input.shift.atPoint || input.shift.flash));
+    const lightsOn = atPoint && (input.shift.on || get('shiftFlash') === false);
+    const flashU = [atPoint ? 1 : 0, lightsOn ? 1 : 0];
 
     // background
     const gw = C.CAR.gearWindow, gx = num(get('gearWindowX')) && get('gearWindowX') > 0 ? get('gearWindowX') : gw.x;
@@ -152,7 +154,7 @@ function build(input) {
     const dst = [], src = [];
     cellList.forEach((c) => { (c ? c.dst : [0, 0, 0, 0]).forEach((v) => dst.push(Math.round(v * 100) / 100)); (c ? c.src : [0, 0, 0, 0]).forEach((v) => src.push(Math.round(v * 1e5) / 1e5)); });
     const aaOf = (k) => clamp(0.5 / (F.num.sdf * 2 * k) * 1.3, 0.004, 0.25);
-    const gearRed = flash && input.shift.on && get('gearFlash') !== false;
+    const gearRed = lightsOn && get('gearFlash') !== false;
     const ruleOn = 1;
     U.centre = {
         u_rect: [CE.rect.x, CE.rect.y, CE.rect.w, CE.rect.h], u_bright: [bright],

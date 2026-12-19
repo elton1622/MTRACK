@@ -1,16 +1,350 @@
 'use strict';
-/** tp_page.js - placeholder: replaced by the full centre-screen app. */
+/**
+ * tp_page.js - Track+'s centre-screen app: Home, Preview, Appearance, RPM, Shift lights, BC widgets, Driving
+ * modes, Diagnostics, About. Drawn on the MGU App Kit's canvas screen (1600 x 520 logical px). With the kit's
+ * GPU renderer every element registered with cv.target() takes a tap on the touchscreen and the iDrive
+ * controller's turn and press, in drawing order (the rail first, then the page). Without it the same picture
+ * goes to the HMI as an image and the kit's own settings list (the bar's "All settings") does the rest.
+ * Node 8. Every handler runs inside the engine's error guard.
+ */
+const G = require('./kit/gauges');
+const themes = require('./kit/themes');
+const C = require('./tp_config');
+const M = require('./tp_modes');
+const Gd = require('./tp_guard');
+const Pv = require('./tp_preview');
+const pkg = { version: '0.1.0' };
+
+const W = 1600, H = 520;
+const COL = {
+    bg: '#050507', top: '#0e0c0a', text: '#eef0f4', dim: '#8d929c', faint: '#5c616b', line: '#ffffff14',
+    card0: '#14161b', card1: '#0c0d11', edge: '#23262e', accent: '#f0a024', accentHi: '#ffc56b', red: '#ff3b30', green: '#4cd38a',
+    pill: '#1d2027', pillOn: '#3a2a10',
+};
+const RAIL = { x: 16, y: 52, w: 244, h: 44, gap: 4 };
+const CX = 284, CR = 1584;
+const TABS = [
+    ['home', 'Home'], ['preview', 'Theme preview'], ['look', 'Appearance'], ['rpm', 'RPM'], ['shift', 'Shift lights'],
+    ['bc', 'BC widgets'], ['modes', 'Driving modes'], ['diag', 'Diagnostics'], ['about', 'About'],
+];
+const LOOK_KEYS = ['palette', 'brightness', 'nightDim', 'nightLevel', 'blackLevel', 'bladeStyle', 'scaleLabels', 'modeTag', 'speedCal', 'strip', 'gearWindowX', 'clock24', 'tankLitres'];
+const RPM_KEYS = ['engineProfile', 'rpmMax', 'redline', 'warnBand', 'coldEngine', 'coldLimit', 'coldWarmC'];
+const SHIFT_KEYS = ['shiftLights', 'shiftStart', 'shiftPoint', 'shiftFlash', 'gearFlash', 'shiftStyle', 'shiftLead'];
+const BC_KEYS = ['bcMode', 'bcPeekSec', 'bcPage_trip', 'bcPage_range', 'bcPage_dist', 'bcPage_temps', 'leftTop', 'leftBottom', 'rightTop', 'rightBottom'];
+const MODE_KEYS = ['followMode', 'modeEcoPro', 'modeComfort', 'modeSport', 'modeSportInd', 'modeSportPlus', 'modeAdaptive', 'modeFallback', 'fixedTheme'];
+const SAFETY_KEYS = ['enabled', 'autoStart', 'ccGuard', 'speedTimeout', 'watchdog', 'preload'];
+
+// the kit's own chrome (header tabs, the settings list) in Track+'s amber
+Object.assign(themes.THEMES.m_tricolour, { sel: COL.accent, selText: '#ffffff', accent2: COL.accentHi, bg: COL.bg });
+
 class Page {
-    constructor(ctx, eng) { this.ctx = ctx; this.eng = eng; }
+    constructor(ctx, eng) {
+        this.ctx = ctx; this.eng = eng;
+        this.tab = 'home';
+        this.picker = null;
+        this.note = '';
+        this.noteAt = 0;
+        const g = eng && eng.guard ? eng.guard.guard : (n, fn) => fn;
+        this.g = g;
+    }
     start() {
-        const ctx = this.ctx, eng = this.eng;
-        ctx.loop('MAIN', 4, () => {
-            const cv = ctx.canvas(1600, 520).clear('#05060a');
-            const st = eng ? eng.status() : null;
-            cv.text('Track+', 60, 120, 48, '#ffffff', { font: 'bold' });
-            cv.text(st ? st.reasonText : 'Not started', 60, 200, 30, '#c0c4cc', { literal: true });
-            return ctx.ui.image('MAIN_GFX', cv);
+        const ctx = this.ctx;
+        this.loop = ctx.loop('MAIN', 8, this.g('page draw', () => this.render()));
+        if (this.eng) this.eng.on('status', () => this.kick());
+        if (ctx.settings.onChange) ctx.settings.onChange(() => this.kick());
+        if (ctx.onLayout) ctx.onLayout(() => this.kick());
+    }
+    kick() { if (this.loop && this.loop.kick) this.loop.kick(); }
+    goTab(id) { if (TABS.some((t) => t[0] === id)) { this.tab = id; this.picker = null; this.kick(); } }
+    get(k) { return this.ctx.settings.get(k); }
+    set(k, v) { this.ctx.settings.set(k, v); this.kick(); }
+    flash(msg) { this.note = msg; this.noteAt = Date.now(); this.kick(); }
+    item(k) { return this.ctx.settings.item ? this.ctx.settings.item(k) : null; }
+    display(k) { return this.ctx.settings.display ? this.ctx.settings.display(k) : String(this.get(k)); }
+
+    /* ---------------- drawing ---------------- */
+    render() {
+        const ctx = this.ctx, cv = ctx.canvas(W, H);
+        const bottom = G.pageBottom(cv);
+        cv.clear(COL.bg);
+        cv.gradientRect(0, 0, W, bottom + 8, [[0, COL.top], [0.5, '#070708'], [1, COL.bg]]);
+        const st = this.eng ? this.eng.status() : null;
+        const badges = [];
+        if (st && st.demo) badges.push({ text: 'DEMO', color: COL.accent });
+        badges.push(st && st.showing ? { text: 'TRACK+ ON THE CLUSTER', color: COL.green } : { text: 'BMW CLUSTER', color: COL.dim });
+        G.frame(cv, ctx.theme(), [], -1, badges);
+        const target = cv.target;
+        if (this.picker) cv.target = function () { return this; };
+        this.rail(cv, bottom, st);
+        const body = this[this.tab + 'Tab'];
+        if (body) body.call(this, cv, bottom, st);
+        cv.target = target;
+        if (this.picker) this.drawPicker(cv, bottom);
+        if (this.note && Date.now() - this.noteAt < 3500) {
+            const w = cv.textWidth(this.note, 17, { literal: true }) + 48;
+            cv.roundRect((W - w) / 2, bottom - 54, w, 40, 20, '#2a2418');
+            cv.text(this.note, W / 2, bottom - 27, 17, COL.accentHi, { align: 'center', literal: true });
+        }
+        return ctx.ui.image('MAIN_GFX', cv);
+    }
+
+    rail(cv, bottom, st) {
+        cv.fillRect(RAIL.x + RAIL.w + 11, 52, 1, bottom - 58, COL.line);
+        TABS.forEach((tb, i) => {
+            const x = RAIL.x, y = RAIL.y + i * (RAIL.h + RAIL.gap), w = RAIL.w, h = RAIL.h, sel = tb[0] === this.tab;
+            if (sel) {
+                cv.card(x, y, w, h, 10, [[0, '#2a1f0e'], [1, '#15110b']]);
+                cv.strokeRoundRect(x, y, w, h, 10, 1, '#f0a02455');
+                cv.roundRect(x, y + 10, 4, h - 20, 2, COL.accent);
+            }
+            cv.text(tb[1], x + 20, y + 29, 19, sel ? '#ffffff' : COL.text, { font: sel ? 'bold' : 'label', literal: true });
+            const v = this.railValue(tb[0], st);
+            if (v) cv.text(v, x + w - 14, y + 28, 14, sel ? COL.accentHi : COL.faint, { align: 'right', literal: true });
+            cv.target(x, y, w, h, () => { this.tab = tb[0]; this.picker = null; this.kick(); }, 'tab:' + tb[0], 10);
         });
     }
+    railValue(id, st) {
+        if (!st) return '';
+        if (id === 'home') return this.get('enabled') === false ? 'Off' : st.showing ? 'On' : 'Ready';
+        if (id === 'rpm') return st.scale ? (st.scale.max / 1000) + 'k \u00b7 ' + (st.scale.profile === 'petrol' ? 'petrol' : 'diesel') : '';
+        if (id === 'shift') return this.get('shiftLights') === false ? 'Off' : (st.scale ? st.scale.shiftPoint + '' : '');
+        if (id === 'bc') return { trackplus: 'Panel', peek: 'Peek', off: 'Off' }[this.get('bcMode')] || '';
+        if (id === 'modes') return st.mode ? M.LABEL[st.mode] : 'no signal';
+        if (id === 'diag') return st.errors ? st.errors + ' err' : (st.renderer && st.renderer.link === 'ready' ? 'OK' : '');
+        if (id === 'about') return pkg.version;
+        return '';
+    }
+
+    card(cv, x, y, w, h) {
+        cv.card(x, y, w, h, 12, [[0, COL.card0], [1, COL.card1]]);
+        cv.strokeRoundRect(x, y, w, h, 12, 1, COL.edge);
+    }
+    title(cv, x, y, s) { cv.text(s.toUpperCase(), x, y, 14, COL.faint, { font: 'bold', spacing: 2, literal: true }); }
+
+    button(cv, x, y, w, h, text, run, key, kind) {
+        const prim = kind === 'primary', warn = kind === 'warn';
+        cv.roundRect(x, y, w, h, h / 2, prim ? COL.accent : warn ? '#3a1714' : COL.pill);
+        if (!prim) cv.strokeRoundRect(x, y, w, h, h / 2, 1, warn ? '#ff3b3055' : COL.edge);
+        cv.text(text, x + w / 2, y + h / 2 + 6, 17, prim ? '#1a1206' : warn ? '#ff8a80' : COL.text, { align: 'center', font: 'bold', literal: true });
+        cv.target(x, y, w, h, this.g('button ' + key, () => { run(); this.kick(); }), 'btn:' + key, h / 2);
+    }
+
+    /** One setting: its label, and a toggle (bool) or its value with a chevron (opens the picker). */
+    row(cv, x, y, w, key) {
+        const it = this.item(key);
+        if (!it) return;
+        const h = 48;
+        cv.roundRect(x, y, w, h, 10, '#ffffff06');
+        cv.text(it.label, x + 18, y + 30, 17, COL.text, { literal: true });
+        if (it.type === 'bool') {
+            const on = this.get(key) === true;
+            const sx = x + w - 70, sy = y + 12;
+            cv.roundRect(sx, sy, 52, 24, 12, on ? COL.accent : '#2a2d35');
+            cv.circle(on ? sx + 40 : sx + 12, sy + 12, 9, on ? '#1a1206' : '#9aa0aa');
+            cv.target(x, y, w, h, this.g('toggle ' + key, () => this.set(key, !on)), 'set:' + key, 10);
+        } else {
+            const v = this.display(key);
+            cv.text(v, x + w - 40, y + 30, 16, COL.accentHi, { align: 'right', literal: true });
+            cv.text('>', x + w - 22, y + 30, 18, COL.dim, { align: 'center', literal: true });
+            cv.target(x, y, w, h, this.g('pick ' + key, () => { this.picker = { key }; this.kick(); }), 'set:' + key, 10);
+        }
+    }
+    rows(cv, keys, x, y, colW, cols, bottom) {
+        const per = Math.ceil(keys.length / cols);
+        keys.forEach((k, i) => {
+            const c = Math.floor(i / per), r = i % per;
+            const yy = y + r * 52;
+            if (yy + 48 <= bottom) this.row(cv, x + c * (colW + 16), yy, colW, k);
+        });
+    }
+
+    drawPicker(cv, bottom) {
+        const it = this.item(this.picker.key);
+        if (!it) { this.picker = null; return; }
+        const opts = it.type === 'choice' ? it.options.map((o) => [o[0], o[1]])
+            : (it.steps || []).map((s) => [s, (it.labels && it.labels[String(s)] !== undefined) ? it.labels[String(s)] : s + (it.unit ? ' ' + it.unit : '')]);
+        cv.fillRect(0, 36, W, bottom - 36 + 8, '#000000b0');
+        cv.target(0, 36, W, bottom, () => { this.picker = null; this.kick(); }, 'pick:close');
+        const cols = opts.length > 7 ? 2 : 1, per = Math.ceil(opts.length / cols);
+        const rowH = 42, w = cols * 360 + (cols - 1) * 12 + 40, h = per * rowH + 92;
+        const x = (W - w) / 2, y = Math.max(44, (bottom - h) / 2 + 10);
+        this.card(cv, x, y, w, h);
+        cv.text(it.label, x + 22, y + 36, 19, '#ffffff', { font: 'bold', literal: true });
+        const cur = this.get(this.picker.key);
+        opts.forEach((o, i) => {
+            const c = Math.floor(i / per), r = i % per;
+            const ox = x + 20 + c * 372, oy = y + 56 + r * rowH, sel = o[0] === cur;
+            cv.roundRect(ox, oy, 360, rowH - 6, 8, sel ? '#3a2a10' : '#ffffff08');
+            cv.text(String(o[1]), ox + 16, oy + 25, 16, sel ? COL.accentHi : COL.text, { literal: true });
+            if (sel) cv.circle(ox + 340, oy + 18, 6, COL.accent);
+            cv.target(ox, oy, 360, rowH - 6, this.g('choose', () => { this.set(this.picker.key, o[0]); this.picker = null; this.kick(); }), 'opt:' + i, 8);
+        });
+    }
+
+    /* ---------------- tabs ---------------- */
+    homeTab(cv, bottom, st) {
+        const eng = this.eng;
+        this.card(cv, CX, 52, 610, 222);
+        this.title(cv, CX + 24, 82, 'Instrument cluster');
+        const on = st && st.showing;
+        cv.text(on ? 'Track+ is showing' : this.get('enabled') === false ? 'Track+ is off' : 'BMW cluster', CX + 24, 130, 34, on ? '#ffffff' : COL.text, { font: 'bold', literal: true });
+        cv.text(st ? st.reasonText : 'The engine did not start: see Diagnostics', CX + 24, 166, 17, on ? COL.green : COL.dim, { literal: true });
+        const mode = st && st.mode ? M.LABEL[st.mode] : 'No driving mode from the car';
+        const th = st ? (st.theme === 'trackplus' ? 'Track+' : 'BMW cluster') : '';
+        cv.text(mode + (st && st.mode ? '  \u00b7  ' + th : ''), CX + 24, 204, 19, COL.accentHi, { font: 'bold', literal: true });
+        if (st && st.restore) cv.text('BMW display restored until you resume or change the mode', CX + 24, 238, 15, COL.dim, { literal: true });
+        else cv.text('Each driving mode chooses its display (Driving modes)', CX + 24, 238, 15, COL.faint, { literal: true });
+        // the main actions
+        const by = 296, bh = 52;
+        const enabled = this.get('enabled') !== false;
+        this.button(cv, CX, by, 196, bh, enabled ? 'Track+ ON' : 'Track+ OFF', () => this.set('enabled', !enabled), 'enabled', enabled ? 'primary' : '');
+        if (st && st.restore) this.button(cv, CX + 208, by, 196, bh, 'Resume Track+', () => eng.resume(), 'resume', 'primary');
+        else this.button(cv, CX + 208, by, 196, bh, 'BMW display now', () => eng && eng.restore(), 'restore', '');
+        if (st && st.demo) this.button(cv, CX + 416, by, 194, bh, 'Stop demo', () => eng.stopDemo('stopped'), 'demo', 'warn');
+        else this.button(cv, CX + 416, by, 194, bh, 'Play demo', () => { const r = eng && eng.startDemo(); if (r) this.flash(r); }, 'demo', '');
+        cv.text(st && !st.parked ? 'The demo and the test pattern play only while parked' : 'Demo: about a minute of simulated diesel driving, marked DEMO', CX, by + 82, 15, COL.faint, { literal: true });
+        const sc = st && st.scale;
+        if (sc) cv.text((sc.profile === 'petrol' ? 'Petrol' : 'Diesel') + (st.engine ? ' (from the car)' : '') + ' \u00b7 scale ' + sc.max + ' \u00b7 redline ' + sc.redline + ' \u00b7 shift ' + sc.shiftPoint + ' rpm' + (st.cold ? ' \u00b7 cold limit ' + st.cold : ''), CX, by + 112, 15, COL.dim, { literal: true });
+        // live preview
+        const k = 0.34, px = CR - 1920 * k, py = 66;
+        if (eng) Pv.draw(cv, px, py, k, eng.previewModel());
+        this.title(cv, px, 58 + 720 * k + 34, 'Live preview');
+        cv.text('Values from the car' + (st && st.demo ? ' (demo)' : ''), px + 160, 58 + 720 * k + 34, 14, COL.faint, { literal: true });
+        cv.target(px, py, 1920 * k, 720 * k, () => { this.tab = 'preview'; this.kick(); }, 'home:preview', 10);
+    }
+
+    previewTab(cv, bottom, st) {
+        const eng = this.eng;
+        const k = Math.min((CR - CX) / 1920, (bottom - 140) / 720), w = 1920 * k, x = CX + (CR - CX - w) / 2;
+        if (eng) Pv.draw(cv, x, 62, k, eng.previewModel());
+        const by = 62 + 720 * k + 26, bh = 48;
+        if (st && st.demo) this.button(cv, CX, by, 190, bh, 'Stop demo', () => eng.stopDemo('stopped'), 'pdemo', 'warn');
+        else this.button(cv, CX, by, 190, bh, 'Play demo', () => { const r = eng && eng.startDemo(); if (r) this.flash(r); }, 'pdemo', 'primary');
+        if (st && st.test) this.button(cv, CX + 202, by, 210, bh, 'Test pattern off', () => eng.testPattern(false), 'ptest', 'warn');
+        else this.button(cv, CX + 202, by, 210, bh, 'Test pattern', () => { const r = eng && eng.testPattern(true); if (r) this.flash(r); }, 'ptest', '');
+        this.button(cv, CX + 424, by, 180, bh, 'BC page', () => eng && eng.simulateBc(), 'pbc', '');
+        cv.text('A simplified preview: the cluster draws the full theme with its own shaders.', CR, by + 30, 15, COL.faint, { align: 'right', literal: true });
+    }
+
+    lookTab(cv, bottom) {
+        this.title(cv, CX, 74, 'Appearance');
+        this.rows(cv, LOOK_KEYS, CX, 88, (CR - CX - 16) / 2, 2, bottom);
+    }
+    rpmTab(cv, bottom, st) {
+        this.title(cv, CX, 74, 'RPM scale');
+        this.rows(cv, RPM_KEYS, CX, 88, 620, 1, bottom);
+        // the scale as it is now: zones and the cold limit
+        const sc = st && st.scale;
+        if (!sc) return;
+        const x = CX + 660, w = CR - x, y = 120;
+        this.card(cv, x, 88, w, 300);
+        this.title(cv, x + 22, 116, 'Scale in use');
+        const bx = x + 28, bw = w - 56, by = 170;
+        const px = (rpm) => bx + bw * rpm / sc.max;
+        cv.fillRect(bx, by, bw, 18, '#262931');
+        cv.fillRect(px(0), by, px(sc.warn) - px(0), 18, '#d9dce2');
+        cv.fillRect(px(sc.warn), by, px(sc.redline) - px(sc.warn), 18, COL.accent);
+        cv.fillRect(px(sc.redline), by, px(sc.max) - px(sc.redline), 18, COL.red);
+        if (st.cold) {
+            cv.fillRect(px(st.cold), by - 8, 3, 34, COL.accentHi);
+            cv.text('cold limit ' + st.cold, px(st.cold), by - 14, 14, COL.accentHi, { align: 'center', literal: true });
+        }
+        for (let r = 0; r <= sc.max; r += 1000) cv.text(String(r / 1000), px(r), by + 44, 15, COL.dim, { align: 'center', literal: true });
+        const lines = ['Engine: ' + (sc.profile === 'petrol' ? 'petrol' : 'diesel') + (st.engine ? ' (the car says ' + st.engine + ')' : ' (no engine type from the car yet)'),
+            'Amber from ' + sc.warn + ' rpm, red from ' + sc.redline + ' rpm',
+            st.cold ? 'Engine cold: keep under ' + st.cold + ' rpm (from the oil temperature)' : 'Cold-engine limit: ' + (this.get('coldEngine') === false ? 'off' : 'none now (warm, or no oil temperature)'),
+            'Diesel defaults are typical B47 values: match them to your own tachometer.'];
+        lines.forEach((l, i) => cv.text(l, x + 22, 260 + i * 28, 15, i === 3 ? COL.faint : COL.text, { literal: true }));
+    }
+    shiftTab(cv, bottom, st) {
+        this.title(cv, CX, 74, 'Shift lights');
+        this.rows(cv, SHIFT_KEYS, CX, 88, 620, 1, bottom);
+        const sc = st && st.scale;
+        if (!sc) return;
+        const x = CX + 660, w = CR - x;
+        this.card(cv, x, 88, w, 250);
+        this.title(cv, x + 22, 116, 'In use');
+        cv.text('First light ' + sc.shiftStart + ' rpm \u00b7 all red at ' + (st.shift ? st.shift.point : sc.shiftPoint) + ' rpm', x + 22, 152, 17, COL.text, { literal: true });
+        if (st.cold) cv.text('Cold engine: the shift point follows the cold limit', x + 22, 180, 15, COL.accentHi, { literal: true });
+        // a strip of the lights as they are now
+        const n = C.SHIFT.perSide, lit = st.shift ? st.shift.lit : 0, sw = (w - 80) / (2 * n);
+        for (let side = 0; side < 2; side++) for (let i = 0; i < n; i++) {
+            const idx = side ? n - 1 - i : i, on = st.shift && st.shift.flash ? st.shift.on : idx < lit;
+            const t = idx / (n - 1);
+            const col = st.shift && st.shift.flash ? COL.red : on ? (t < 0.5 ? COL.accent : t < 0.8 ? '#ff6a1a' : COL.red) : '#2a2d35';
+            const xx = x + 40 + (side * n + i) * sw + (side ? 12 : 0);
+            cv.roundRect(xx, 220, sw - 6, 16, 3, col);
+        }
+        cv.text('Lights fill from the outside in; the flash is switched by the app (4 Hz).', x + 22, 290, 15, COL.faint, { literal: true });
+    }
+    bcTab(cv, bottom, st) {
+        this.title(cv, CX, 74, 'BC widgets');
+        this.rows(cv, BC_KEYS, CX, 88, (CR - CX - 16) / 2, 2, bottom - 70);
+        const bc = st && st.bc;
+        if (!bc) return;
+        const ago = bc.lastAt ? Math.round((Date.now() - bc.lastAt) / 1000) + ' s ago' : 'not yet';
+        const sig = bc.available ? 'BC button signal: seen (' + (bc.source || 'waiting for a press') + ')' : 'BC button signal: none from the car yet';
+        cv.text(sig + ' \u00b7 ' + bc.clicks + ' presses \u00b7 last ' + ago + (bc.mode === 'trackplus' && bc.page ? ' \u00b7 page ' + bc.page : '') + (bc.peekLeft ? ' \u00b7 peek ' + Math.ceil(bc.peekLeft / 1000) + ' s' : ''), CX, bottom - 40, 15, COL.dim, { literal: true });
+        cv.text('Track+ only watches the BC button; BMW\'s own BC keeps working. BMW\'s BC card cannot show beside a full theme (docs/BC-MENU.md).', CX, bottom - 14, 14, COL.faint, { literal: true });
+    }
+    modesTab(cv, bottom, st) {
+        this.title(cv, CX, 74, 'Driving modes');
+        this.rows(cv, MODE_KEYS, CX, 88, (CR - CX - 16) / 2, 2, bottom - 40);
+        cv.text('Now: ' + (st && st.mode ? M.LABEL[st.mode] : 'no driving mode from the car') + ' \u00b7 ' + (st ? (st.theme === 'trackplus' ? 'Track+' : 'BMW cluster') : ''), CX, bottom - 14, 16, COL.accentHi, { literal: true });
+    }
+    diagTab(cv, bottom, st) {
+        const eng = this.eng;
+        this.title(cv, CX, 74, 'Diagnostics');
+        if (!st) { cv.text('The engine did not start. See the app log.', CX, 110, 17, COL.red, { literal: true }); return; }
+        const r = st.renderer || {};
+        const lines = [
+            ['Decision', (st.showing ? 'showing' : 'not showing') + ' - ' + st.reasonText],
+            ['Renderer', (r.link || 'off') + ' \u00b7 panel ' + (r.target || '-') + (r.holder ? ' (' + r.holder + ')' : '') + ' \u00b7 ' + Object.keys(r.layers || {}).map((k) => r.layers[k] + ' ' + k).join(', ')],
+            ['Features', r.features ? Object.keys(r.features).filter((k) => r.features[k] === true).join(', ') : '-'],
+            ['Messages', st.msgRate + ' per second to cluster-render'],
+            ['Errors', st.errors + (st.tripped ? ' (stopped: switch Track+ off and on)' : '') + (r.layerError ? ' \u00b7 ' + r.layerError : '')],
+            ['Kill file', (st.killed ? 'FOUND' : 'absent') + ' \u00b7 ' + (st.killPath || '')],
+        ];
+        lines.forEach((l, i) => {
+            cv.text(l[0], CX, 108 + i * 28, 15, COL.faint, { font: 'bold', literal: true });
+            cv.text(String(l[1]).slice(0, 110), CX + 120, 108 + i * 28, 15, COL.text, { literal: true });
+        });
+        (r.errors || []).slice(-2).forEach((e, i) => cv.text('\u00b7 ' + (e.what + ': ' + e.reason).slice(0, 120), CX, 280 + i * 22, 14, COL.red, { literal: true }));
+        // signals
+        const tx = CX + 840;
+        this.title(cv, tx, 74, 'Signals');
+        (st.telemetry || []).slice(0, 15).forEach((row, i) => {
+            const ok = row[1] === 'present', col = ok ? COL.green : row[1] === 'missing' ? COL.faint : COL.accent;
+            cv.text(row[0], tx, 104 + i * 23, 14, COL.dim, { literal: true });
+            cv.text(row[1], tx + 120, 104 + i * 23, 14, col, { literal: true });
+            const v = row[2] === null || row[2] === undefined ? '' : typeof row[2] === 'object' ? JSON.stringify(row[2]) : typeof row[2] === 'number' ? String(Math.round(row[2] * 10) / 10) : String(row[2]);
+            cv.text(v.slice(0, 22), tx + 210, 104 + i * 23, 14, COL.text, { literal: true });
+        });
+        // actions and safety settings
+        const by = 330;
+        if (st.test) this.button(cv, CX, by, 200, 44, 'Test pattern off', () => eng.testPattern(false), 'dtest', 'warn');
+        else this.button(cv, CX, by, 200, 44, 'Test pattern', () => { const m = eng.testPattern(true); if (m) this.flash(m); }, 'dtest', '');
+        this.button(cv, CX + 212, by, 200, 44, 'BMW display now', () => eng.restore(), 'drestore', '');
+        this.rows(cv, SAFETY_KEYS.slice(2), CX, by + 60, 520, 2, bottom);
+    }
+    aboutTab(cv, bottom) {
+        this.title(cv, CX, 74, 'About');
+        cv.text('Track+', CX, 124, 40, '#ffffff', { font: 'bold', literal: true });
+        cv.text('by Prowebio \u00b7 version ' + pkg.version, CX + 150, 122, 18, COL.accentHi, { literal: true });
+        const lines = [
+            'An M Track-inspired cluster theme for BMW iDrive 7 (MGU, KOMBI4), drawn through cluster-render.',
+            'Read-only: Track+ never writes to the car, codes nothing and changes no firmware.',
+            'BMW\'s warning lights stay above the theme; Track+ steps aside for Check Control messages, warnings,',
+            'missing speed or rpm, renderer errors, and whenever you choose the BMW display.',
+            'Unofficial. Not made, approved or supported by BMW. Use at your own risk; set it up parked.',
+            '',
+            'Built on: MGU App Kit (MIT, cauliflowermossgrape/idrive7-apps) \u00b7 cluster-render client (MPL-2.0,',
+            'robertnisipeanu/idrive-apps) \u00b7 Saira Semi Condensed typeface (SIL OFL 1.1). Research credits: README.',
+            'Remove: switch Track+ off (BMW cluster at once), or remove the app in the MGU Store.',
+        ];
+        lines.forEach((l, i) => cv.text(l, CX, 166 + i * 28, 16, i === 4 ? COL.accentHi : COL.text, { literal: true }));
+    }
 }
-module.exports = { Page };
+
+module.exports = { Page, TABS };
+void Gd;

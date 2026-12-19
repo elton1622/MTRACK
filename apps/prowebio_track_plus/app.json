@@ -911,11 +911,11 @@
       "options": [
         [
           "new",
-          "Give way to each new message (15 s)"
+          "New messages (15 s)"
         ],
         [
           "active",
-          "Give way while any is active"
+          "While any is active"
         ]
       ]
     },

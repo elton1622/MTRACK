@@ -41,6 +41,7 @@ class Engine extends EventEmitter {
         this.now = o.now || Date.now;
         this.source = o.signals;
         this.OutClass = o.Out || ClusterOut;
+        this.socketPath = o.socket || null;
         this.get = (k) => this.settings.get(k);
         this.tele = new Telemetry(this.now);
         this.bc = new BcButton();
@@ -242,7 +243,7 @@ class Engine extends EventEmitter {
         if (d.close) {
             if (this.out) { this.out.stop(); this.out = null; this.log.info('renderer connection closed: ' + d.reason); }
         } else if (!this.out) {
-            this.out = new this.OutClass({ log: this.log, now: this.now });
+            this.out = new this.OutClass({ log: this.log, now: this.now, socket: this.socketPath || undefined });
             this.out.on('change', () => {});
             this.out.start();
         }
@@ -322,6 +323,20 @@ class Engine extends EventEmitter {
         return '';
     }
     simulateBc() { this._bcClick(); this._tick(); }
+
+    /** What the centre screen's live preview draws: the same view the cluster gets, built on demand. */
+    previewModel() {
+        const now = this.now();
+        const t = this.demo ? this._demoSnap(now) : this.tele.snapshot();
+        const sc = this._scale();
+        const cold = R.coldLimit(t.oil, sc, { enabled: this.get('coldEngine') !== false, limit: this.get('coldLimit'), fullC: this.get('coldWarmC') });
+        if (!this.prevLights) this.prevLights = new R.ShiftLights(C.SHIFT.perSide);
+        const shift = this.prevLights.update(t.rpm, sc, cold, now, this.get('shiftFlash') !== false);
+        const mode = this.demo ? (t.mode || 'sport') : t.mode;
+        const view = V.build({ t, sc, cold, rpm: t.rpm, shift, mode, bc: { page: this.pages.current(), index: this.pages.index(), count: this.pages.count() },
+            demo: !!this.demo, night: false, get: this.get });
+        return { view, t, sc, cold, rpm: t.rpm, shift, mode, get: this.get, speedText: require('./tp_format').speed(t.speed, this.get('speedCal')) };
+    }
 
     /* ---------------- status ---------------- */
     status() {

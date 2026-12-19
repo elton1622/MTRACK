@@ -1,0 +1,117 @@
+'use strict';
+/**
+ * Scenario run and screenshots: starts the emulator (cluster only), plays each scenario, checks what Track+
+ * decided, and saves the panel at its native 1920 x 720 to screenshots/ with a report (screenshots/REPORT.md).
+ * Exits 1 if a scenario's decision is not the expected one: it doubles as the end-to-end test.
+ *
+ *   node emulator/shots.js                  every scenario
+ *   node emulator/shots.js sport cc          only scenarios whose names contain one of the words
+ *   node emulator/shots.js --node /path/to/node-v8.16.2/bin/node     the app on the car's Node 8
+ *
+ * Needs Playwright with Chromium (WebGL through SwiftShader).
+ */
+const path = require('path');
+const fs = require('fs');
+const { spawn } = require('child_process');
+let chromium;
+try { chromium = require('playwright').chromium; } catch (e) { console.error('needs playwright (npm i -g playwright)'); process.exit(2); }
+
+const ROOT = path.resolve(__dirname, '..');
+const OUT = path.join(ROOT, 'screenshots');
+const args = process.argv.slice(2);
+const nodeArg = args.indexOf('--node') >= 0 ? args[args.indexOf('--node') + 1] : null;
+const words = args.filter((a, i) => a[0] !== '-' && args[i - 1] !== '--node');
+const PORT = 8190 + Math.floor(Math.random() * 500);
+
+const app = (d) => ({ action: 'app', value: d });
+const wait = (ms) => ({ wait: ms });
+const reset = [{ action: 'fault', value: 'stock', on: false }, { action: 'fault', value: 'lock', on: false }, { action: 'fault', value: 'quarantine', on: false },
+    { action: 'lose', value: 'speed', on: false }, { action: 'lose', value: 'rpm', on: false }, { action: 'lose', value: 'mode', on: false }, { action: 'lose', value: 'kombi', on: false },
+    { action: 'kill', on: false }, { action: 'night', value: false }, { action: 'cold', value: false }, { action: 'engine', value: 'diesel' }, { action: 'mode', value: 1 },
+    { action: 'scenario', value: 'drive' }, { action: 'at', value: 20 }, app({ do: 'stopDemo' }), app({ do: 'untest' }), app({ do: 'resume' }),
+    app({ do: 'set', key: 'bcMode', value: 'trackplus' }), app({ do: 'set', key: 'enabled', value: true }), app({ do: 'set', key: 'shiftFlash', value: true })];
+
+/* name, steps, expect ({ showing, reason }), file, note */
+const SCENARIOS = [
+    ['sport-pull', [{ action: 'at', value: 26.3 }, wait(2200)], { showing: true }, '01-sport-pull.png', 'SPORT, 3rd gear pull at ~3,900 rpm: blades and shift lights filling'],
+    ['sport-shift-point', [app({ do: 'set', key: 'shiftFlash', value: false }), { action: 'at', value: 27.12 }, wait(2400)], { showing: true }, '02-shift-point.png', 'At the 4,400 rpm diesel shift point: every shift light and the gear red (flash off for a still picture; normally 4 Hz, app-switched)'],
+    ['cruise', [{ action: 'at', value: 20 }, wait(1800)], { showing: true }, '03-cruise.png', 'Cruising at 55 km/h in D6, 1,280 rpm'],
+    ['parked-idle', [{ action: 'scenario', value: 'parked' }, wait(2200)], { showing: true }, '04-parked-idle.png', 'Parked, engine idling in P'],
+    ['cold-engine', [{ action: 'cold', value: true }, { action: 'at', value: 26.3 }, wait(2500)], { showing: true }, '05-cold-engine.png', 'Cold engine (oil 32 °C): blades hatched amber past the cold limit; the shift point follows it'],
+    ['bc-page-range', [{ action: 'bc' }, wait(1200)], { showing: true }, '06-bc-page-range.png', 'BC button pressed once (read-only from the stalk signal): the Track+ BC panel moves to RANGE'],
+    ['bc-page-temps', [{ action: 'bc' }, wait(1100), { action: 'bc' }, wait(1100), { action: 'bc' }, wait(1200)], { showing: true }, '07-bc-page-temps.png', 'BC button pressed three times: TEMPERATURES'],
+    ['comfort-factory', [{ action: 'mode', value: 4 }, wait(4200)], { showing: false, reason: 'mode' }, '08-comfort-factory.png', 'COMFORT (default: BMW cluster): Track+ released, BMW cluster with its BC card (slot 0x200) back after the 3 s linger'],
+    ['ecopro-factory', [{ action: 'mode', value: 7 }, wait(1500)], { showing: false, reason: 'mode' }, null, 'ECO PRO: BMW cluster'],
+    ['sportplus', [{ action: 'mode', value: 2 }, { action: 'at', value: 26.3 }, wait(2400)], { showing: true }, '09-sport-plus.png', 'SPORT+: Track+, mode tag in red'],
+    ['bc-peek', [app({ do: 'set', key: 'bcMode', value: 'peek' }), wait(1500), { action: 'bc' }, wait(4200)], { showing: false, reason: 'bcpeek' }, '10-bc-peek.png', 'BC mode "peek": a BC press releases the panel so BMW\'s own BC card shows (after the 3 s linger)'],
+    ['speed-lost', [{ action: 'lose', value: 'speed', on: true }, wait(2500)], { showing: false, reason: 'nospeed' }, '12-speed-lost.png', 'Vehicle speed signal lost: released within the 1 s timeout, BMW\'s speedometer shows'],
+    ['rpm-lost', [{ action: 'lose', value: 'rpm', on: true }, wait(2500)], { showing: false, reason: 'norpm' }, null, 'Engine speed lost: released'],
+    ['mode-lost', [{ action: 'lose', value: 'mode', on: true }, wait(1500)], { showing: true }, null, 'Drive-mode signal lost: the last value is kept (a car that never sends one uses the fallback)'],
+    ['bmw-holds-panel', [{ action: 'fault', value: 'stock', on: true }, wait(2500)], { showing: false, reason: 'held' }, null, 'BMW takes slot 0x203 (pop-up, speech dialog): Track+ backs off 10 s'],
+    ['warning-lock', [{ action: 'fault', value: 'lock', on: true }, wait(2000)], { showing: false }, null, 'A KOMBI warning lock takes the panel off: Track+ waits'],
+    ['renderer-restart', [{ action: 'fault', value: 'restart' }, wait(6500)], { showing: true }, '13-after-renderer-restart.png', 'cluster-render restarts: the client reconnects, rebuilds every layer and shows again'],
+    ['quarantine', [{ action: 'fault', value: 'quarantine', on: true }, wait(3000)], { showing: false }, null, 'Loss-guard quarantine: nothing shown until the next ignition cycle'],
+    ['kill-file', [{ action: 'kill', on: true }, wait(2500)], { showing: false, reason: 'kill' }, null, 'DISABLE file in the data folder: connection closed, every layer dropped'],
+    ['switched-off', [app({ do: 'set', key: 'enabled', value: false }), wait(1500)], { showing: false, reason: 'off' }, null, 'Track+ switched off: BMW cluster at once'],
+    ['restore', [app({ do: 'restore' }), wait(1200)], { showing: false, reason: 'restore' }, null, '"BMW display now" on the centre screen'],
+    ['night', [{ action: 'night', value: true }, { action: 'at', value: 26.3 }, wait(2200)], { showing: true }, '14-night.png', 'Night (the car\'s light sensor): dimmed to 55 %'],
+    ['petrol', [{ action: 'engine', value: 'petrol' }, { action: 'manual', value: { rpm: 5600, speed: 96, gear: 3, stage: 'D', oil: 98, coolant: 90, fuelL: 30, range: 380 } }, { action: 'scenario', value: 'manual' }, wait(2500)], { showing: true }, '15-petrol-profile.png', 'Petrol profile (engine type from the car): 0-8 scale, redline 6,500'],
+    ['demo', [{ action: 'scenario', value: 'parked' }, wait(1500), app({ do: 'demo' }), { action: 'mode', value: 4 }, wait(9000)], { showing: true }, '16-demo.png', 'Parked demo (simulated diesel telemetry, marked DEMO), shown even in COMFORT'],
+    ['test-pattern', [{ action: 'scenario', value: 'parked' }, wait(1500), app({ do: 'test' }), wait(2500)], { showing: true }, '17-test-pattern.png', 'Parked test pattern: grid, hood line (X3 measurement), BMW strip, gear window, seat-belt light'],
+    ['check-control', [{ action: 'cc' }, wait(1200)], { showing: false, reason: 'cc' }, '11-check-control.png', 'A new Check Control message: Track+ hides at once, the KOMBI\'s pop-up (drawn under the panel) shows'],
+];
+
+function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
+
+async function main() {
+    fs.mkdirSync(OUT, { recursive: true });
+    const sargs = [path.join(__dirname, 'server.js'), '--no-centre', '--port', String(PORT), '--quiet'];
+    if (nodeArg) sargs.push('--node', nodeArg);
+    const srv = spawn(process.execPath, sargs, { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] });
+    let srvLog = '';
+    srv.stdout.on('data', (d) => { srvLog += d; });
+    srv.stderr.on('data', (d) => { srvLog += d; });
+    const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+    const page = await browser.newPage({ viewport: { width: 1920, height: 720 }, deviceScaleFactor: 1 });
+    const pageErrors = [];
+    page.on('pageerror', (e) => pageErrors.push(e.message));
+    for (let i = 0; i < 40; i++) { try { await page.goto('http://localhost:' + PORT + '/?only=1&car=0'); break; } catch (e) { await sleep(500); } }
+    await page.waitForFunction(() => window.__emu && window.__emu.app && window.__emu.app.showing, null, { timeout: 30000 });
+    const post = (m) => page.evaluate((x) => window.__emu.post(x), m);
+    const report = [], fails = [];
+    const list = SCENARIOS.filter((s) => !words.length || words.some((w) => s[0].indexOf(w) >= 0));
+    for (const sc of list) {
+        for (const r of reset) await post(r);
+        await sleep(2600);
+        for (const st of sc[1]) { if (st.wait) await sleep(st.wait); else await post(st); }
+        const app = await page.evaluate(() => window.__emu.app);
+        const scene = await page.evaluate(() => window.__emu.scene && window.__emu.scene.panel);
+        const exp = sc[2];
+        let ok = !!app && app.showing === exp.showing && (!exp.reason || app.reason === exp.reason);
+        if (!ok) fails.push(sc[0] + ': expected ' + JSON.stringify(exp) + ', app says ' + JSON.stringify(app && { showing: app.showing, reason: app.reason, text: app.text }));
+        if (sc[3]) await page.screenshot({ path: path.join(OUT, sc[3]) });
+        report.push({ name: sc[0], ok, file: sc[3], note: sc[4], app: app ? app.text : '-', reason: app ? app.reason : '-', panel: scene ? scene.state : '-' });
+        console.log((ok ? 'ok   ' : 'FAIL ') + sc[0] + ' - ' + (app ? app.text : 'no status') + ' (panel ' + (scene ? scene.state : '-') + ')');
+    }
+    // the car view of the hero shot
+    if (!words.length || words.indexOf('carview') >= 0) {
+        for (const r of reset) await post(r);
+        await post({ action: 'at', value: 26.3 });
+        await sleep(3000);
+        await page.goto('http://localhost:' + PORT + '/?only=1&car=1');
+        await sleep(2500);
+        await page.screenshot({ path: path.join(OUT, '00-car-view.png') });
+        report.unshift({ name: 'car-view', ok: true, file: '00-car-view.png', note: 'What the driver sees: the binnacle hood hides the top corners (X3 G01 measurement)', app: '', reason: '', panel: '' });
+    }
+    await browser.close();
+    srv.kill();
+    const md = ['# Emulator scenarios', '', 'Generated by `node emulator/shots.js` (cluster only, the app built with the kit and run in its stub head unit, ' +
+        (nodeArg ? 'on ' + path.basename(path.dirname(path.dirname(nodeArg))) : 'on Node ' + process.version) + '). Panel at its native 1920 x 720.', '',
+        '| Scenario | Result | What Track+ said | Notes |', '|---|---|---|---|']
+        .concat(report.map((r) => '| ' + (r.file ? '[' + r.name + '](' + r.file + ')' : r.name) + ' | ' + (r.ok ? 'pass' : '**FAIL**') + ' | ' + r.app + (r.reason ? ' (`' + r.reason + '`)' : '') + ' | ' + r.note + ' |'));
+    if (!words.length) fs.writeFileSync(path.join(OUT, 'REPORT.md'), md.join('\n') + '\n');
+    if (pageErrors.length) { console.log('page errors:\n' + pageErrors.join('\n')); fails.push('page errors'); }
+    if (fails.length) { console.log('\nFAILED:\n' + fails.join('\n') + '\n\n' + srvLog.split('\n').slice(-30).join('\n')); process.exit(1); }
+    console.log('\nall ' + report.length + ' scenarios passed');
+}
+main().catch((e) => { console.error(e); process.exit(1); });

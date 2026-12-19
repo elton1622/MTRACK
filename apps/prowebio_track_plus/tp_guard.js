@@ -58,9 +58,9 @@ function blocker(s, now) {
     if (s.enabled !== true) return 'off';
     if (s.killed) return 'kill';
     if (s.tripped) return 'tripped';
+    if (s.quarantined) return 'quarantine';
     if (s.link === 'unsupported' || s.link === 'down') return 'renderer';
     if (s.link !== 'ready') return 'starting';
-    if (s.quarantined) return 'quarantine';
     if (s.layerError) return 'layerError';
     if (s.restore) return 'restore';
     if (s.demo && s.moving) return 'demoMoving';

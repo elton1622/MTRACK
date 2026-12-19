@@ -36,7 +36,7 @@ const BLADE = {
     gap: 3,          // px between segments
     tick: { gap: 7, minor: 9, major: 16 },
     numeral: { gap: 30, cap: 26 },   // outside the blade, centred this far past its outer edge
-    rect: { x: 588, y: 40, w: 216, h: 604 },  // the left blade's layer (the right one is its mirror image)
+    rect: { x: 572, y: 40, w: 232, h: 604 },  // the left blade's layer (the right one is its mirror image)
 };
 
 const SHIFT = {
