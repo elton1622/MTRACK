@@ -44,9 +44,12 @@ therefore released, not frozen on screen.
 ## If the app itself stops
 
 - **Crash or exit:** the socket to cluster-render closes and the service drops every layer at once.
-- **Hang (the Node process alive but stuck):** every layer's alpha follows a shared value whose own value is 1.
-  While showing, Track+ restarts an animation every 150 ms that holds it at 1 for 450 ms and then fades it to 0.
-  If the app hangs, a KOMBI that plays renderer animations fades the theme out and BMW's cluster shows. A G01's
+- **Hang (the Node process alive but stuck):** every effect layer's alpha (the blades, gauges, shift lights, gear
+  and speed) follows a shared value whose own value is 1. While showing, Track+ restarts an animation every
+  150 ms that holds it at 1 for 450 ms and then fades it to 0. Text layers cannot follow a shared value, so each
+  one's colour gets a fade of its own, re-armed every second, holding for 2.5 s. If the app hangs, a KOMBI that
+  plays renderer animations fades the speed, gear and rpm out within about half a second and the panels within
+  about 2.5 s, and BMW's cluster shows. A G01's
   KOMBI was seen not to play renderer animations (adam_shiftlights, adam_mtrack). On such a car the own value 1
   keeps the theme drawn, so it never goes blank by mistake, and only a crash or exit removes it. Whether the
   G21's KOMBI plays them is a car check (VERIFICATION.md). Setting: Diagnostics → Renderer watchdog.

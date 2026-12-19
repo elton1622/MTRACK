@@ -325,16 +325,17 @@ class Engine extends EventEmitter {
     }
     simulateBc() { this._bcClick(); this._tick(); }
     /**
-     * Parked check of the watchdog on this car: stops re-arming for 2 s. A KOMBI that plays renderer animations
-     * fades the theme out about half a second later and shows it again when re-arming resumes; one that plays
-     * none keeps it drawn (then only a crash or exit removes a hung app's theme).
+     * Parked check of the watchdog on this car: stops re-arming for 4 s. A KOMBI that plays renderer animations
+     * fades the gear, speed and blades out about half a second later and the panels within about 3.5 s, and shows
+     * them again when re-arming resumes; one that plays none keeps them drawn (then only a crash or exit removes a
+     * hung app's theme).
      */
     watchdogTest() {
         if (!this._parked()) return 'The watchdog test runs only while the car is parked';
         if (!this.decision.show) return 'Show Track+ first (SPORT, or Play demo)';
         if (this.get('watchdog') === false) return 'Turn the renderer watchdog on first';
-        this.wdPauseUntil = this.now() + 2000;
-        this.log.info('watchdog test: re-arming paused for 2 s');
+        this.wdPauseUntil = this.now() + 4000;
+        this.log.info('watchdog test: re-arming paused for 4 s');
         return 'Watch the cluster: a fade means this KOMBI plays the watchdog';
     }
 

@@ -345,11 +345,23 @@ class FakeClusterRender extends EventEmitter {
                 values[v.ref] = cur;
             });
             const layers = [];
+            const animColor = (l) => {
+                if (this.playAnims === false || l.kind !== 'text') return l.color;
+                let col = l.color;
+                Object.keys(l.anims).forEach((k) => {
+                    const a = l.anims[k];
+                    if (a.property !== 'uniform' || a.name !== 'u_color') return;
+                    const t = now - a.start, ks = a.keys, last = ks[ks.length - 1];
+                    if (t >= last[0]) { col = last[1]; return; }
+                    for (let i = 1; i < ks.length; i++) if (t < ks[i][0]) { const f = (t - ks[i - 1][0]) / (ks[i][0] - ks[i - 1][0]); col = ks[i - 1][1].map((x, j) => x + (ks[i][1][j] - x) * f); break; }
+                });
+                return col;
+            };
             c.layers.forEach((l) => layers.push({
                 ref: l.ref, kind: l.kind, target: l.target, klass: l.klass, z: l.z, order: l.order, x: l.x, y: l.y, w: l.w, h: l.h,
                 visible: l.visible, state: l.state, error: l.error, uniforms: l.uniforms, binds: l.binds,
                 links: Object.keys(l.links).reduce((o, k) => { o[k] = values[l.links[k]]; return o; }, {}),
-                fsHash: l.fs ? hash(l.fs) : null, font: l.font, max: l.max, text: l.text, align: l.align, spacing: l.spacing, size: l.size, color: l.color, opacity: l.opacity,
+                fsHash: l.fs ? hash(l.fs) : null, font: l.font, max: l.max, text: l.text, align: l.align, spacing: l.spacing, size: l.size, color: animColor(l), opacity: l.opacity,
             }));
             const assets = [];
             c.assets.forEach((a) => assets.push({ ref: a.ref, format: a.format, w: a.w, h: a.h, sampling: a.sampling, version: a.version, have: a.have }));

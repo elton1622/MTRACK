@@ -84,6 +84,30 @@ module.exports = {
         out.setShown(false);
         assert.ok(c.sent.some((x) => x[0] === 'stop'), 'stopped when hidden: the value is its own 1 again');
     },
+    'the watchdog fades text layers too: armed with their colours, re-armed once a second, stopped when hidden'() {
+        let t = 5000;
+        const out = new ClusterOut({ log: quiet, now: () => t, Client: MockClient });
+        out.start();
+        const c = MockClient.last;
+        c.texts = true; c.values = true; c.emit('ready');
+        const get = () => undefined, sc = R.resolveScale(get, 'diesel');
+        out.apply(V.build({ t: { speed: 50, rpm: 2000, oil: 90, coolant: 90, stage: 'D', gear: 3, mode: 'sport', clock: { h: 7, m: 5 } }, sc, cold: null, rpm: 2000,
+            shift: { lit: 0, flash: false, on: true }, mode: 'sport', bc: { page: 'trip', index: 0, count: 4 }, demo: false, night: false, get }));
+        out.setShown(true);
+        c.sent = [];
+        out.watchdog(true);
+        const textAnims = c.sent.filter((x) => x[0] === 'animate' && x[2].property === 'uniform' && x[2].name === 'u_color');
+        assert.ok(textAnims.length >= 15, 'every text layer with a string: ' + textAnims.length);
+        textAnims.forEach((a) => assert.ok(/^0:[\d.]+,[\d.]+,[\d.]+,1 2500:[\d.]+,[\d.]+,[\d.]+,1 2540:[\d.]+,[\d.]+,[\d.]+,0$/.test(a[2].keys), a[2].keys));
+        c.sent = [];
+        t += 150; out.watchdog(true);
+        assert.strictEqual(c.sent.filter((x) => x[0] === 'animate').length, 1, 'within the second: only the shared value');
+        t += 1000; c.sent = []; out.watchdog(true);
+        assert.ok(c.sent.filter((x) => x[0] === 'animate').length > 15, 'a second later: the texts again');
+        c.sent = [];
+        out.setShown(false);
+        assert.ok(c.sent.filter((x) => x[0] === 'stop').length > 15, 'hidden: every fade stopped');
+    },
     'a layer error on an effect layer is critical, on a text layer it is not'() {
         const out = new ClusterOut({ log: quiet, now: () => 0, Client: MockClient });
         out.start();

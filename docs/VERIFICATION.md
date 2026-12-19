@@ -10,7 +10,7 @@ the parked test below.
 | Area | Emulator / tests | Needs the car |
 |---|---|---|
 | Package build (kit `build.py`, RHMI screens, manifest, signals) | built and parsed; flags match those other installed apps use | the Store's build on the head unit with its own oap-sdk; installation; the tile |
-| Node 8 compatibility | all app code syntax-checked and the whole app run on Node 8.16.2; 59 automated tests on 8.16.2 and 22 | — |
+| Node 8 compatibility | all app code syntax-checked and the whole app run on Node 8.16.2; 60 automated tests on 8.16.2 and 22 | — |
 | cluster-render messages (assets, fonts, effect and text layers, uniforms, values, links, animations) | exact message stream checked against the protocol, layer and asset limits, pixel memory (about 2.6 MB of 16 MB) | the real service accepting every message (0.9.0+) |
 | Shaders (GLSL ES 1.00) | compiled and drawn in WebGL 1; budgets far under the KOMBI marks (≤ 2 texture reads, < 22 uniform vectors, small fixed loops) | the KOMBI's GPU compiling them, frame rate, no restarts (cluster-render's loss guard would quarantine) |
 | Text layers (distance-field fonts) | laid out as the service does, drawn in WebGL | the service's own SDF text shader on the KOMBI |
@@ -57,9 +57,9 @@ the cluster with a phone. Write down what Diagnostics says at each step.
 8. **Restore.** Home → *BMW display now*: BMW's cluster at once. *Resume*: Track+.
 9. **Demo.** Home → Play demo: the simulated drive with DEMO on the cluster. Releasing the parking brake is
    not needed: the demo stops as soon as the speed rises above 3 km/h or you leave P.
-10. **Watchdog test.** With Track+ showing (SPORT, parked), Diagnostics → *Watchdog test*. If the theme fades
-    out about half a second later and comes back after 2 s, this KOMBI plays renderer animations and a hung app
-    would fade out by itself. If nothing changes, it does not (as seen on a G01): note it, the theme is then
+10. **Watchdog test.** With Track+ showing (SPORT, parked), Diagnostics → *Watchdog test*. If the gear, speed
+    and blades fade out about half a second later (the panels within about 3.5 s) and everything comes back after
+    4 s, this KOMBI plays renderer animations and a hung app would fade out by itself. If nothing changes, it does not (as seen on a G01): note it, the theme is then
     removed only when the app ends (crash or exit closes its connection at once).
 11. **Switch off.** Home → Track+ OFF: BMW's cluster at once.
 

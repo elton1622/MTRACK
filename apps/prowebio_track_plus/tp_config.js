@@ -111,6 +111,7 @@ const TIMING = {
     heldBackoffMs: 10000,    // BMW took the panel: ask again after this
     flashMs: 125,            // shift flash half-period (app-switched: the KOMBI may not play animations)
     watchdogArmMs: 150, watchdogHoldMs: 450, watchdogFadeMs: 40,
+    textArmMs: 1000, textHoldMs: 2500,   // text layers (their u_color) fade too, re-armed less often
     killPollMs: 1000,
     errorWindowMs: 10000, errorLimit: 5, errorHoldMs: 2000,
     bcPressMaxMs: 1200,      // a longer press is BMW's trip reset: not a BC click

@@ -218,7 +218,11 @@ class ClusterOut extends EventEmitter {
             const sent = this.sent[spec.name] || (this.sent[spec.name] = {});
             const text = F.covers(F[spec.face], want.text) ? want.text : String(want.text).replace(/[^\x20-\x7e\u00b0\u00b7\u00d7]/g, '?');
             if (sent.text !== text) { this.cr.setText(ref, text); sent.text = text; n++; }
-            if (!sameNums(sent.color, want.color)) { this.cr.textStyle(ref, { color: want.color.map((c) => Math.round(c * 1000) / 1000) }); sent.color = want.color.slice(); n++; }
+            if (!sameNums(sent.color, want.color)) {
+                this.cr.textStyle(ref, { color: want.color.map((c) => Math.round(c * 1000) / 1000) });
+                sent.color = want.color.slice(); n++;
+                if (this.textAnims && this.textAnims[spec.name]) { this._armText(spec.name); n++; }   // the fade carries the colour
+            }
             if (typeof want.x === 'number' && sent.x !== want.x) {
                 const w = spec.rect.w;
                 const x = spec.align === 'right' ? want.x - w : spec.align === 'center' ? want.x - w / 2 : want.x;
@@ -279,10 +283,27 @@ class ClusterOut extends EventEmitter {
         if (arm) {
             this.aliveAnim = this.cr.animate(this.alive, { property: 'value', anim: this.aliveAnim || undefined,
                 keys: '0:1 ' + T.watchdogHoldMs + ':1 ' + (T.watchdogHoldMs + T.watchdogFadeMs) + ':0' });
-        } else if (this.aliveAnim) {
-            this.cr.stop(this.alive, this.aliveAnim);
-            this.aliveAnim = 0;
+            // text layers cannot follow the shared value: each one's colour gets a fade of its own, re-armed every second
+            if (this.now() - (this.textArmAt || 0) >= T.textArmMs) {
+                this.textArmAt = this.now();
+                V.TEXTS.forEach((t) => this._armText(t.name));
+            }
+        } else {
+            if (this.aliveAnim) { this.cr.stop(this.alive, this.aliveAnim); this.aliveAnim = 0; }
+            Object.keys(this.textAnims || {}).forEach((name) => { if (this.textAnims[name]) this.cr.stop(this.refs[name], this.textAnims[name]); });
+            this.textAnims = {};
+            this.textArmAt = 0;
         }
+    }
+    /** One text layer's fade: its colour held for textHoldMs, then to transparent (the KOMBI plays it, if it plays any). */
+    _armText(name) {
+        const ref = this.refs[name], sent = this.sent[name];
+        if (!ref || !sent || !sent.color || !sent.text || this.enabled[name] === false) return;
+        const T = C.TIMING, c = sent.color.map((x) => Math.round(x * 1000) / 1000);
+        const on = c.join(','), off = [c[0], c[1], c[2], 0].join(',');
+        this.textAnims = this.textAnims || {};
+        this.textAnims[name] = this.cr.animate(ref, { property: 'uniform', name: 'u_color', anim: this.textAnims[name] || undefined,
+            keys: '0:' + on + ' ' + T.textHoldMs + ':' + on + ' ' + (T.textHoldMs + T.watchdogFadeMs) + ':' + off });
     }
 
     /** The calibration pattern on its own, over the whole panel (made on first use). */

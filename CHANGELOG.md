@@ -28,4 +28,4 @@ parked test plan.
   area on the car.
 - **Emulator** with a stand-in cluster-render, WebGL drawing of the real shaders, simulated diesel telemetry,
   fault injection, the kit's centre-screen emulator, and a 28-scenario run with screenshots.
-- **Tests:** 59 unit and integration tests, on Node 8.16.2 and current Node.
+- **Tests:** 60 unit and integration tests, on Node 8.16.2 and current Node.

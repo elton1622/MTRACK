@@ -34,7 +34,7 @@ const reset = [{ action: 'fault', value: 'stock', on: false }, { action: 'fault'
 /* name, steps, expect ({ showing, reason }), file, note */
 const SCENARIOS = [
     ['sport-pull', [{ action: 'at', value: 26.3 }, wait(2200)], { showing: true }, '01-sport-pull.png', 'SPORT, 3rd gear pull at ~3,900 rpm: blades and shift lights filling'],
-    ['sport-shift-point', [app({ do: 'set', key: 'shiftFlash', value: false }), { action: 'at', value: 27.12 }, wait(2400)], { showing: true }, '02-shift-point.png', 'At the 4,400 rpm diesel shift point: every shift light and the gear red (flash off for a still picture; normally 4 Hz, app-switched)'],
+    ['sport-shift-point', [app({ do: 'set', key: 'shiftFlash', value: false }), { action: 'manual', value: { rpm: 4450, speed: 87, gear: 3, stage: 'D', oil: 98, coolant: 90, fuelL: 38, range: 643 } }, { action: 'scenario', value: 'manual' }, wait(2600)], { showing: true }, '02-shift-point.png', 'At the 4,400 rpm diesel shift point: every shift light and the gear red (flash off for a still picture; normally 4 Hz, app-switched)'],
     ['cruise', [{ action: 'at', value: 20 }, wait(1800)], { showing: true }, '03-cruise.png', 'Cruising at 55 km/h in D6, 1,280 rpm'],
     ['parked-idle', [{ action: 'scenario', value: 'parked' }, wait(2200)], { showing: true }, '04-parked-idle.png', 'Parked, engine idling in P'],
     ['cold-engine', [{ action: 'cold', value: true }, { action: 'at', value: 26.3 }, wait(2500)], { showing: true }, '05-cold-engine.png', 'Cold engine (oil 32 °C): blades hatched amber past the cold limit; the shift point follows it'],
@@ -58,7 +58,7 @@ const SCENARIOS = [
     ['petrol', [{ action: 'engine', value: 'petrol' }, { action: 'manual', value: { rpm: 5600, speed: 96, gear: 3, stage: 'D', oil: 98, coolant: 90, fuelL: 30, range: 380 } }, { action: 'scenario', value: 'manual' }, wait(2500)], { showing: true }, '15-petrol-profile.png', 'Petrol profile (engine type from the car): 0-8 scale, redline 6,500'],
     ['demo', [{ action: 'scenario', value: 'parked' }, wait(1500), app({ do: 'demo' }), { action: 'mode', value: 4 }, wait(9000)], { showing: true }, '16-demo.png', 'Parked demo (simulated diesel telemetry, marked DEMO), shown even in COMFORT'],
     ['test-pattern', [{ action: 'scenario', value: 'parked' }, wait(1500), app({ do: 'test' }), wait(2500)], { showing: true }, '17-test-pattern.png', 'Parked test pattern: grid, hood line (X3 measurement), BMW strip, gear window, seat-belt light'],
-    ['watchdog-fade', [{ action: 'scenario', value: 'parked' }, wait(2500), app({ do: 'watchdog' }), wait(900)], { showing: true }, '18-watchdog-fade.png', 'Diagnostics > Watchdog test, parked: re-arming paused, so a KOMBI that plays renderer animations fades the theme out (the app still decides to show)'],
+    ['watchdog-fade', [{ action: 'scenario', value: 'parked' }, wait(2500), app({ do: 'watchdog' }), wait(3700)], { showing: true }, '18-watchdog-fade.png', 'Diagnostics > Watchdog test, parked: re-arming paused, so a KOMBI that plays renderer animations fades the theme out (the app still decides to show)'],
     ['check-control', [{ action: 'cc' }, wait(1200)], { showing: false, reason: 'cc' }, '11-check-control.png', 'A new Check Control message: Track+ hides at once, the KOMBI\'s pop-up (drawn under the panel) shows'],
 ];
 
