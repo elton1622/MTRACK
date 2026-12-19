@@ -1,0 +1,12 @@
+# build output and the head unit's own SDK (never committed: BMW's oap-sdk is not redistributable)
+dist/
+oap-sdk/
+preview/
+# emulator state
+emulator/.data/
+emulator/.cache/
+# tool previews
+tools/fonts-src/preview_*.png
+node_modules/
+*.log
+.DS_Store

@@ -1,0 +1,66 @@
+# Research notes (Track+ 0.1.0)
+
+This is what Track+ is built on, and where each fact comes from. Each repository was read at the commit listed.
+"Car-verified" means the source reports seeing it on a real car. "Unverified" means nobody has reported it yet.
+
+| Repository | Commit | What it gave us |
+|---|---|---|
+| [robertnisipeanu/idrive-apps](https://github.com/robertnisipeanu/idrive-apps) | `a4bb63c` | **cluster-render** 0.9.14: the service that owns the cluster display slots, its protocol (`PROTOCOL.md`) and the Node 8 client (`js/cluster_render_client.js`, MPL-2.0) |
+| [robertnisipeanu/mgu-store](https://github.com/robertnisipeanu/mgu-store) | `b744890` | Store source layouts (`docs/PUBLISHING.md`): repo tree with `mgu-repo.json`, build scripts, `requires`, `mguHmi`, icons |
+| [cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps) | `ae27762` | the **MGU App Kit** (MIT): `app.json` → OAP package, RHMI screens, settings, SOME/IP signals, stub head unit and centre-screen emulator |
+| [bimmer-lab/apps](https://github.com/bimmer-lab/apps) | `bfecc14` | **cluster_themes**: whole-panel themes on cluster-render. Supplies the measured visible area (hood, BMW gear box, seat-belt light), the bottom-strip gear window, FES drive-mode enum and shader budget marks. Its kit snapshot is the one vendored here |
+| [pinguinooo/idrive7-apps](https://github.com/pinguinooo/idrive7-apps) | `660d132` | **adam_mtrack** (M Track cover) and **adam_shiftlights**: guards, staged build, Check Control signals, dead-man recipe, shift-flash behaviour, car-day findings |
+| [Hyperionism/idrive7-cockpit-plus](https://github.com/Hyperionism/idrive7-cockpit-plus) | `8459ae5` | **Cockpit+**: the BC widget implementation, BC stalk detection (car-verified), KombiIF BC decoders |
+
+No source code was copied from cluster_themes, adam_mtrack, adam_shiftlights or Cockpit+. We use facts from them: signal names, enums, measurements and behaviour seen on cars, each credited where it is used. Two pieces of code are vendored, each with its licence: the MGU App Kit (MIT, `kit/`) and the cluster-render Node client (MPL-2.0, `apps/prowebio_track_plus/cluster_render_client.js`).
+
+## The cluster display (iDrive 7, KOMBI4)
+
+- **Target `panel`** = KOMBI slot `0x203`, **1920×720**, scene id `0x010004f8` (fallback `0x01000400`, which is shared with the HUD and BMW's speech dialog). From cluster-render.conf: *"The whole cluster panel, over the gauges and under the telltales (VERIFIED on the car)."* So **BMW's warning telltales stay drawn above any theme**.
+- **Slot 0x200** holds the HMI's right-hand widget: media, phone and the **BC (on-board computer) card**. cluster-render README, Arbitration: *"While `panel` is shown the cluster takes the stock HMI's media widget (slot 0x200) off screen, and puts it back as soon as `panel` goes off screen, before its scene is released (seen on the car)."* Cockpit+ also calls 0x200 the "stock right BC card".
+- **Warnings**: *"During a warning or with a door open, the cluster locks a group of slots … takes everything in it off screen."* The KOMBI does this by itself.
+- **Check Control pop-ups** are drawn by the KOMBI *under* the panel. cluster-render 0.8.19 added `cutout` because *"a Check Control pop-up of the cluster's own showed through a layout covering the panel"* on a G20 KOMBI (Nov 2026).
+- **Linger**: with no visible layer left, the panel stays mapped for `panel_linger_ms` = 3000 ms, then fades and is released. A layer with `preload` keeps the scene loaded but off screen, so the next show needs no reload.
+- **Tick**: the service flushes each target at most `fps = 30` times a second. Uniform changes therefore reach the KOMBI at most 30 times a second.
+- **Renderer animations are not reliable**: on a G01 KOMBI, animations the service hands to the cluster never played (adam_shiftlights 0.4.2 shift flash; adam_mtrack 0.1.1, whose `u_alive` base value 0 drew nothing). Anything essential is driven by uniforms the app sends.
+- **Limits** (cluster-render 0.9.x source): 64 layers per client and 96 in total; 16 assets per client; 16 MiB of pixel memory (images and uncompressed assets count twice); a new-shader burst of 16, then one every 125 ms; a loss guard that quarantines an app whose layers keep restarting the KOMBI.
+- **KOMBI shader marks** (bimmer-lab `tools/shader_budget.js`, from several cars): 32 texture reads held and 38 restarted the KOMBI; about 7.8k–8.7k inlined tokens is the edge; about 70 uniform vectors with 80-step loops restarted a **G21**, and about 22 ran fine; a heavy whole-panel shader dropped the cluster.
+
+### Visible area (bimmer-lab `shared/visible.js`, X3 G01 photos, Nov 2026)
+
+- The binnacle hood hides the top corners. The first visible y is 273 at x 0, 138 at x 100, 85 at x 200, 57 at x 300, 36 at x 400, about 0–20 across the centre, 67 at x 1600, 128 at x 1800 and 240 at x 1920.
+- BMW draws its **seat-belt light over the panel** at x 587–626, y 663–700.
+- BMW's **bottom strip** is y 660–720. Its **gear letter** sits at about x 1380–1460. If a theme covers that letter, BMW draws a solid black box over the theme (bimmer-lab issue #5). With the letter left uncovered, the X3 draws no box, but M cars and the G22 still draw two.
+- **Unverified on a G21.** Track+ ships a calibration pattern (Diagnostics → Test pattern) so these numbers can be photographed and corrected on the car.
+
+## Vehicle signals (raw SOME/IP, read-only subscriptions)
+
+| Value | Interface · field · member | Scaling / enum | Source |
+|---|---|---|---|
+| Engine speed | `vehicle.CDS` · `statusEngineSpeed2` · `actualValueRPMEngineCrankshaft` | ×0.25 rpm, 65535 invalid | kit, Cockpit+, Shift Lights |
+| Vehicle speed | `vehicle.Vehicle2` · `statusCarSpeed2` · `speedVehicleCentreOfGravity` | ×0.015625 km/h, 65535 invalid | kit, M Track |
+| Coolant / oil | `vehicle.CDS` · `statusEngineTemperature` · `temperatureEngineDrive` / `temperatureEngineOilDrive` | ×1 −48 °C, 255 invalid | kit |
+| Gear | `infrastructure.VehicleInformation` · `statusGearboxDrive` · `statusActualGearDrive`, `statusActualStageDrive` | `G1`…`G10`, `R`, `N_OR_P` (or 3…12 = 1st…10th, 1 = R, 2 = N/P); stage P/R/N/D (or 1…4) | kit, Cockpit+ |
+| Gear (alt.) | `VehicleInformation` · `DataPowerTrain2` · `statusGearSelectionDrive` | 1 N, 2 R, 3 P, 5…13 = D1…D9 | Cockpit+ |
+| Drive mode | `drivingexcitement.FES` · `statusFESVehicleDynamicSwitchHMI` · `actualValueModeDrivingExperience` | 1 Sport, 2 Sport+, 3 Sport Individual, 4 Comfort, 5 Comfort+, 6 Comfort Individual, 7 Eco Pro, 8 Eco Pro+, 9 Eco Pro Individual, 10 Adaptive (or the names) | kit live_data via bimmer-lab |
+| Engine type | `vehicle.Vehicle2` · `statusVehiclePartType` · `typeEngine` | `DIESEL_*` / 6, 7 = diesel | kit `engine.js` |
+| Fuel, range | `KombiIF` · `statusRangeTankStatus` · `fluidLevelFuelTank`, `range` | litres (255 none), km (4095 none) | kit live_data, bimmer-lab |
+| Outside temp | `infrastructure.EnvironmentalInformation` · `ExteriorTemperature` · `temperatureExterior` | ×0.5 −40 °C, 255 invalid | Cockpit+ |
+| BC averages | `KombiIF` · `statusBordcomputerAverage` · `consumptionAverage1BC1`, `speedAverage1BC1` | ×0.1; unit enum 1 l/100 km, 2 mpg UK, 3 mpg US, 4 km/l, 7 invalid | Cockpit+ |
+| BC trip | `KombiIF` · `statusBordcomputerTravelData` · `wayPassed`, `rideDurationHours`, `rideDurationMinutes` | km; h, min | Cockpit+ |
+| Cluster clock | `KombiIF` · `statusShowTimeDate` · `displayHour`, `displayMinute` | 15 in `statusDisplayClockTimeDate` = invalid | Cockpit+, kit carclock |
+| **BC button** | `body.Light` · `IndicatorSteeringColumn` · `operationColumnStalks` | **bit 0x40** = BC button (0x01/0x02 turn, 0x04 flash, 0x08 main beam). Car-verified by Cockpit+ (KOMBI4). Short press ≤ 1.2 s; a long press resets the trip | Cockpit+ |
+| BC page | `KombiIF` · `statusKombiSelection` · `statusActivationInstrumentPackBC` | changes when the BC page changes | Cockpit+ |
+| Check Control | `checkcontrol.CheckControlMaster` · `basicList`; `KombiInterface_2` · `newCCMessage` | list of active messages; a new message | M Track |
+| Day / night | `vehicle.Vehicle` · `statusDayNightChangeOver` · `dayNightChangeOver` | `TAG` day, `NACHT` night | Shift Lights |
+
+## Why the BC card disappears, and what we can do
+
+The KOMBI itself takes slot 0x200 off screen while the panel is shown. Our layers do not cover the card; the card is not drawn at all. These approaches were considered:
+
+1. **Cut-out through our layers**: does not help. A cut-out shows what the KOMBI draws *under* the panel, and slot 0x200 is not drawn while the panel is shown. (Cut-outs do help with Check Control pop-ups, which are drawn under the panel.)
+2. **Another target**: `map` (0x100, 1088×480) leaves BMW's gauges and the 0x200 card alone, but it cannot hold a full cluster theme. `hud` is the windscreen display. So no other target gives a full theme with the BC card beside it.
+3. **Release the panel on a BC press (BC peek)**: works with the service as it is. Hiding every layer shows BMW's gauges at once, and the 0x200 card comes back when the panel goes off screen, after the 3 s linger. A layer with `preload` keeps the scene loaded, so Track+ comes back without a reload. Implemented as **BC mode: Native BC peek**.
+4. **Our own BC panel** fed from the KombiIF BC signals and cycled by the BC button, read-only, as Cockpit+ does on cars. Implemented as **BC mode: Track+ BC panel** (default).
+
+The factory BC button is never touched: Track+ only subscribes to the stalk and selection signals. It writes nothing, holds nothing back and sends nothing.

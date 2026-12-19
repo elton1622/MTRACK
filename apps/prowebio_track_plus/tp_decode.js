@@ -1,0 +1,211 @@
+'use strict';
+/**
+ * tp_decode.js - the car's raw SOME/IP values to engineering units. Pure, Node 8. Every decoder returns null
+ * for a value the car marks invalid, or one it does not send in a shape we know: Track+ never invents a
+ * number. Field names, scalings and enums: docs/RESEARCH.md (each with its source).
+ */
+
+const num = (v) => typeof v === 'number' && isFinite(v);
+/** A plain object's member, or the value itself when the car sent the member alone. */
+function member(v, key) {
+    if (v && typeof v === 'object') return v[key];
+    return v;
+}
+/** An enum that may come as its number or its name: a number stays, a numeric string becomes a number. */
+function enumOf(x) {
+    if (typeof x === 'string') {
+        const t = x.trim();
+        if (/^\d+$/.test(t)) return Number(t);
+        return t.toUpperCase();
+    }
+    return x;
+}
+
+/** CDS.statusEngineSpeed2.actualValueRPMEngineCrankshaft: x0.25 rpm, 65535 invalid. */
+function rpm(v) {
+    const r = member(v, 'actualValueRPMEngineCrankshaft');
+    if (!num(r) || r < 0 || r >= 65535) return null;
+    return r * 0.25;
+}
+
+/** Vehicle2.statusCarSpeed2.speedVehicleCentreOfGravity: x0.015625 km/h, 65535 invalid. */
+function speed(v) {
+    const r = member(v, 'speedVehicleCentreOfGravity');
+    if (!num(r) || r < 0 || r >= 65535) return null;
+    return r * 0.015625;
+}
+
+/** CDS.statusEngineTemperature: x1 - 48 degC, 255 invalid. */
+function temp48(r) { return num(r) && r >= 0 && r < 255 ? r - 48 : null; }
+function engineTemps(v) {
+    if (!v || typeof v !== 'object') return { coolant: null, oil: null };
+    return { coolant: temp48(v.temperatureEngineDrive), oil: temp48(v.temperatureEngineOilDrive) };
+}
+
+const GEARS = { G1: 1, G2: 2, G3: 3, G4: 4, G5: 5, G6: 6, G7: 7, G8: 8, G9: 9, G10: 10, R: -1, N_OR_P: 0 };
+const STAGES = { P: 'P', R: 'R', N: 'N', D: 'D', 1: 'P', 2: 'R', 3: 'N', 4: 'D' };
+
+/** VehicleInformation.statusGearboxDrive: { stage 'P'|'R'|'N'|'D'|null, gear -1 (R), 0 (N/P), 1..10, null }. */
+function gearbox(v) {
+    if (!v || typeof v !== 'object') return { stage: null, gear: null };
+    let g = enumOf(v.statusActualGearDrive), gear = null;
+    if (num(g)) gear = g >= 3 && g <= 12 ? g - 2 : g === 1 ? -1 : g === 2 ? 0 : null;
+    else if (typeof g === 'string' && Object.prototype.hasOwnProperty.call(GEARS, g)) gear = GEARS[g];
+    const st = enumOf(v.statusActualStageDrive);
+    const stage = Object.prototype.hasOwnProperty.call(STAGES, st) ? STAGES[st] : null;
+    return { stage, gear };
+}
+
+/** VehicleInformation.DataPowerTrain2.statusGearSelectionDrive: 1 N, 2 R, 3 P, 5..13 D1..D9. */
+function gearSelection(v) {
+    let n = enumOf(member(v, 'statusGearSelectionDrive'));
+    if (typeof n === 'string') n = { N: 1, R: 2, P: 3, NP: 4 }[n];
+    if (n === 1) return { stage: 'N', gear: 0 };
+    if (n === 2) return { stage: 'R', gear: -1 };
+    if (n === 3) return { stage: 'P', gear: 0 };
+    if (num(n) && n >= 5 && n <= 13) return { stage: 'D', gear: n - 4 };
+    return null;
+}
+
+/** MDrive.dataDisplayGearbox.displayProgramGearbox: the shifter programme, 'S' or 'M' (else null: plain D). */
+function program(v) {
+    const p = enumOf(member(v, 'displayProgramGearbox'));
+    if (p === 'S_MINUS_PROGRAMM' || p === 1) return 'S';
+    if (p === 'M_MINUS_PROGRAMM' || p === 2) return 'M';
+    return null;
+}
+
+/**
+ * FES.statusFESVehicleDynamicSwitchHMI.actualValueModeDrivingExperience -> one of Track+'s mode slots:
+ * 'ecopro', 'comfort', 'sport', 'sportind', 'sportplus', 'adaptive', or null (none / unknown).
+ * Wire numbers: 1 Sport, 2 Sport+, 3 Sport Individual, 4 Comfort, 5 Comfort+, 6 Comfort Individual,
+ * 7 Eco Pro, 8 Eco Pro+, 9 Eco Pro Individual, 10 Adaptive; plug-in hybrids 15..23 (bimmer-lab hud.js,
+ * from the kit's live_data). Names come with or without PHEV_.
+ */
+const MODE_NAMES = {
+    1: 'SPORT_DYNAMIC', 2: 'SPORT_EXPERT', 3: 'SPORT_INDIVIDUAL', 4: 'COMFORT', 5: 'COMFORT_PLUS', 6: 'COMFORT_INDIVIDUAL',
+    7: 'ECO_PRO_EFFICIENT', 8: 'ECO_PRO_PLUS', 9: 'ECO_PRO_INDIVIDUAL', 10: 'ADAPTIVE',
+    15: 'PHEV_SPORT_STANDARD', 16: 'PHEV_SPORT_INDIVIDUAL', 17: 'PHEV_HYBRID_STANDARD', 18: 'PHEV_HYBRID_ECO',
+    19: 'PHEV_HYBRID_COMFORT', 20: 'PHEV_ELECTRIC_STANDARD', 21: 'PHEV_ELECTRIC_INDIVIDUAL', 22: 'PHEV_BATTERYCONTROL',
+    23: 'PHEV_SPORT_PLUS',
+};
+function driveMode(v) {
+    const raw = enumOf(member(v, 'actualValueModeDrivingExperience'));
+    let name = num(raw) ? MODE_NAMES[raw] : typeof raw === 'string' ? raw : null;
+    if (!name) return null;
+    name = name.replace(/^PHEV_/, '');
+    if (/^SPORT_(EXPERT|PLUS)/.test(name)) return 'sportplus';
+    if (/^SPORT_INDIVID/.test(name)) return 'sportind';
+    if (/^SPORT/.test(name)) return 'sport';
+    if (/^ECO|HYBRID_ECO/.test(name)) return 'ecopro';
+    if (/^ADAPTIVE/.test(name)) return 'adaptive';
+    if (/^COMFORT|^HYBRID|^ELECTRIC|^BATTERY/.test(name)) return 'comfort';
+    return null;
+}
+
+/** Vehicle2.statusVehiclePartType.typeEngine: 'diesel' (DIESEL_*, 6, 7), 'petrol' (another known type), null. */
+function engineType(v) {
+    const t = enumOf(member(v, 'typeEngine'));
+    if (t === 6 || t === 7 || (typeof t === 'string' && t.indexOf('DIESEL') === 0)) return 'diesel';
+    if ((num(t) && t > 0 && t < 255 && t !== 6 && t !== 7) || (typeof t === 'string' && /^(OTTO|PETROL|BENZIN|GASOLINE)/.test(t))) return 'petrol';
+    return null;
+}
+
+/** KombiIF.statusRangeTankStatus: fuel litres (255 none), range km (4095 none). */
+function tank(v) {
+    if (!v || typeof v !== 'object') return { fuelL: null, rangeKm: null };
+    const f = v.fluidLevelFuelTank, r = v.range;
+    return { fuelL: num(f) && f >= 0 && f < 255 ? f : null, rangeKm: num(r) && r >= 0 && r < 4095 ? r : null };
+}
+
+/** EnvironmentalInformation.ExteriorTemperature.temperatureExterior: x0.5 - 40 degC, 255 invalid. */
+function ambient(v) {
+    const r = member(v, 'temperatureExterior');
+    return num(r) && r >= 0 && r < 255 ? r * 0.5 - 40 : null;
+}
+
+/** The BC consumption unit as l/100 km from the car's enum (1 l/100 km, 2 mpg UK, 3 mpg US, 4 km/l, 7 invalid). */
+function toL100(value, unit) {
+    if (!num(value) || value <= 0 || value >= 6553) return null;
+    const u = enumOf(unit);
+    if (u === 7 || (typeof u === 'string' && /UNGUELTIG|UNBEFUELLT|INVALID/.test(u))) return null;
+    if (u === 3 || (typeof u === 'string' && /MPG_?_?US/.test(u))) return 235.214583 / value;
+    if (u === 2 || (typeof u === 'string' && /MPG_?_?UK/.test(u))) return 282.480936 / value;
+    if (u === 4 || (typeof u === 'string' && /KM_?_?S?_?_?L/.test(u))) return 100 / value;
+    return value;
+}
+
+/** KombiIF.statusBordcomputerAverage: average consumption (l/100 km) and average speed (km/h), x0.1. */
+function bcAverage(v) {
+    const out = { consumption: null, avgSpeed: null };
+    if (!v || typeof v !== 'object') return out;
+    const c1 = v.consumptionAverage1BC1, c2 = v.consumptionAverage2BC2;
+    const raw = num(c1) && c1 > 0 && c1 < 4095 ? c1 : num(c2) && c2 > 0 && c2 < 4095 ? c2 : null;
+    if (raw !== null) out.consumption = toL100(raw * 0.1, v.statusUnitOfMeasurementConsumptionBC);
+    const s = v.speedAverage1BC1;
+    if (num(s) && s >= 0 && s < 4095) {
+        const mph = /MPH/i.test(String(v.statusUnitOfMeasurementSpeedBC || ''));
+        out.avgSpeed = s * 0.1 * (mph ? 1.609344 : 1);
+    }
+    return out;
+}
+
+/** KombiIF.statusBordcomputerTravelData: distance (km) and time (minutes) of the trip. */
+function bcTravel(v) {
+    const out = { tripKm: null, tripMin: null };
+    if (!v || typeof v !== 'object') return out;
+    if (num(v.wayPassed) && v.wayPassed >= 0 && v.wayPassed < 65535) out.tripKm = v.wayPassed;
+    const h = v.rideDurationHours, m = v.rideDurationMinutes;
+    if (num(h) && h >= 0 && h < 4095 && num(m) && m >= 0 && m < 60) out.tripMin = h * 60 + m;
+    return out;
+}
+
+/** KombiIF.statusShowTimeDate: the time the cluster shows, { h, m } or null. */
+function clock(v) {
+    if (!v || typeof v !== 'object' || v.statusDisplayClockTimeDate === 15) return null;
+    const h = v.displayHour, m = v.displayMinute;
+    if (!num(h) || !num(m) || h < 0 || h > 23 || m < 0 || m > 59) return null;
+    return { h, m };
+}
+
+/** body.Light.IndicatorSteeringColumn.operationColumnStalks: the raw bit field (0..254), or null. */
+function stalk(v) {
+    const r = member(v, 'operationColumnStalks');
+    return num(r) && r >= 0 && r < 255 ? r : null;
+}
+const STALK_BC = 0x40;
+
+/** KombiIF.statusKombiSelection: the BC page the cluster shows (an id that changes on each BC press), or null. */
+function bcSelection(v) {
+    if (!v || typeof v !== 'object') return null;
+    const b = v.statusActivationInstrumentPackBC;
+    return num(b) && b >= 0 && b < 2147483647 ? b : null;
+}
+
+/**
+ * CheckControlMaster.basicList: how many Check Control messages are active, or null when the shape is unknown.
+ * The list may come as an array or as an object holding one.
+ */
+function ccCount(v) {
+    if (Array.isArray(v)) return v.length;
+    if (v && typeof v === 'object') {
+        const keys = Object.keys(v);
+        for (let i = 0; i < keys.length; i++) if (Array.isArray(v[keys[i]])) return v[keys[i]].length;
+        if (num(v.count)) return v.count;
+        return keys.length ? null : 0;
+    }
+    return null;
+}
+
+/** Vehicle.statusDayNightChangeOver.dayNightChangeOver: 'day' (TAG), 'night' (NACHT), null. */
+function dayNight(v) {
+    const r = enumOf(member(v, 'dayNightChangeOver'));
+    if (r === 'TAG' || r === 'DAY') return 'day';
+    if (r === 'NACHT' || r === 'NIGHT') return 'night';
+    return null;
+}
+
+module.exports = {
+    rpm, speed, engineTemps, gearbox, gearSelection, program, driveMode, engineType, tank, ambient,
+    toL100, bcAverage, bcTravel, clock, stalk, STALK_BC, bcSelection, ccCount, dayNight, MODE_NAMES,
+};
