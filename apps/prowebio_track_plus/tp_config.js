@@ -53,15 +53,15 @@ const SHIFT = {
 
 /** The centre column: the gear with the setup bars beside it, the rule, the speed, a second speed in mph. */
 const CENTRE = {
-    rect: { x: 736, y: 296, w: 448, h: 248 },
-    gear: { cap: 92, baseline: 405, x: 960 },
+    rect: { x: 736, y: 288, w: 448, h: 256 },
+    gear: { cap: 96, baseline: 405, x: 960 },
     stage: { cap: 30 },
-    stack: { gap: 18, w: 44, bar: 9, barGap: 6 },
+    stack: { minX: 1044, gap: 18, w: 45, bar: 9, barGap: 6 },
     rule: { y: 429, half: 216, cap: 46 },
-    speed: { cap: 54, baseline: 525, x: 960 },
-    unit: { cap: 15, baseline: 490, x: 1081 },
-    speed2: { cap: 44, baseline: 597, x: 960 },
-    unit2: { cap: 15, baseline: 579, x: 1049 },
+    speed: { cap: 57, baseline: 525, x: 960 },
+    unit: { cap: 15, baseline: 490, x: 1089 },
+    speed2: { cap: 48, baseline: 597, x: 960 },
+    unit2: { cap: 15, baseline: 579, x: 1057 },
     mode: { cap: 17, baseline: 141 },
 };
 
