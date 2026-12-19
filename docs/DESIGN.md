@@ -74,12 +74,18 @@ The photo's centre column sits about 8 px right of the brackets' axis; Track+ ce
 - **Odometer and BC** (right): label at x 1396 and the value after it on baseline 294, a hairline at y 312 from
   x 1393 to 1698 with a separate bright end; the BC page's two title lines at x 1465 (baselines 356, 396); two rows
   with a short label at x 1465, the value at x 1520 (24 px figures) and the unit after it, baselines 450 and 501.
-- **Dials:** a thin arc of the circle (270, 515), r 138, from 108° (empty / cold, at the bottom) to 205° (full /
-  hot, at the top left), the right dial its mirror image. Labels 1, 1/2, 0 (fuel) and 150, 100, 50 (oil) inside
-  the arc, the middle one a little above its tick (the photo: "100" just above the pointer). The red pointer
-  has a bright core and points at a focus (322, 555). The photo's pointer
-  at mid-scale runs about 16° above horizontal, not 38° as a radial one would. A grey sweep fills the arc's inside
-  under the pointer; the oil dial has a blue cold zone at its lower end and a red hot zone at its upper end.
+- **Fuel and engine oil temperature** follow the [G80 M3 Competition photograph](https://hips.hearstapps.com/hmg-prod/images/p90415055-lowres-the-new-bmw-m3-compe-1665675219.jpg),
+  with a second view from [Mirror Media](https://v3-statics.mirrormedia.mg/images/20211104095714-6a32533dad107b1488eb20f593ff2c1c-w1600.jpg)
+  and a [G82 M4 comparison](https://www.mad4wheels.com/img/free-car-images/mobile/18747/bmw-m4-g82-competition-uk-version-2021-623938.jpg).
+  The lower scale flattens into a short coloured line. The narrow upper bend ends in a hook.
+  Both needles follow the same nine-point path, mirrored across the cluster. In the left frame the
+  needle starts at (247, 627), crosses (161, 574) at half scale and reaches (151, 465) at full scale.
+  These coordinates are estimates from photos. The fuel scale reads 0 to 1 tank and the
+  oil-can symbol identifies the 50–150 °C engine oil scale. The app leaves a needle hidden if its signal
+  is missing. The pump turns amber in reserve.
+  Each gauge uses a 240 × 572 R8 texture. The top half stores the numbers, symbols and scale markings.
+  The bottom half stores the silver fill. The shader reveals the fill up to the live pointer and dims it
+  beneath the numbers. The visible layer measures 240 × 286 pixels.
 - **Bottom row:** a pump symbol and the range from x 283, the clock from x 429, the outside temperature from x
   1490 (the photo: 1470, moved right so BMW's gear letter at x 1380-1460 stays clear), baseline 704.
 

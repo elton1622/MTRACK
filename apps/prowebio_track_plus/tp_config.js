@@ -66,15 +66,23 @@ const CENTRE = {
 };
 
 /**
- * Fuel (lower left) and oil temperature (lower right, its mirror image): a thin arc of the circle (cx, cy, r),
- * s = 0 (empty, cold) at angle a0 and s = 1 at a1 (degrees on the screen, y down, from +x). The red pointer and
- * the fill under it point at `focus` rather than at the circle's centre, as on BMW's dial.
+ * M3 / M4 side instruments. Track anchors follow the inside edge of the scale,
+ * from empty to full in eighths. Coordinates are in the left dial's frame.
  */
 const GAUGE = {
-    cx: 270, cy: 515, r: 138, a0: 108, a1: 205, focus: [322, 555],
-    line: 2.2, pointer: { len: 43, w: 9 }, fill: 54, zone: 9,
-    labelCap: 21,
-    rect: { x: 100, y: 424, w: 220, h: 292 },
+    rail: [[142, 461], [116, 491], [116, 501], [126, 531], [136, 563], [162, 608], [183, 627],
+        [192, 635], [203, 641], [215, 642]],
+    bottom: [[215, 642], [244, 642], [244, 635], [251, 632], [254, 643]],
+    top: [[142, 461], [150, 465], [146, 456]],
+    marks: [[[122, 519], [127, 517]], [[184, 628], [188, 623]], [[147, 577], [155, 574], [150, 581]]],
+    track: [[247, 627], [215, 627], [194, 616], [177, 595], [161, 574],
+        [143, 544], [133, 515], [134, 489], [151, 465]],
+    emptyAngle: -21, fullAngle: -5,
+    pointer: { len: 62, w: 9 }, fill: 57, labelCap: 18.5,
+    // Centre x, y and half-width of the printed numbers in the left frame, low to high.
+    labels: { fuel: [[249, 602, 11], [207, 548, 25], [173, 477, 7]], oil: [[241, 602, 23], [203, 550, 31], [181, 490, 31]] },
+    numbers: { fuel: ['0', '1/2', '1'], oil: ['50', '100', '150'] },
+    rect: { x: 80, y: 430, w: 240, h: 286 },
     oil: { min: 50, max: 150, cold: 70, hot: 130, crit: 140 },
     fuel: { low: 0.15, reserveKm: 50 },
 };

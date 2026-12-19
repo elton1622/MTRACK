@@ -223,9 +223,9 @@ function build(input) {
     const Gc = C.GAUGE;
     const dial = (value) => {
         if (value < 0) return { u_ptr: [-1000, -1000, 1, 0], u_norm: [0, 1] };
-        const p = G.gaugePoint(value, -1), d = G.gaugeDir(value, -1), e = G.gaugePoint(value - 0.1, -1);
-        let n = [-d[1], d[0]];
-        if ((e[0] - p[0]) * n[0] + (e[1] - p[1]) * n[1] < 0) n = [d[1], -d[0]];
+        const p = G.gaugePoint(value, -1), d = G.gaugeDir(value, -1);
+        // Positive distance always points towards empty along this rising, inward-facing sweep.
+        const n = [-d[1], d[0]];
         const r4 = (v) => Math.round(v * 1e4) / 1e4;
         return { u_ptr: [r4(p[0]), r4(p[1]), r4(d[0]), r4(d[1])], u_norm: [r4(n[0]), r4(n[1])] };
     };

@@ -27,8 +27,9 @@ from photos of the real cluster ([docs/DESIGN.md](docs/DESIGN.md)) and redrawn b
 - **Drive overview** shows drive mode, transmission, oil temperature and fuel on the G21. Press BC to see the trip average. Disable the overview in BC widgets to start on trip average.
 - **The odometer** over a hairline, then the **Track+ BC panel** (a two-line title and two values), paged with the
   car's own BC button.
-- **Fuel** (lower left) and **oil temperature** (lower right) as BMW's thin dials: a silver arc, a red pointer, a
-  grey sweep under it, cold (blue) and hot (red) zones on the oil dial.
+- The **fuel gauge** (lower left) and **engine oil temperature gauge** (lower right) have thin silver scales,
+  flat lower ends, red pointers and a silver fill. The oil scale runs from 50 to 150 °C. The fuel pump turns
+  amber in reserve. A missing reading hides the corresponding pointer.
 - **Range, clock and outside temperature** along the bottom, BMW's gear letter left uncovered there.
 - **Shift lights** across the top, dark until they light: amber to red from the outside in, all red at the shift
   point (flashing), the gear turns red.

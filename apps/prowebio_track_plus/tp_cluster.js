@@ -151,7 +151,7 @@ class ClusterOut extends EventEmitter {
         cr.pixels(art, null, panel.data);
         // sheets (filled by sheets())
         V.EFFECTS.forEach((e) => {
-            if (e.sheet) add('sheet:' + e.sheet, cr.asset({ target, format: 'r8', w: e.rect.w, h: e.rect.h, sampling: 'bilinear' }));
+            if (e.sheet) add('sheet:' + e.sheet, cr.asset({ target, format: 'r8', w: e.rect.w, h: e.rect.h * (e.shader === 'gauge' ? 2 : 1), sampling: 'bilinear' }));
         });
         // the watchdog: one shared value every layer's u_alive follows; its own value 1
         this.alive = add('value:alive', cr.value({ target, type: 'float', v: 1 }));

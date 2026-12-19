@@ -131,17 +131,38 @@ function scaleMarks(maxRpm) {
 
 /* ---- fuel and oil dials ------------------------------------------------------------------------------------ */
 
-const G = C.GAUGE;
-function gaugeAngle(s) { return G.a0 + (G.a1 - G.a0) * s; }
-/** A point at radius rho (default: on the arc) and s on the dial of side (-1 fuel on the left, +1 oil on the right). */
-function gaugePoint(s, side, rho) {
-    const a = gaugeAngle(s) * RAD, r = rho === undefined ? G.r : rho;
-    return [mirrorX(G.cx + r * Math.cos(a), side || -1), G.cy + r * Math.sin(a)];
+// Sample the cubic segments of a scale rail in the left coordinate frame.
+function gaugeCurve(pts) {
+    const path = [pts[0]];
+    for (let i = 1; i < pts.length; i += 3) {
+        const a = pts[i - 1], b = pts[i], c = pts[i + 1], d = pts[i + 2];
+        for (let k = 1; k <= 18; k++) {
+            const t = k / 18, u = 1 - t;
+            path.push([0, 1].map((j) => u * u * u * a[j] + 3 * t * u * u * b[j] + 3 * t * t * u * c[j] + t * t * t * d[j]));
+        }
+    }
+    return path;
 }
-/** The unit vector from the arc point at s toward the dial's focus (the pointer's direction). */
+
+// The four equal intervals on the glass are different lengths in screen space.
+// Sample the measured anchors with a cubic so the pointer travels smoothly.
+const G = C.GAUGE;
+function gaugePoint(s, side) {
+    const k = G.track, last = k.length - 1;
+    const t = Math.max(0, Math.min(1, s)) * last, i = Math.min(last - 1, Math.floor(t)), u = t - i;
+    const a = k[Math.max(i - 1, 0)], b = k[i], c = k[i + 1], d = k[Math.min(i + 2, last)];
+    const value = (j) => {
+        const m = (c[j] - a[j]) / 2, n = (d[j] - b[j]) / 2;
+        const delta = c[j] - b[j];
+        return b[j] + u * (m + u * (3 * delta - 2 * m - n + u * (m + n - 2 * delta)));
+    };
+    return [mirrorX(value(0), side), value(1)];
+}
+// Even near full the needle tilts slightly upwards. The two sides face one another.
+function gaugeAngle(s) { return G.emptyAngle + (G.fullAngle - G.emptyAngle) * Math.max(0, Math.min(1, s)); }
 function gaugeDir(s, side) {
-    const p = gaugePoint(s, -1), dx = G.focus[0] - p[0], dy = G.focus[1] - p[1], L = Math.sqrt(dx * dx + dy * dy);
-    return [(side > 0 ? -dx : dx) / L, dy / L];
+    const a = gaugeAngle(s) * RAD;
+    return [(side > 0 ? -1 : 1) * Math.cos(a), Math.sin(a)];
 }
 
 /**
@@ -175,5 +196,5 @@ function visibleRect(r) {
 module.exports = {
     RAD, hoodY, mirrorX,
     bracketOuterX, bracketWidth, bracketInnerX, bracketU, bracketS, bracketY, bracketLen, bracketFit, fitS, scaleMarks,
-    gaugeAngle, gaugePoint, gaugeDir, shiftSegment, visibleRect,
+    gaugeCurve, gaugeAngle, gaugePoint, gaugeDir, shiftSegment, visibleRect,
 };

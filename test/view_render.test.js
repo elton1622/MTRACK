@@ -227,6 +227,52 @@ module.exports = {
             assert.ok(b.x + b.w < 1920 - Geo.bracketInnerX(b.y + b.h) - 4, n + ' clear of the right bracket');
         });
     },
+    'dials: the pointer follows the measured scale and mirrors at every reading'() {
+        const samples = [[247, 627], [194, 616], [161, 574], [133, 515], [151, 465]];
+        samples.forEach((p, i) => assert.deepStrictEqual(Geo.gaugePoint(i / 4, -1), p));
+        let last = Infinity;
+        for (let i = 0; i <= 256; i++) {
+            const s = i / 256, p = Geo.gaugePoint(s, -1), d = Geo.gaugeDir(s, -1);
+            assert.deepStrictEqual(Geo.gaugePoint(s, 1), [C.PANEL.w - p[0], p[1]]);
+            assert.deepStrictEqual(Geo.gaugeDir(s, 1), [-d[0], d[1]]);
+            const v = p[1] + p[0] / 2;
+            assert.ok(v < last, 'each diagonal must intersect the sweep once');
+            last = v;
+            const x = p[0] + d[0] * C.GAUGE.pointer.len, y = p[1] + d[1] * C.GAUGE.pointer.len;
+            const r = S.gaugeRect(-1);
+            assert.ok(x < r.x + r.w - 5 && y > r.y + 5 && y < C.CAR.stripY - 5);
+        }
+    },
+    'dials: tank calibration, reserve and engine oil stay separate from coolant'() {
+        const input = (fuelL, oil) => build(Object.assign({}, T0, { fuelL, oil, coolant: 87 }), { tankLitres: 52 }).uniforms;
+        [0, 0.25, 0.5, 0.75, 1].forEach((s) => {
+            const u = input(52 * s, 50 + 100 * s);
+            assert.deepStrictEqual(u.oil.u_value, [s]);
+            assert.deepStrictEqual(u.fuel.u_value, [s]);
+            assert.deepStrictEqual(u.fuel.u_ptr, u.oil.u_ptr);
+        });
+        assert.strictEqual(input(4, 105).fuel.u_zone[3], 1);
+        assert.strictEqual(input(26, 105).fuel.u_zone[3], 0);
+        assert.strictEqual(input(null, 92).fuel.u_value[0], -1);
+        assert.strictEqual(input(26, null).oil.u_value[0], -1);
+        assert.strictEqual(input(26, 30).oil.u_value[0], 0);
+        assert.strictEqual(input(26, 160).oil.u_value[0], 1);
+    },
+    'dials: both textures contain mirrored fill below the print without leaking into the range row'() {
+        const left = S.gaugeSheet('fuel'), right = S.gaugeSheet('oil');
+        const w = left.rect.w, h = left.rect.h, size = w * h;
+        const strip = (C.CAR.stripY - left.rect.y) * w;
+        [left, right].forEach((dial) => {
+            assert.strictEqual(dial.sheet.h, 2 * h);
+            assert.ok(dial.sheet.data.slice(size, size + strip).some((v) => v > 200));
+            assert.ok(!dial.sheet.data.slice(size + strip).some(Boolean));
+        });
+        assert.ok(!right.sheet.data.slice(strip, size).some(Boolean));
+        assert.ok(left.sheet.data.slice(strip, size).some(Boolean), 'range pump');
+        for (let y = size; y < 2 * size; y += w) for (let x = 0; x < w; x++) {
+            assert.strictEqual(left.sheet.data[y + x], right.sheet.data[y + w - 1 - x]);
+        }
+    },
     'sheets: drawn inside their rects, nothing cut at the edges'() {
         [6000, 8000].forEach((max) => [-1, 1].forEach((side) => {
             const b = S.bracketSheet(side, R.resolveScale(get({ rpmMax: max }), max > 6000 ? 'petrol' : 'diesel'), {});

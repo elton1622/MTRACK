@@ -334,14 +334,17 @@ void main() {
 }
 
 /**
- * Fuel (u_side -1) or oil temperature (+1), BMW's dial: a thin silver arc, the cold (blue) and hot (red) zones
- * along its inner side (u_zone.x / .y in s), a grey fill under the pointer and the red pointer itself, which
- * points at the dial's focus (u_ptr: the arc point at the value, u_dir: toward the focus, and the normal
- * that points to the empty side). u_value < 0: no value, no pointer.
+ * The top half of each sheet carries the fixed print. The lower half stores
+ * the metallic sweep, masked by the live pointer's half-plane. Fold the oil
+ * gauge into the fuel coordinate frame for all maths except the text.
  */
 function gauge() {
-    const Gc = C.GAUGE, RAD = Math.PI / 180;
-    const a0 = Gc.a0 * RAD, a1 = Gc.a1 * RAD, arc = Gc.r * (a1 - a0);
+    const gc = C.GAUGE;
+    // Keep contrast behind the numbers when a red needle passes their baseline.
+    const masks = gc.labels.fuel.map((v, i) => {
+        const vec = (a) => 'vec3(' + a.map(f).join(', ') + ')';
+        return 'labelFade(p, mix(' + vec(v) + ', ' + vec(gc.labels.oil[i]) + ', oil))';
+    });
     return HEAD + OVER + `
 uniform float u_side;
 uniform float u_value;
@@ -356,54 +359,53 @@ uniform vec3 u_cold;
 uniform vec3 u_silver;
 uniform vec3 u_num;
 uniform sampler2D u_sheet;
+float labelFade(vec2 p, vec3 labelBox) {
+    vec2 q = abs(p - labelBox.xy) - vec2(labelBox.z, ${f(gc.labelCap / 2)});
+    float corner = length(max(q + 5.0, vec2(0.0))) - 5.0;
+    return mix(0.16, 1.0, smoothstep(-2.0, 9.0, corner));
+}
 void main() {
-    vec2 pp = u_rect.xy + v_uv * u_rect.zw;
-    vec2 p = pp;
+    vec2 p = u_rect.xy + v_uv * u_rect.zw;
     if (u_side > 0.0) p.x = 1920.0 - p.x;
-    vec2 d = p - vec2(${f(Gc.cx)}, ${f(Gc.cy)});
-    float rho = length(d);
-    float ang = atan(d.y, d.x);
-    if (ang < 0.0) ang += 6.2831853;
-    float s = (ang - ${f(a0)}) / ${f(a1 - a0)};
-    float sp = s * ${f(arc)};
-    float onArc = smoothstep(-0.5, 0.5, sp) * (1.0 - smoothstep(${f(arc - 0.5)}, ${f(arc + 0.5)}, sp));
-    float r = ${f(Gc.r)} - rho;
-    float has = step(0.0, u_value);
+    vec2 uv = vec2(v_uv.x, v_uv.y * 0.5);
+    float ink = texture2D(u_sheet, uv).r;
+    float sweep = texture2D(u_sheet, uv + vec2(0.0, 0.5)).r;
     vec4 acc = vec4(0.0);
-    // Bright metallic sector under the pointer with a narrow double bezel.
-    float side = dot(p - u_ptr.xy, u_norm);
-    float fin = smoothstep(9.0, 11.0, r) * (1.0 - smoothstep(19.0, ${f(Gc.fill)}, r)) * onArc;
-    float along = clamp(s / max(u_value, 0.02), 0.0, 1.0);
-    vec3 fc = u_zone.w > 0.5 ? u_warn : u_lit;
-    acc = over(acc, vec3(0.04, 0.095, 0.16), fin);
-    acc = over(acc, fc * (0.44 + 0.56 * along), fin * has * smoothstep(0.0, 3.0, side));
-    float cold = 1.0 - smoothstep(u_zone.x - 0.006, u_zone.x + 0.006, s);
-    float hot = smoothstep(u_zone.y - 0.006, u_zone.y + 0.006, s);
-    float reserve = (u_side < 0.0 ? 1.0 : 0.0) * (1.0 - smoothstep(0.13, 0.14, s));
-    vec3 arcColor = mix(mix(u_num, u_cold, cold), u_red, max(reserve, hot));
-    acc = over(acc, arcColor, (1.0 - smoothstep(1.1, 2.1, abs(r - 6.0))) * onArc);
-    acc = over(acc, arcColor, (1.0 - smoothstep(0.0, 1.0, abs(r - 18.0))) * onArc * 0.56);
-    acc = over(acc, arcColor, max(cold, max(hot, reserve)) * fin * 0.36);
-    // the arc
-    acc = over(acc, u_silver, (1.0 - smoothstep(${f(Gc.line / 2 - 0.5)}, ${f(Gc.line / 2 + 0.5)}, abs(r))) * onArc);
-    // A folded, coloured return at each end of the metallic sweep.
-    float tail = min(sp, ${f(arc)} - sp);
-    float taper = clamp(-tail / 31.0, 0.0, 1.0);
-    float tip = max(max(tail, -31.0 - tail), abs(r - 8.0 - taper * 16.0) - 7.0 * (1.0 - taper));
-    acc = over(acc, arcColor * (0.66 - taper * 0.44), 1.0 - smoothstep(-0.4, 0.6, tip));
-    // labels, ticks, the symbol (the bottom row's pump goes with BMW's own row)
-    float art = texture2D(u_sheet, v_uv).r * (u_strip > 0.5 || pp.y < ${f(C.CAR.stripY)} ? 1.0 : 0.0);
-    acc = over(acc, u_num, art);
-    // the pointer: from the arc toward the focus with a luminous core
-    vec2 q = p - u_ptr.xy;
-    float t = dot(q, u_ptr.zw);
-    float off = abs(dot(q, vec2(-u_ptr.w, u_ptr.z)));
-    float hw = mix(${f(Gc.pointer.w / 2)}, ${f(Gc.pointer.w * 0.3)}, clamp(t / ${f(Gc.pointer.len)}, 0.0, 1.0));
-    float inLen = smoothstep(9.0, 10.0, t) * (1.0 - smoothstep(${f(Gc.pointer.len - 1)}, ${f(Gc.pointer.len)}, t));
-    float bar = has * inLen * (1.0 - smoothstep(hw - 0.6, hw + 0.6, off));
-    float glow = has * inLen * exp(-max(off - hw, 0.0) / 4.0) * (1.0 - bar) * 0.5;
-    acc = over(acc, u_red, glow);
-    acc = over(acc, mix(u_red, vec3(1.0, 0.68, 0.59), (1.0 - smoothstep(0.0, hw, off)) * 0.8), bar);
+
+    // Flat blue or red return at the bottom, red hook at the top on the oil dial.
+    float lower = smoothstep(214.0, 218.0, p.x) * smoothstep(616.0, 624.0, p.y) * (1.0 - step(${f(C.CAR.stripY)}, p.y));
+    float upper = 1.0 - smoothstep(480.0, 486.0, p.y);
+    float oil = step(0.0, u_side);
+    vec3 ruby = u_red * vec3(0.78, 0.28, 0.86);
+    vec3 printCol = mix(u_num, mix(ruby, u_cold, oil), lower);
+    if (p.y < 470.0 || p.x < 141.0) printCol = mix(printCol, ruby, upper * oil);
+    // The amber sweep is very small near empty. Keep the pump visible in reserve.
+    if (u_zone.w > 0.5 && p.x < 148.0 && p.y > 588.0) printCol = u_warn;
+
+    if (u_value >= 0.0 && p.y < ${f(C.CAR.stripY)}) {
+        vec2 d = p - u_ptr.xy;
+        float along = dot(d, u_ptr.zw);
+        float side = dot(d, u_norm);
+        float width = ${f(gc.pointer.w / 2)};
+        float lengthPx = ${f(gc.pointer.len)};
+        float progress = clamp(along / lengthPx, 0.0, 1.0);
+        float dist = abs(side);
+        float lit = smoothstep(width + 0.9, width + 2.2, side) * smoothstep(0.0, 0.04, u_value);
+        vec3 silver = mix(u_silver * 0.53, u_lit, 1.0 - smoothstep(0.0, 101.0, side));
+        vec3 fill = u_zone.w > 0.5 ? u_warn : silver;
+        acc = over(acc, fill, sweep * lit);
+        // Long, nearly parallel red blade with a dark cut and a feathered tip.
+        float root = smoothstep(-0.65, 0.65, along - 0.31 * side);
+        float tip = 1.0 - smoothstep(0.44, 1.0, progress);
+        float h = width * (1.0 - 0.23 * progress);
+        float blade = root * tip * (1.0 - smoothstep(h - 0.55, h + 0.55, dist));
+        vec3 crimson = vec3(u_red.r, u_red.g * 0.26, max(u_red.b, 0.17));
+        acc = over(acc, crimson, 0.38 * root * tip * (1.0 - smoothstep(h, h + 6.0, dist)));
+        acc = over(acc, mix(crimson, vec3(1.0, 0.20, 0.34), 1.0 - smoothstep(0.0, h, dist)), blade);
+    }
+    acc *= ${masks.join(' * ')};
+    float visible = u_strip > 0.5 || p.y < ${f(C.CAR.stripY)} ? 1.0 : 0.0;
+    acc = over(acc, printCol, ink * visible);
     gl_FragColor = vec4(acc.rgb / max(acc.a, 0.001) * u_bright, clamp(acc.a, 0.0, 1.0) * u_alive);
 }
 `;

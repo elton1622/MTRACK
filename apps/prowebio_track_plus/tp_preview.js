@@ -93,16 +93,24 @@ function draw(cv, x0, y0, k, m) {
         const col = flash ? pal.red : (t < 0.5 ? pal.warn : t < 0.8 ? [1, 0.4, 0.1] : pal.red);
         [-1, 1].forEach((side) => cv.quad(G.shiftSegment(i, side).map((p) => P(p[0], p[1])), hex(col)));
     }
-    // the dials: the arc, the pointer
+    // Both side dials share the cluster's scale paths and needle positions.
+    const dialRail = G.gaugeCurve(C.GAUGE.rail);
     const dial = (side, v) => {
-        const pts = [];
-        for (let i = 0; i <= 24; i++) pts.push(G.gaugePoint(i / 24, side));
-        cv.polyline(pts.map((p) => P(p[0], p[1])), Math.max(1, 2 * k), hex(pal.silver));
+        const gauge = C.GAUGE, kind = side > 0 ? 'oil' : 'fuel';
+        const stroke = (pts, colour) => cv.polyline(pts.map((p) => P(G.mirrorX(p[0], side), p[1])), Math.max(1, 2.4 * k), hex(colour));
+        stroke(dialRail, pal.silver);
+        stroke(gauge.bottom, side > 0 ? pal.cold : pal.red);
+        stroke(gauge.top, side > 0 ? pal.red : pal.silver);
+        gauge.marks.forEach((mark) => stroke(mark, pal.silver));
         if (v >= 0) {
-            const p = G.gaugePoint(v, side), d = G.gaugeDir(v, side), len = C.GAUGE.pointer.len;
-            const a = P(p[0] + d[0] * 2, p[1] + d[1] * 2), b = P(p[0] + d[0] * len, p[1] + d[1] * len);
-            cv.line(a[0], a[1], b[0], b[1], Math.max(2, 6 * k), hex(pal.red));
+            const p = G.gaugePoint(v, side), d = G.gaugeDir(v, side), len = gauge.pointer.len * 0.8;
+            const a = P(p[0], p[1]), b = P(p[0] + d[0] * len, p[1] + d[1] * len);
+            cv.line(a[0], a[1], b[0], b[1], Math.max(2, gauge.pointer.w * k), hex(pal.red));
         }
+        gauge.numbers[kind].forEach((label, i) => {
+            const pos = S.gaugeLabelPos(i / 2, side), at = P(pos[0], pos[1] + gauge.labelCap / 2);
+            cv.text(label, at[0], at[1], gauge.labelCap * k * 1.42, hex(pal.value), { align: 'center', font: 'num', literal: true });
+        });
     };
     if (view) {
         dial(-1, view.uniforms.fuel.u_value[0]);
