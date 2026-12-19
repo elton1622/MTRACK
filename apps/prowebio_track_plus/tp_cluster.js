@@ -75,8 +75,13 @@ class ClusterOut extends EventEmitter {
         this.connectAt = this.now();
         cr.on('ready', () => {
             this.link = 'ready';
+            this.downLogged = false;
             this.features = { text: !!cr.texts, values: !!cr.values, preload: !!cr.preload, cutout: !!cr.cuts, backend: cr.backend, targets: cr.targets };
-            if (!cr.texts) this._err('hello', 'this cluster-render has no text layers: update cluster-render to 0.9.0 or newer');
+            if (!cr.texts) {
+                // without text layers the panels and labels would be missing: never show half a theme
+                this._err('hello', 'this cluster-render has no text layers: update cluster-render to 0.9.0 or newer');
+                this.link = 'unsupported';
+            }
             this.log.info('cluster-render ready: ' + JSON.stringify(this.features));
             this.emit('change');
         });
@@ -295,6 +300,14 @@ class ClusterOut extends EventEmitter {
     }
 
     state() {
+        // no service after 10 s (cluster-render not installed, or not starting): say so rather than "connecting"
+        if (this.link === 'connecting' && this.now() - this.connectAt > 10000) {
+            if (!this.downLogged) { this.downLogged = true; this.log.warn('cluster-render does not answer on ' + this.socket + ': is it installed?'); }
+            return Object.assign(this._state(), { link: 'down' });
+        }
+        return this._state();
+    }
+    _state() {
         const counts = {};
         Object.keys(this.layerStates).forEach((k) => { const s = this.layerStates[k].state; counts[s] = (counts[s] || 0) + 1; });
         return {

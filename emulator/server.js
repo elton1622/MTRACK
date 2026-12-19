@@ -203,8 +203,8 @@ function control(m) {
     else if (a === 'cold') Car.cold = !!m.value;
     else if (a === 'lose') {
         Car.lost[m.value] = !!m.on;
-        const ifc = { rpm: IF.CDS, speed: IF.V2, mode: IF.FES, kombi: IF.KIF }[m.value];
-        if (ifc && m.on) feedClients.forEach((s) => s.write(JSON.stringify({ iface: ifc, available: false }) + '\n'));
+        const lf = { rpm: [IF.CDS, 'statusEngineSpeed2'], speed: [IF.V2, 'statusCarSpeed2'], mode: [IF.FES, 'statusFESVehicleDynamicSwitchHMI'], kombi: [IF.KIF] }[m.value];
+        if (lf && m.on) feedClients.forEach((s) => s.write(JSON.stringify({ iface: lf[0], field: lf[1], available: false }) + '\n'));
     } else if (a === 'engine') Car.engineType = m.value === 'petrol' ? 'OTTO_B48' : 'DIESEL_B47';
     else if (a === 'fault') cr.fault(m.value, !!m.on);
     else if (a === 'anims') cr.playAnims = !!m.on;

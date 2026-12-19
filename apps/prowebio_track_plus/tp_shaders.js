@@ -125,8 +125,8 @@ void main() {
     col = mix(bezel, col, alpha);
     alpha = max(alpha, bz * 0.85);
     float gr = r < 0.0 ? -r : max(0.0, r - w);
-    float lightAt = clamp((u_rpm - sc) * ARC / 6.0 + 0.5, 0.0, 1.0) * step(0.0, s) * step(s, 1.0) * step(0.003, u_rpm);
-    float glow = exp(-gr / 13.0) * lightAt * u_style.y * 0.32 * (1.0 - alpha);
+    float lightAt = smoothstep(-24.0, 10.0, (u_rpm - s) * ARC) * smoothstep(-0.05, 0.04, s) * step(0.003, u_rpm);
+    float glow = exp(-gr / 12.0) * lightAt * u_style.y * 0.30 * (1.0 - alpha);
     float art = texture2D(u_sheet, v_uv).r * u_style.z;
     vec3 artCol = (s >= u_zone.y - 0.002 && s <= 1.03 && rho > ${f(B.r)}) ? u_red : u_label;
     vec3 sum = col * alpha + hot * glow + artCol * art;
@@ -269,7 +269,10 @@ void main() {
     float tipD = (s - v) * ARC;
     col += hot * exp(-tipD * tipD / 4.0) * valid * 0.7;
     float gr = r < 0.0 ? -r : max(0.0, r - ${f(Gc.band)});
-    float glow = exp(-gr / 8.0) * lit * 0.25 * (1.0 - body);
+    float glowLit = valid * smoothstep(-14.0, 6.0, (v - s) * ARC) * smoothstep(-0.06, 0.03, s);
+    vec2 e = min(v_uv, 1.0 - v_uv) * u_rect.zw;
+    float edge = smoothstep(0.0, 14.0, min(e.x, e.y));
+    float glow = exp(-gr / 7.0) * glowLit * 0.22 * (1.0 - body) * edge;
     float art = texture2D(u_sheet, v_uv).r;
     vec3 sum = col * body + hot * glow + u_label * art;
     float a = clamp(body + glow + art, 0.0, 1.0);

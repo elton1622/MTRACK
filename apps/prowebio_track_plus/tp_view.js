@@ -218,9 +218,10 @@ function build(input) {
         T.title = { text: '', color: label };
         rows(1, [get('rightTop') || 'consumption', get('rightBottom') || 'avgSpeed']);
     }
-    T.clock = { text: Fm.clock(t.clock, get('clock24') !== false), color: value };
-    T.temp = { text: Fm.outside(t.outside) + ' \u00b0C', color: value };
-    T.range = { text: (num(t.rangeKm) ? Fm.int(t.rangeKm) : Fm.DASH) + ' km', color: value };
+    const stripCol = rgba(pal.value, bright * 0.86);
+    T.clock = { text: Fm.clock(t.clock, get('clock24') !== false), color: stripCol };
+    T.temp = { text: Fm.outside(t.outside) + ' \u00b0C', color: stripCol };
+    T.range = { text: (num(t.rangeKm) ? Fm.int(t.rangeKm) : Fm.DASH) + ' km', color: stripCol };
     show.strip = strip;
     Object.keys(X).forEach((k) => { if (T[k]) T[k].x = X[k]; });
     return { uniforms: U, texts: T, show, bright };

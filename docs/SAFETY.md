@@ -1,0 +1,68 @@
+# Safety
+
+Track+ draws over BMW's speedometer and tachometer. It is designed so that BMW's own display comes back whenever
+it should, and never shows numbers it does not have.
+
+## What stays BMW's, always
+
+- **Warning lights (telltales)** are drawn by the KOMBI *above* the panel Track+ draws on (cluster-render.conf:
+  "over the gauges and under the telltales (VERIFIED on the car)").
+- **Warnings and open doors:** the KOMBI locks the panel's slot and takes Track+ off screen by itself
+  (cluster-render README, Arbitration).
+- **BMW's gear letter** in the bottom row is left uncovered (a window in Track+'s background), so the gear BMW
+  shows is always visible.
+- **Nothing is written to the car.** Every signal is a read-only subscription or getter. There is no coding, no
+  UDS (diagnostic) request, and no change to firmware or to other apps' configuration.
+
+## When Track+ releases the cluster
+
+It checks every 33 ms while showing (4 times a second otherwise). The first condition below that fails hides
+every layer in the same tick: cluster-render flushes a target's changes together, so the theme goes whole. After
+the conditions all hold again, it waits 1 s before showing.
+
+| Reason (as shown on Home / Diagnostics) | Condition | Can it be switched off? |
+|---|---|---|
+| Track+ is switched off | Home → Track+ OFF. The renderer connection closes and cluster-render drops every layer at once | it is the switch |
+| Off: the DISABLE file is in the app's data folder | a file named `DISABLE` exists (checked every second; a failed check counts as found) | no |
+| Stopped after repeated errors | 5 errors in 10 s. Closed until Track+ is switched off and on | no |
+| The cluster renderer has paused Track+ | cluster-render's loss guard quarantined the app (its layers made the KOMBI restart) | no |
+| cluster-render is not available | no service, or one without text layers (cluster-render < 0.9.0) | no |
+| The cluster refused part of the theme | an effect layer or asset in `error` (a shader the KOMBI did not compile, memory full) | no |
+| BMW display restored | Home → BMW display now, until Resume or the next driving-mode change | it is the switch |
+| A Check Control message | each new message (`newCCMessage`, or a new entry in `basicList`) gives way for 15 s; setting *While any is active* gives way as long as the list is not empty | strict option only |
+| The cluster is showing a warning / BMW is using the cluster panel | the panel is locked, or parked behind BMW's content; Track+ then waits 10 s before asking again | no |
+| No current vehicle speed | no valid `statusCarSpeed2` for 1 s (0.5 to 3 s; no saved value can go outside these bounds) | the time only |
+| No current engine speed | no valid `statusEngineSpeed2` for 1.5 s | no |
+| An error | any error in a callback hides the theme for 2 s | no |
+| BMW's BC card (BC peek) | BC button setting "Show BMW's BC" after a press | setting |
+| BMW display in this driving mode | the mode is set to BMW cluster | settings |
+
+Speed and rpm are notified by the car only when they change. When no notification has come for 200 ms, Track+
+asks the car (the getter, one request at a time, backing off after failures). A speed that stops completely is
+therefore released, not frozen on screen.
+
+## If the app itself stops
+
+- **Crash or exit:** the socket to cluster-render closes and the service drops every layer at once.
+- **Hang (the Node process alive but stuck):** every layer's alpha follows a shared value whose own value is 1.
+  While showing, Track+ restarts an animation every 150 ms that holds it at 1 for 450 ms and then fades it to 0.
+  If the app hangs, a KOMBI that plays renderer animations fades the theme out and BMW's cluster shows. A G01's
+  KOMBI was seen not to play renderer animations (adam_shiftlights, adam_mtrack). On such a car the own value 1
+  keeps the theme drawn, so it never goes blank by mistake, and only a crash or exit removes it. Whether the
+  G21's KOMBI plays them is a car check (VERIFICATION.md). Setting: Diagnostics → Renderer watchdog.
+- **cluster-render dies:** the KOMBI drops its content within about 10 s (its per-client watchdog), and the
+  service restarts. Track+ reconnects, rebuilds and checks every guard again before showing.
+
+## Values
+
+- Every readout comes from a car signal. With no valid value it reads `--` (dashes), the gauges show unlit and
+  the blades sit at 0. Nothing is estimated or invented.
+- The speed is the car's `statusCarSpeed2` (the vehicle speed). BMW's speedometer usually reads a little high by
+  design. **Speed calibration** (0 to +6 %, default 0) lets the number match BMW's; it never reads below the
+  vehicle speed.
+- The demo plays simulated values only while the car is parked (speed ≤ 3 km/h, in P or N, speed signal fresh),
+  marked **DEMO** on the cluster, and stops the moment the car moves. The test pattern has the same rule.
+
+## Before driving with it
+
+Run the parked checks in [VERIFICATION.md](VERIFICATION.md) first. Do not change settings while driving.

@@ -1,0 +1,19 @@
+{
+  "name": "bmw-apps",
+  "private": true,
+  "description": "Track+ by Prowebio: an M Track-inspired cluster theme for BMW iDrive 7, an MGU Store app. Development scripts only: the app itself has no npm dependencies.",
+  "license": "MIT",
+  "scripts": {
+    "test": "node test/run.js",
+    "build": "node tools/build_local.js",
+    "emu": "node emulator/server.js",
+    "emu:cluster": "node emulator/server.js --no-centre",
+    "shots": "node emulator/shots.js"
+  },
+  "devDependencies": {
+    "playwright": "^1.63.0"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

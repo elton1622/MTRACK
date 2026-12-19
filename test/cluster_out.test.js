@@ -1,0 +1,97 @@
+'use strict';
+const assert = require('assert');
+const EventEmitter = require('events');
+const A = '../apps/prowebio_track_plus/';
+const { ClusterOut } = require(A + 'tp_cluster');
+const V = require(A + 'tp_view');
+const R = require(A + 'tp_rpm');
+
+/** A stand-in for the cluster-render client: records what is sent, emits what the test says. */
+class MockClient extends EventEmitter {
+    constructor() { super(); this.sent = []; this.n = 1; MockClient.last = this; }
+    connect() {} close() { this.closed = true; }
+    _ref(kind, o) { const r = this.n++; this.sent.push([kind, r, o]); return r; }
+    asset(o) { return this._ref('asset', o); } effect(o) { return this._ref('effect', o); } text(o) { return this._ref('text', o); }
+    font(a, o) { return this._ref('font', o); } value(o) { return this._ref('value', o); }
+    pixels(r, rects, px) { this.sent.push(['pixels', r, px.length]); return true; }
+    uniform(r, name, v) { this.sent.push(['uniform', r, name, v]); } bind() {} link() {}
+    set(r, o) { this.sent.push(['set', r, o]); } setText(r, t) { this.sent.push(['setText', r, t]); return true; }
+    textStyle(r, o) { this.sent.push(['textStyle', r, o]); return true; }
+    animate(r, o) { this.sent.push(['animate', r, o]); return 7; } stop(r, a) { this.sent.push(['stop', r, a]); }
+}
+const quiet = { info() {}, warn() {}, error() {} };
+
+module.exports = {
+    'builds every layer hidden, then shows them all in one go'() {
+        let t = 0;
+        const out = new ClusterOut({ log: quiet, now: () => t, Client: MockClient });
+        out.start();
+        const c = MockClient.last;
+        const effects = c.sent.filter((x) => x[0] === 'effect'), texts = c.sent.filter((x) => x[0] === 'text');
+        assert.strictEqual(effects.length, V.EFFECTS.length);
+        assert.strictEqual(texts.length, V.TEXTS.length);
+        effects.concat(texts).forEach((x) => assert.strictEqual(x[2].visible, false, 'made hidden'));
+        effects.forEach((x) => assert.ok(/gl_FragColor/.test(x[2].fs) && x[2].z >= 0));
+        c.emit('ready');
+        c.sent = [];
+        out.setShown(true);
+        const sets = c.sent.filter((x) => x[0] === 'set' && x[2].visible === true);
+        assert.strictEqual(sets.length, V.EFFECTS.length + V.TEXTS.length);
+        c.sent = [];
+        out.setShown(false);
+        assert.strictEqual(c.sent.filter((x) => x[0] === 'set' && x[2].visible === false).length, V.EFFECTS.length + V.TEXTS.length);
+    },
+    'sends only what changed'() {
+        const out = new ClusterOut({ log: quiet, now: () => 0, Client: MockClient });
+        out.start();
+        const c = MockClient.last;
+        c.texts = true; c.emit('ready');
+        const get = () => undefined, sc = R.resolveScale(get, 'diesel');
+        const view = (rpm) => V.build({ t: { speed: 50, rpm, oil: 90, coolant: 90, stage: 'D', gear: 3, mode: 'sport' }, sc, cold: null, rpm,
+            shift: { lit: 0, flash: false, on: true }, mode: 'sport', bc: { page: 'trip', index: 0, count: 4 }, demo: false, night: false, get });
+        const n1 = out.apply(view(2000));
+        assert.ok(n1 > 50, 'the first view sends everything (' + n1 + ')');
+        assert.strictEqual(out.apply(view(2000)), 0, 'the same view sends nothing');
+        const n3 = out.apply(view(2100));
+        assert.strictEqual(n3, 2, 'a new rpm is one uniform on each blade (' + n3 + ')');
+    },
+    'no service for 10 s: reported down; a service without text layers: unsupported'() {
+        let t = 1000;
+        const out = new ClusterOut({ log: quiet, now: () => t, Client: MockClient });
+        out.start();
+        assert.strictEqual(out.state().link, 'connecting');
+        t += 11000;
+        assert.strictEqual(out.state().link, 'down');
+        const out2 = new ClusterOut({ log: quiet, now: () => t, Client: MockClient });
+        out2.start();
+        const c = MockClient.last;
+        c.texts = false; c.values = true;
+        c.emit('ready');
+        assert.strictEqual(out2.state().link, 'unsupported');
+    },
+    'the watchdog arms one animation of the shared value, and stops it when hidden'() {
+        const out = new ClusterOut({ log: quiet, now: () => 0, Client: MockClient });
+        out.start();
+        const c = MockClient.last;
+        c.texts = true; c.values = true; c.emit('ready');
+        out.setShown(true);
+        c.sent = [];
+        out.watchdog(true); out.watchdog(true);
+        const anims = c.sent.filter((x) => x[0] === 'animate');
+        assert.strictEqual(anims.length, 2);
+        assert.strictEqual(anims[1][2].anim, 7, 'the second arm replaces the first');
+        assert.ok(/^0:1 \d+:1 \d+:0$/.test(anims[0][2].keys), anims[0][2].keys);
+        out.setShown(false);
+        assert.ok(c.sent.some((x) => x[0] === 'stop'), 'stopped when hidden: the value is its own 1 again');
+    },
+    'a layer error on an effect layer is critical, on a text layer it is not'() {
+        const out = new ClusterOut({ log: quiet, now: () => 0, Client: MockClient });
+        out.start();
+        const c = MockClient.last;
+        c.texts = true; c.emit('ready');
+        c.emit('layer', out.refs.mode, 'error', 'the renderer refused 3 glyphs');
+        assert.strictEqual(out.state().layerError, '');
+        c.emit('layer', out.refs.bladeL, 'error', 'shader');
+        assert.ok(/bladeL/.test(out.state().layerError));
+    },
+};

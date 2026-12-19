@@ -1,0 +1,72 @@
+# What is verified, and the parked car test
+
+Track+ 0.1.0 has **not run on a car yet**. Everything below marked *emulator* was tested on a computer with the
+app built exactly as the Store builds it, running on Node 8.16.2 (the head unit's version) in the MGU App Kit's
+stub head unit, against a stand-in for cluster-render and simulated signals. Everything marked *car* still needs
+the parked test below.
+
+## Matrix
+
+| Area | Emulator / tests | Needs the car |
+|---|---|---|
+| Package build (kit `build.py`, RHMI screens, manifest, signals) | built and parsed; flags match those other installed apps use | the Store's build on the head unit with its own oap-sdk; installation; the tile |
+| Node 8 compatibility | all app code syntax-checked and the whole app run on Node 8.16.2; 59 automated tests on 8.16.2 and 22 | — |
+| cluster-render messages (assets, fonts, effect and text layers, uniforms, values, links, animations) | exact message stream checked against the protocol, layer and asset limits, pixel memory (about 2.6 MB of 16 MB) | the real service accepting every message (0.9.0+) |
+| Shaders (GLSL ES 1.00) | compiled and drawn in WebGL 1; budgets far under the KOMBI marks (≤ 2 texture reads, < 22 uniform vectors, small fixed loops) | the KOMBI's GPU compiling them, frame rate, no restarts (cluster-render's loss guard would quarantine) |
+| Text layers (distance-field fonts) | laid out as the service does, drawn in WebGL | the service's own SDF text shader on the KOMBI |
+| Geometry: 1920 × 720, hood line, BMW gear window, seat-belt light | every layer checked against the X3 measurements; test pattern | **the G21's real visible area** (photograph the test pattern) and where BMW's gear letter really sits |
+| Telltales above the theme | stand-in drawing only | that BMW's warning lights show over Track+ |
+| Check Control pop-ups | Track+ hides at once on a new message (15 s) | the signal (`CheckControlMaster.basicList`, `KombiInterface_2.newCCMessage`) on this car |
+| KOMBI warning lock, BMW taking the panel | Track+ hides and backs off | the target states the real service reports |
+| Speed / rpm loss | released within 1 s / 1.5 s, getters polled | the car's notification rate and getters |
+| Driving modes (FES) | ECO PRO, COMFORT, SPORT, SPORT INDIVIDUAL, SPORT+, ADAPTIVE mapped; defaults as specified | the values a G21 320d sends for each mode |
+| Diesel scale, cold-engine indication | 6,000 scale, red from 5,000, shift lights 3,000 to 4,400 | that these match your tachometer; oil temperature valid from cold |
+| BC button (stalk bit 0x40, BC page signal) | press, release, long press, other bits, deduplication | that this car sends them (Cockpit+ verified them on its car) |
+| BC peek | releases, comes back after its time | the delay until BMW's BC card shows (about 3 s expected) |
+| Track+ BC panel values | from KombiIF BC fields, dashes when missing | the values against BMW's own BC |
+| Renderer restart, quarantine, kill file, switch-off | all release / recover as designed | — |
+| Watchdog (hang fade) | value animation sent; the emulator can play it or not | whether the G21's KOMBI plays renderer animations |
+| Night dimming | follows `statusDayNightChangeOver` | the signal on this car |
+| Centre screen (all 9 pages, touch targets) | drawn by the kit's centre-screen emulator with its GPU renderer | the real HMI; the iDrive knob on the pages needs the Controller gate |
+| Startup with the car, settings persistence | kit `autostart` and `data/settings.json` | the platform starting it |
+
+## The parked test (do this first, parked, engine running, parking brake on)
+
+Before you start: Track+ installed with cluster-render 0.9.0 or newer, and the car parked in P. Take photos of
+the cluster with a phone. Write down what Diagnostics says at each step.
+
+1. **First start.** Open Track+ from the Apps menu. Home should say *Track+ is showing* in SPORT, or *BMW display
+   in this driving mode* in COMFORT. If not, open Diagnostics: Decision, Renderer and Signals say why.
+2. **Signals.** Diagnostics → Signals: speed `present` (0), rpm `present` (idle ~800), oil and coolant, mode,
+   stage `P`. Note anything `missing`.
+3. **Test pattern.** Preview → Test pattern. Photograph the whole cluster straight on. Check:
+   where the glass cuts the top corners against the amber hood line (measured on an X3); whether BMW's gear
+   letter sits in the red box at the bottom right; and where the seat-belt light lands. If BMW's letter is
+   elsewhere, set Appearance → *BMW gear letter position* (or *Bottom row → BMW's own bottom row*) and report
+   the photo.
+4. **Theme in SPORT.** Press SPORT. Within about 1.5 s Track+ shows. Check: the blades move with the revs
+   (blip the throttle gently), the gear reads P, the speed 0, fuel and oil gauges, panels, clock, outside
+   temperature, range.
+5. **Driving modes.** Press COMFORT: BMW's cluster within about 3 s, BMW's BC card back. ECO PRO: BMW's.
+   SPORT again: Track+.
+6. **Warnings.** With Track+ showing, open the driver's door: BMW's door warning must show (the KOMBI locks the
+   panel). Unbuckle the seat belt: the belt telltale must show over Track+.
+7. **BC button.** Press the BC button on the stalk: the right panel pages (TRIP AVERAGE → RANGE → …).
+   BC widgets shows the presses and the source. Set BC button → *Show BMW's BC (peek)*, press: BMW's cluster
+   with its BC card for 10 s, then Track+.
+8. **Restore.** Home → *BMW display now*: BMW's cluster at once. *Resume*: Track+.
+9. **Demo.** Home → Play demo: the simulated drive with DEMO on the cluster. Releasing the parking brake is
+   not needed: the demo stops as soon as the speed rises above 3 km/h or you leave P.
+10. **Watchdog test.** With Track+ showing (SPORT, parked), Diagnostics → *Watchdog test*. If the theme fades
+    out about half a second later and comes back after 2 s, this KOMBI plays renderer animations and a hung app
+    would fade out by itself. If nothing changes, it does not (as seen on a G01): note it, the theme is then
+    removed only when the app ends (crash or exit closes its connection at once).
+11. **Switch off.** Home → Track+ OFF: BMW's cluster at once.
+
+Only after all of this works parked, try a short drive in SPORT on an empty road, with a passenger watching
+the cluster. Never change settings while driving.
+
+## What to send back
+
+The photos, Diagnostics' lines, and the app log `data/prowebio_track_plus.log` (the MGU Store's log tools or the
+community Car Logs app collect it). They decide the next version's geometry and defaults.

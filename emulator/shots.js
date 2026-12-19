@@ -58,6 +58,7 @@ const SCENARIOS = [
     ['petrol', [{ action: 'engine', value: 'petrol' }, { action: 'manual', value: { rpm: 5600, speed: 96, gear: 3, stage: 'D', oil: 98, coolant: 90, fuelL: 30, range: 380 } }, { action: 'scenario', value: 'manual' }, wait(2500)], { showing: true }, '15-petrol-profile.png', 'Petrol profile (engine type from the car): 0-8 scale, redline 6,500'],
     ['demo', [{ action: 'scenario', value: 'parked' }, wait(1500), app({ do: 'demo' }), { action: 'mode', value: 4 }, wait(9000)], { showing: true }, '16-demo.png', 'Parked demo (simulated diesel telemetry, marked DEMO), shown even in COMFORT'],
     ['test-pattern', [{ action: 'scenario', value: 'parked' }, wait(1500), app({ do: 'test' }), wait(2500)], { showing: true }, '17-test-pattern.png', 'Parked test pattern: grid, hood line (X3 measurement), BMW strip, gear window, seat-belt light'],
+    ['watchdog-fade', [{ action: 'scenario', value: 'parked' }, wait(2500), app({ do: 'watchdog' }), wait(900)], { showing: true }, '18-watchdog-fade.png', 'Diagnostics > Watchdog test, parked: re-arming paused, so a KOMBI that plays renderer animations fades the theme out (the app still decides to show)'],
     ['check-control', [{ action: 'cc' }, wait(1200)], { showing: false, reason: 'cc' }, '11-check-control.png', 'A new Check Control message: Track+ hides at once, the KOMBI\'s pop-up (drawn under the panel) shows'],
 ];
 

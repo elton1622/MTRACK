@@ -304,12 +304,13 @@ class Page {
             ['Messages', st.msgRate + ' per second to cluster-render'],
             ['Errors', st.errors + (st.tripped ? ' (stopped: switch Track+ off and on)' : '') + (r.layerError ? ' \u00b7 ' + r.layerError : '')],
             ['Kill file', (st.killed ? 'FOUND' : 'absent') + ' \u00b7 ' + (st.killPath || '')],
+            ['Centre screen', this.screenInfo()],
         ];
         lines.forEach((l, i) => {
             cv.text(l[0], CX, 108 + i * 28, 15, COL.faint, { font: 'bold', literal: true });
-            cv.text(String(l[1]).slice(0, 110), CX + 120, 108 + i * 28, 15, COL.text, { literal: true });
+            cv.text(String(l[1]).slice(0, 84), CX + 120, 108 + i * 28, 15, COL.text, { literal: true });
         });
-        (r.errors || []).slice(-2).forEach((e, i) => cv.text('\u00b7 ' + (e.what + ': ' + e.reason).slice(0, 120), CX, 280 + i * 22, 14, COL.red, { literal: true }));
+        (r.errors || []).slice(-1).forEach((e) => cv.text('\u00b7 ' + (e.what + ': ' + e.reason).slice(0, 92), CX, 312, 14, COL.red, { literal: true }));
         // signals
         const tx = CX + 840;
         this.title(cv, tx, 74, 'Signals');
@@ -321,11 +322,19 @@ class Page {
             cv.text(v.slice(0, 22), tx + 210, 104 + i * 23, 14, COL.text, { literal: true });
         });
         // actions and safety settings
-        const by = 330;
-        if (st.test) this.button(cv, CX, by, 200, 44, 'Test pattern off', () => eng.testPattern(false), 'dtest', 'warn');
-        else this.button(cv, CX, by, 200, 44, 'Test pattern', () => { const m = eng.testPattern(true); if (m) this.flash(m); }, 'dtest', '');
-        this.button(cv, CX + 212, by, 200, 44, 'BMW display now', () => eng.restore(), 'drestore', '');
-        this.rows(cv, SAFETY_KEYS.slice(2), CX, by + 60, 520, 2, bottom);
+        const by = 326;
+        if (st.test) this.button(cv, CX, by, 190, 44, 'Test pattern off', () => eng.testPattern(false), 'dtest', 'warn');
+        else this.button(cv, CX, by, 190, 44, 'Test pattern', () => { const m = eng.testPattern(true); if (m) this.flash(m); }, 'dtest', '');
+        this.button(cv, CX + 202, by, 200, 44, 'BMW display now', () => eng.restore(), 'drestore', '');
+        this.button(cv, CX + 414, by, 190, 44, 'Watchdog test', () => { const m = eng.watchdogTest(); if (m) this.flash(m); }, 'dwd', '');
+        this.rows(cv, SAFETY_KEYS.slice(2), CX, by + 58, 396, 2, bottom);
+    }
+    /** What the centre screen can do here: the kit's GPU renderer (touch on these pages) and the controller gate (the knob). */
+    screenInfo() {
+        const d = this.ctx.display, g = d && d.gpu;
+        if (!g || !g.ready) return 'software picture: use the bar\'s All settings (no GPU renderer)';
+        const touch = !!g.touch, knob = !!(g.info && g.info.controller);
+        return 'GPU renderer \u00b7 touch ' + (touch ? 'on' : 'off') + ' \u00b7 iDrive knob on these pages: ' + (knob ? 'yes' : 'no (install the Controller gate, or use All settings)');
     }
     aboutTab(cv, bottom) {
         this.title(cv, CX, 74, 'About');

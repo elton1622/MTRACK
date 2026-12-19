@@ -48,9 +48,9 @@ const CENTRE = {
     rect: { x: 690, y: 150, w: 540, h: 470 },
     gear: { cap: 190, baseline: 418, x: 960 },
     stage: { cap: 44 },
-    speed: { cap: 72, baseline: 532, x: 960 },
-    unit: { cap: 19, baseline: 572 },
-    rule: { y: 448, w: 300 },
+    speed: { cap: 78, baseline: 537, x: 960 },
+    unit: { cap: 19, baseline: 576 },
+    rule: { y: 445, w: 300 },
     mode: { cap: 17, baseline: 150 },
 };
 
@@ -71,8 +71,8 @@ const PANELS = {
     right: { x: 1715, align: 'right' },
     rows: [{ label: 300, value: 362 }, { label: 438, value: 500 }],
     title: 240, dots: 568,
-    labelCap: 15, valueCap: 42, unitCap: 17,
-    strip: { baseline: 703, cap: 22, clockX: 205, tempX: 372, rangeX: 1342 },
+    labelCap: 15, valueCap: 42, unitCap: 18,
+    strip: { baseline: 702, cap: 20, clockX: 205, tempX: 372, rangeX: 1342 },
 };
 
 /** Colours, sRGB 0..1. */

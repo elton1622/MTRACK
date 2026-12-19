@@ -6,7 +6,8 @@
  *
  * From the emulator, line-delimited JSON:
  *   { "iface": "...", "field": "...", "value": {...} }   a notification
- *   { "iface": "...", "available": false }               the provider is gone (a lost signal)
+ *   { "iface": "...", "field": "...", "available": false }   a lost signal: its getter fails until it is notified again
+ *   { "iface": "...", "available": false }               the whole provider is gone
  *   { "ui": { "do": "demo" | "stopDemo" | "restore" | "resume" | "test" | "untest" | "bc" | "set", key, value } }
  *                                                        what the centre screen's buttons do (scripted runs)
  * To the emulator: { "status": {...} } once a second and when the engine's status changes.
@@ -18,14 +19,20 @@ function create(path, log) {
     const handlers = {};      // iface -> [{ field: fn }]
     const last = {};          // iface.field -> value
     const avail = {};         // iface -> bool
+    const lost = {};          // iface.field -> true while the emulator has it lost
     let sock = null, buf = '', attached = null;
     function dispatch(m) {
         if (!m) return;
         if (m.ui) return ui(m.ui);
         if (!m.iface) return;
-        if (m.available === false) { avail[m.iface] = false; return; }
+        if (m.available === false) {
+            // a lost field: its getter fails until it is notified again; without a field, the whole interface
+            if (m.field) lost[m.iface + '.' + m.field] = true; else avail[m.iface] = false;
+            return;
+        }
         avail[m.iface] = true;
         if (!m.field) return;
+        lost[m.iface + '.' + m.field] = false;
         last[m.iface + '.' + m.field] = m.value;
         (handlers[m.iface] || []).forEach((h) => { if (h[m.field]) h[m.field](m.value); });
     }
@@ -34,7 +41,7 @@ function create(path, log) {
         if (!e) return;
         const act = {
             demo: () => e.startDemo(), stopDemo: () => e.stopDemo('stopped'), restore: () => e.restore(), resume: () => e.resume(),
-            test: () => e.testPattern(true), untest: () => e.testPattern(false), bc: () => e.simulateBc(),
+            test: () => e.testPattern(true), untest: () => e.testPattern(false), bc: () => e.simulateBc(), watchdog: () => e.watchdogTest(),
             set: () => s && s.set(u.key, u.value), tab: () => attached.page && attached.page.goTab && attached.page.goTab(u.value),
         }[u.do];
         if (act) { const r = act(); if (r) log.warn('emulator ui ' + u.do + ': ' + r); }
@@ -74,7 +81,7 @@ function create(path, log) {
                 proxy: {
                     getValue: (field) => new Promise((resolve, reject) => {
                         const k = iface + '.' + field;
-                        if (avail[iface] === false || !(k in last)) reject(new Error('no value'));
+                        if (avail[iface] === false || lost[k] || !(k in last)) reject(new Error('no value'));
                         else setTimeout(() => resolve(last[k]), 2);
                     }),
                 },

@@ -21,7 +21,7 @@ const REASONS = {
     kill: 'Off: the DISABLE file is in the app\'s data folder',
     tripped: 'Stopped after repeated errors: switch Track+ off and on',
     starting: 'Connecting to the cluster renderer',
-    renderer: 'The cluster renderer is not available',
+    renderer: 'cluster-render is not available: install it from robertnisipeanu/idrive-apps (0.9.0 or newer)',
     quarantine: 'The cluster renderer has paused Track+ until the next drive',
     layerError: 'The cluster refused part of the theme',
     restore: 'BMW display restored (until you resume or change mode)',
