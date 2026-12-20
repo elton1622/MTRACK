@@ -1,17 +1,17 @@
 'use strict';
 /**
- * tp_preview.js - a live miniature of the M Track cluster for the centre screen, drawn with the MGU App Kit's
- * 2D canvas (the centre screen cannot run the cluster's shaders). Same geometry (tp_geom.js) and values as the
+ * mt_preview.js - a live miniature of the M Track cluster for the centre screen, drawn with the MGU App Kit's
+ * 2D canvas (the centre screen cannot run the cluster's shaders). Same geometry (mt_geom.js) and values as the
  * real theme, simplified: the rev brackets with ticks, numerals and the pointer, gear and speed, shift lights,
  * the dials and every text the cluster shows.
  * Node 8.
  *
  *   draw(cv, x, y, scale, m)   m: engine.previewModel() ({ view, t, sc, cold, rpm, shift, mode, get })
  */
-const C = require('./tp_config');
-const G = require('./tp_geom');
-const V = require('./tp_view');
-const S = require('./tp_sheets');
+const C = require('./mt_config');
+const G = require('./mt_geom');
+const V = require('./mt_view');
+const S = require('./mt_sheets');
 
 const hex2 = (v) => { const n = Math.max(0, Math.min(255, Math.round(v * 255))); return (n < 16 ? '0' : '') + n.toString(16); };
 const hex = (c, k, a) => '#' + hex2(c[0] * (k || 1)) + hex2(c[1] * (k || 1)) + hex2(c[2] * (k || 1)) + (a !== undefined ? hex2(a) : '');

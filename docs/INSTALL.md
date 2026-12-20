@@ -22,7 +22,7 @@ it adds nothing to the head unit's system partition and codes nothing in the car
    install **Cluster renderer** (cluster-render).
 2. **Settings → Add source**, enter `markwwd/bmw-apps` and pick the branch **`main`** (the repository's default
    branch: every update goes there). A source added earlier on another branch gets no more updates: remove it and
-   add it again on `main` (the same repository gets its old source back, so the installed app stays linked).
+   add it again on `main`.
 3. Pick **M Track**, Install. The head unit builds it from this repository with its own BMW SDK (nothing from BMW
    is in this repository), and installs the renderer it requires.
 4. Open **M Track** from the Apps menu once, parked. Then follow the parked test in
@@ -33,6 +33,10 @@ M Track starts with the car by itself from then on (Diagnostics → *Start with 
 ## Update
 
 The Store offers an update when this repository's app changes. Settings are kept (`data/settings.json`).
+
+**From a version before 0.3.0:** 0.3.0 has a new app id (`markwwd_mtrack`), so the Store lists it as a new app and
+the earlier one does not update to it. Remove the earlier **M Track** first (Store → M Track → Remove), then install
+the new one: two copies would both try to draw on the cluster. Its settings start from their defaults.
 
 ## Turn it off without removing it (fastest first)
 

@@ -1,6 +1,6 @@
 'use strict';
 /**
- * tp_telemetry.js - the latest valid value of each signal, with when it came. Node 8.
+ * mt_telemetry.js - the latest valid value of each signal, with when it came. Node 8.
  *
  *   const t = new Telemetry(now);
  *   t.set('speed', 42.5);          a valid value (null: the car said invalid - kept as invalid, time not moved)

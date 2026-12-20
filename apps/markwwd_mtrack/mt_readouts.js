@@ -1,12 +1,12 @@
 'use strict';
 /**
- * tp_readouts.js - what a side panel or a BC page can show. Every readout is backed by a car signal; with no
+ * mt_readouts.js - what a side panel or a BC page can show. Every readout is backed by a car signal; with no
  * valid value it reads "--". Pure, Node 8.
  *
- *   READOUTS[id] = { label, short, unit, value(t) -> string }   t: the telemetry snapshot (tp_telemetry.snapshot())
+ *   READOUTS[id] = { label, short, unit, value(t) -> string }   t: the telemetry snapshot (mt_telemetry.snapshot())
  *   (short: the label in the BC block's narrow column)
  */
-const F = require('./tp_format');
+const F = require('./mt_format');
 
 const READOUTS = {
     oil: { short: 'OIL', label: 'OIL', unit: '°C', value: (t) => F.temp(t.oil) },

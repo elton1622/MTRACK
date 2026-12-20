@@ -1,6 +1,6 @@
 'use strict';
 /**
- * tp_sim.js - simulated diesel telemetry for the parked demo and the emulator. Deterministic: the same time
+ * mt_sim.js - simulated diesel telemetry for the parked demo and the emulator. Deterministic: the same time
  * gives the same values, so screenshots repeat. Node 8.
  *
  * A G21 320d-like driveline, from public figures: 8-speed automatic (ratios 5.25 3.36 2.172 1.72 1.316 1.0
@@ -9,7 +9,7 @@
  * with upshifts at 4450 rpm (the shift lights flash), coast, braking to a stop, auto start-stop (engine off:
  * rpm 0, a valid value) and a restart. After the first 6 s it loops over 6..60 s.
  *
- * The demo is clearly marked DEMO on the cluster and plays only while the car is parked (tp_engine.js).
+ * The demo is clearly marked DEMO on the cluster and plays only while the car is parked (mt_engine.js).
  *
  *   const sim = new DieselSim({ oilStart: 45 });
  *   sim.at(t)      -> engineering values at t seconds

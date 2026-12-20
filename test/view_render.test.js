@@ -1,13 +1,13 @@
 'use strict';
 const assert = require('assert');
-const A = '../apps/prowebio_track_plus/';
-const C = require(A + 'tp_config');
-const V = require(A + 'tp_view');
-const R = require(A + 'tp_rpm');
-const S = require(A + 'tp_sheets');
-const SH = require(A + 'tp_shaders');
-const Geo = require(A + 'tp_geom');
-const F = require(A + 'tp_fonts');
+const A = '../apps/markwwd_mtrack/';
+const C = require(A + 'mt_config');
+const V = require(A + 'mt_view');
+const R = require(A + 'mt_rpm');
+const S = require(A + 'mt_sheets');
+const SH = require(A + 'mt_shaders');
+const Geo = require(A + 'mt_geom');
+const F = require(A + 'mt_fonts');
 
 const get = (o) => (k) => (o && Object.prototype.hasOwnProperty.call(o, k) ? o[k] : undefined);
 const T0 = { speed: 87.4, rpm: 3900, coolant: 90, oil: 104, stage: 'D', gear: 3, program: null, mode: 'sport', engine: 'diesel', fuelL: 38,
@@ -155,7 +155,7 @@ module.exports = {
         assert.deepStrictEqual(build(T0, { carBadge: false }).uniforms.bg.u_badgeWin, [0, 0, 0, 0]);
         assert.deepStrictEqual(onPanel(build(T0, { badgeWindowX: 920, badgeWindowY: 120 }).uniforms.bg.u_badgeWin).slice(0, 2), [920, 120]);
         // the car runs with every setting at its app.json default: those must be the measured place (0.2.0 shipped 900/90)
-        const app = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '..', 'apps', 'prowebio_track_plus', 'app.json'), 'utf8'));
+        const app = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '..', 'apps', 'markwwd_mtrack', 'app.json'), 'utf8'));
         const defaults = {};
         app.settings.forEach((x) => { defaults[x.key] = x.default; });
         assert.deepStrictEqual(build(T0, defaults).uniforms.bg.u_badgeWin, [bw.x, bw.y, bw.w, bw.h], 'app.json defaults = C.CAR.badgeWindow');
@@ -408,7 +408,7 @@ module.exports = {
         });
     },
     'fonts cover every string the theme can show'() {
-        const B = require(A + 'tp_bc'), RO = require(A + 'tp_readouts').READOUTS;
+        const B = require(A + 'mt_bc'), RO = require(A + 'mt_readouts').READOUTS;
         const strings = ['SPORT+', 'SPORT INDIVIDUAL', 'ECO PRO', 'COMFORT', 'ADAPTIVE', 'DEMO', 'km/h', 'mph', 'km', 'OFF', 'TOTAL', 'bar', '\u00b0C', 'l/100 km'];
         Object.keys(B.PAGES).forEach((k) => strings.push(B.PAGES[k].title, B.PAGES[k].sub));
         Object.keys(RO).forEach((k) => strings.push(RO[k].label, RO[k].short, RO[k].unit));

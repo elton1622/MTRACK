@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Draw M Track's app icon: apps/prowebio_track_plus/icon.png (140 x 140, transparent).
+"""Draw M Track's app icon: apps/markwwd_mtrack/icon.png (140 x 140, transparent).
 
 Original artwork in the manner of iDrive 7's own app icons (bright silver-white line art, no tile): the theme's two
-mirrored rev brackets, traced with the same contour as the cluster's (tp_config BRACKET: a band whose outer edge
+mirrored rev brackets, traced with the same contour as the cluster's (mt_config BRACKET: a band whose outer edge
 bends outward at mid-scale and tapers to both ends), a chrome outer edge, a graphite band with level ticks, the red
 pointer bars high on the scale, and the centre rule between them. No BMW logo or M stripes. Drawn 4x larger and scaled
 down for clean edges. Needs Pillow.
@@ -11,11 +11,11 @@ import math, os
 from PIL import Image, ImageDraw, ImageFilter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-OUT = os.path.join(os.path.dirname(HERE), 'apps', 'prowebio_track_plus', 'icon.png')
+OUT = os.path.join(os.path.dirname(HERE), 'apps', 'markwwd_mtrack', 'icon.png')
 S = 4                     # supersampling
 N = 140 * S
 
-# the cluster's bracket (tp_config.BRACKET), left one, in panel px
+# the cluster's bracket (mt_config.BRACKET), left one, in panel px
 BEND_X, BEND_Y, TOP, BOT = 540.0, 360.0, 117.0, 603.0
 UP, DN = (40.0, 0.70, 40.0, 1.5), (22.0, 0.44, 40.0, 1.3)     # a, b, end width, taper power
 W_BEND = 70.0

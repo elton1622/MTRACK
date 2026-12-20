@@ -1,6 +1,6 @@
 'use strict';
 /**
- * tp_decode.js - the car's raw SOME/IP values to engineering units. Pure, Node 8. Every decoder returns null
+ * mt_decode.js - the car's raw SOME/IP values to engineering units. Pure, Node 8. Every decoder returns null
  * for a value the car marks invalid, or one it does not send in a shape we know: M Track never invents a
  * number. Field names, scalings and enums: docs/RESEARCH.md (each with its source).
  */

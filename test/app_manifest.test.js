@@ -3,10 +3,10 @@ const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
 const ROOT = path.join(__dirname, '..');
-const APP = path.join(ROOT, 'apps', 'prowebio_track_plus');
+const APP = path.join(ROOT, 'apps', 'markwwd_mtrack');
 const app = JSON.parse(fs.readFileSync(path.join(APP, 'app.json'), 'utf8'));
 const repo = JSON.parse(fs.readFileSync(path.join(ROOT, 'mgu-repo.json'), 'utf8'));
-const { SUBSCRIPTIONS } = require(path.join(APP, 'tp_signals'));
+const { SUBSCRIPTIONS } = require(path.join(APP, 'mt_signals'));
 
 /* Flags other installed apps use for these fields (a wrong 'r' makes the head unit refuse the install). */
 const PROVEN = {
@@ -18,18 +18,18 @@ const PROVEN = {
     statusTyrePressure: 'rs', statusTyreTemperature: 'rs', statusTargetTyrePressure: 'rs',
 };
 
-function jsFiles() { return fs.readdirSync(APP).filter((f) => /^(tp_.*|main)\.js$/.test(f) && !/^tp_font_/.test(f)); }
+function jsFiles() { return fs.readdirSync(APP).filter((f) => /^(mt_.*|main)\.js$/.test(f) && !/^mt_font_/.test(f)); }
 
 module.exports = {
     'identity: id, version, logging id, vendor'() {
-        assert.strictEqual(app.id, 'prowebio_track_plus');
+        assert.strictEqual(app.id, 'markwwd_mtrack');
         assert.strictEqual(app.title, 'M Track');
-        assert.strictEqual(app.version, '0.2.1');
+        assert.strictEqual(app.version, '0.3.0');
         assert.ok(/^[A-Z0-9]{4}$/.test(app.loggingId));
         assert.strictEqual(app.vendor, 'markwwd');
         assert.strictEqual(app.autostart, true);
     },
-    'signals in app.json are exactly what tp_signals subscribes, with proven flags'() {
+    'signals in app.json are exactly what mt_signals subscribes, with proven flags'() {
         const fromCode = {};
         SUBSCRIPTIONS.forEach((s) => { fromCode[s[0]] = s[2].slice().sort(); });
         const fromApp = {};
@@ -69,17 +69,17 @@ module.exports = {
         app.settings.forEach((s) => { d[s.key] = s.default; });
         assert.strictEqual(d.modeEcoPro, 'factory');
         assert.strictEqual(d.modeComfort, 'factory');
-        assert.strictEqual(d.modeSport, 'trackplus');
-        assert.strictEqual(d.modeSportPlus, 'trackplus');
+        assert.strictEqual(d.modeSport, 'mtrack');
+        assert.strictEqual(d.modeSportPlus, 'mtrack');
         assert.strictEqual(d.enabled, true);
-        assert.strictEqual(d.bcMode, 'trackplus');
+        assert.strictEqual(d.bcMode, 'mtrack');
     },
     'mgu-repo.json lists the app with its build and requirements'() {
         assert.strictEqual(repo.schema, 1);
-        const c = repo.components.find((x) => x.id === 'prowebio_track_plus');
+        const c = repo.components.find((x) => x.id === 'markwwd_mtrack');
         assert.ok(c, 'component listed');
         assert.strictEqual(c.kind, 'app');
-        assert.strictEqual(c.path, 'apps/prowebio_track_plus');
+        assert.strictEqual(c.path, 'apps/markwwd_mtrack');
         assert.deepStrictEqual(c.mguHmi, ['ID7']);
         assert.ok(c.requires && c.requires['cluster-render'], 'requires cluster-render');
         assert.strictEqual(c.build.python, 'kit/tools/build.py');
@@ -98,7 +98,7 @@ module.exports = {
         const vm = require('vm');
         jsFiles().forEach((f) => {
             const raw = fs.readFileSync(path.join(APP, f), 'utf8');
-            // compiled, not run: also the files the tests never load (main.js, tp_page.js, tp_preview.js, tp_emufeed.js)
+            // compiled, not run: also the files the tests never load (main.js, mt_page.js, mt_preview.js, mt_emufeed.js)
             assert.doesNotThrow(() => new vm.Script('(function (exports, require, module, __filename, __dirname) {' + raw + '\n})', { filename: f }), f);
             const src = raw.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '').replace(/'(?:[^'\\\n]|\\.)*'/g, "''");
             assert.ok(!/\?\.[a-zA-Z_(\[]/.test(src), f + ': optional chaining');
@@ -108,7 +108,7 @@ module.exports = {
     },
     'the emulator feed is only loaded behind its environment variable'() {
         const main = fs.readFileSync(path.join(APP, 'main.js'), 'utf8');
-        assert.ok(/if \(process\.env\.TRACKPLUS_EMU_FEED\) return/.test(main));
-        jsFiles().filter((f) => f !== 'main.js').forEach((f) => assert.ok(fs.readFileSync(path.join(APP, f), 'utf8').indexOf("require('./tp_emufeed')") < 0, f));
+        assert.ok(/if \(process\.env\.MTRACK_EMU_FEED\) return/.test(main));
+        jsFiles().filter((f) => f !== 'main.js').forEach((f) => assert.ok(fs.readFileSync(path.join(APP, f), 'utf8').indexOf("require('./mt_emufeed')") < 0, f));
     },
 };

@@ -1,4 +1,4 @@
-<p align="center"><img src="apps/prowebio_track_plus/icon.png" width="96" alt="M Track icon"></p>
+<p align="center"><img src="apps/markwwd_mtrack/icon.png" width="96" alt="M Track icon"></p>
 
 <h1 align="center">M Track</h1>
 
@@ -111,7 +111,7 @@ Update, remove and recovery are covered in [docs/INSTALL.md](docs/INSTALL.md).
 
 ```sh
 npm install && npx playwright install chromium   # Playwright, for screenshots only
-npm test                                         # 93 unit and integration tests (also on Node 8.16.2)
+npm test                                         # 94 unit and integration tests (also on Node 8.16.2)
 npm run emu                                      # cluster http://localhost:8090, centre screen http://localhost:8077
 npm run shots                                    # 33 scenarios with expected decisions, screenshots/
 npm run build                                    # the Store's build, locally (inspection only: a placeholder SDK)
@@ -119,7 +119,7 @@ npm run build                                    # the Store's build, locally (i
 
 | Path | |
 |---|---|
-| [`apps/prowebio_track_plus`](apps/prowebio_track_plus) | the app: `app.json`, `main.js`, modules `tp_*.js` ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)) |
+| [`apps/markwwd_mtrack`](apps/markwwd_mtrack) | the app: `app.json`, `main.js`, modules `mt_*.js` ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)) |
 | [`emulator`](emulator) | stand-in cluster-render, simulated signals, the WebGL cluster page, scenario runner ([docs/EMULATOR.md](docs/EMULATOR.md)) |
 | [`test`](test) | dependency-free tests, Node 8 and current Node |
 | [`kit`](kit) | the MGU App Kit (MIT), vendored unmodified ([kit/NOTICE.md](kit/NOTICE.md)) |

@@ -1,7 +1,7 @@
 'use strict';
 // Offline comparison frame for the 2021 G80 Competition TRACK photo linked in docs/DESIGN.md.
 // Deliberately outside the app. No M setting, telltale or drive-mode override is injected into the car.
-const R = require('../apps/prowebio_track_plus/tp_rpm');
+const R = require('../apps/markwwd_mtrack/mt_rpm');
 function reference() {
     const settings = { rpmMax: 8000, redline: 7300, warnBand: 600, clock24: false };
     const get = (k) => settings[k];

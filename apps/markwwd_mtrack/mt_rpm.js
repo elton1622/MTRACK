@@ -1,6 +1,6 @@
 'use strict';
 /**
- * tp_rpm.js - the rev scale, the cold-engine limit and the shift lights. Pure, Node 8.
+ * mt_rpm.js - the rev scale, the cold-engine limit and the shift lights. Pure, Node 8.
  *
  *   resolveScale(get, profile)    the scale in use: { max, redline, warn, shiftStart, shiftPoint, profile }
  *                                 from the settings (0 / 'auto' = the engine profile's default), made consistent
@@ -8,7 +8,7 @@
  *                                 reliable oil temperature: M Track shows no limit it cannot back with data)
  *   ShiftLights                   lit level (0..perSide, fractional) and the flash, with hysteresis
  */
-const C = require('./tp_config');
+const C = require('./mt_config');
 
 const num = (v) => typeof v === 'number' && isFinite(v);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));

@@ -3,44 +3,44 @@
 ```
  car (SOME/IP, read-only)            M Track (Node 8 OAP app)                                cluster-render (root service)
  ─────────────────────────           ───────────────────────────────────────────            ─────────────────────────────
- CDS, Vehicle2, FES, KombiIF,  ──▶  tp_signals ─▶ tp_decode ─▶ tp_telemetry                    panel = KOMBI slot 0x203
+ CDS, Vehicle2, FES, KombiIF,  ──▶  mt_signals ─▶ mt_decode ─▶ mt_telemetry                    panel = KOMBI slot 0x203
  Light, CheckControl, ...                                  │                                1920 x 720, over the gauges,
                                                            ▼                                under the telltales
-                                     tp_engine ── tp_guard (supervisor) ── show / hide ──▶  layers flushed together,
-                                        │   ├─ tp_rpm (scale, cold limit, shift lights)     30 a second
-                                        │   ├─ tp_bc (BC button, pages, peek)
-                                        │   ├─ tp_modes (theme per driving mode)
-                                        │   └─ tp_smooth (spring, lead)
+                                     mt_engine ── mt_guard (supervisor) ── show / hide ──▶  layers flushed together,
+                                        │   ├─ mt_rpm (scale, cold limit, shift lights)     30 a second
+                                        │   ├─ mt_bc (BC button, pages, peek)
+                                        │   ├─ mt_modes (theme per driving mode)
+                                        │   └─ mt_smooth (spring, lead)
                                         ▼
-                                     tp_view (pure: uniforms + strings per layer) ──▶ tp_cluster ──▶ cluster_render_client.js ──▶ socket
+                                     mt_view (pure: uniforms + strings per layer) ──▶ mt_cluster ──▶ cluster_render_client.js ──▶ socket
                                         ▲                                                (diffs)        (MPL-2.0, unmodified)
-                                     tp_page + tp_preview (centre screen, MGU App Kit canvas)
+                                     mt_page + mt_preview (centre screen, MGU App Kit canvas)
 ```
 
-## Modules (apps/prowebio_track_plus)
+## Modules (apps/markwwd_mtrack)
 
 | File | Role |
 |---|---|
 | `main.js` | the kit entry: `background()` starts the engine with the car, `start()` adds the centre-screen pages |
-| `tp_config.js` | every tunable: geometry, palettes, engine profiles, timings, safety bounds |
-| `tp_geom.js` | the bracket (contour, width, arc-length scale and its cubic fit), the dials, the shift lights; the hood line |
-| `tp_signals.js` | subscriptions (must match `app.json` signals) and getter polling for speed, rpm and the tyres |
-| `tp_decode.js` | raw fields to values (null for invalid) |
-| `tp_telemetry.js` | last valid value per signal, with freshness |
-| `tp_guard.js` | `blocker()` (priority-ordered release reasons), `Supervisor` (1 s show hold), error guard |
-| `tp_rpm.js` | scale from settings and profile, cold-engine limit, shift lights with hysteresis and app-switched flash |
-| `tp_modes.js`, `tp_bc.js` | driving-mode themes; BC button detection, pages, peek |
-| `tp_view.js` | the whole picture as data (pure) |
-| `tp_cluster.js` | the cluster-render transport: build, diff, show/hide, preload, watchdog, test pattern, events |
-| `tp_shaders.js` | GLSL ES 1.00 effect shaders |
-| `tp_sheets.js`, `tp_raster.js` | static art (ticks, numerals, icons) drawn once into R8 coverage sheets |
-| `tp_fonts.js`, `tp_font_*.js` | the two distance-field faces (baked by `tools/bake_font.py`) |
-| `tp_engine.js` | ties it together; demo, restore, test pattern, watchdog test, status |
-| `tp_page.js`, `tp_preview.js` | the centre-screen app and its live miniature |
-| `tp_smooth.js` | the blades' spring and the shift lights' optional look-ahead |
-| `tp_format.js`, `tp_readouts.js` | how each readout is written (speed, clock, units) and the BC / side-block readouts |
-| `tp_sim.js` | the deterministic diesel model (demo and emulator) |
-| `tp_emufeed.js` | emulator only, loaded only when `TRACKPLUS_EMU_FEED` is set |
+| `mt_config.js` | every tunable: geometry, palettes, engine profiles, timings, safety bounds |
+| `mt_geom.js` | the bracket (contour, width, arc-length scale and its cubic fit), the dials, the shift lights; the hood line |
+| `mt_signals.js` | subscriptions (must match `app.json` signals) and getter polling for speed, rpm and the tyres |
+| `mt_decode.js` | raw fields to values (null for invalid) |
+| `mt_telemetry.js` | last valid value per signal, with freshness |
+| `mt_guard.js` | `blocker()` (priority-ordered release reasons), `Supervisor` (1 s show hold), error guard |
+| `mt_rpm.js` | scale from settings and profile, cold-engine limit, shift lights with hysteresis and app-switched flash |
+| `mt_modes.js`, `mt_bc.js` | driving-mode themes; BC button detection, pages, peek |
+| `mt_view.js` | the whole picture as data (pure) |
+| `mt_cluster.js` | the cluster-render transport: build, diff, show/hide, preload, watchdog, test pattern, events |
+| `mt_shaders.js` | GLSL ES 1.00 effect shaders |
+| `mt_sheets.js`, `mt_raster.js` | static art (ticks, numerals, icons) drawn once into R8 coverage sheets |
+| `mt_fonts.js`, `mt_font_*.js` | the two distance-field faces (baked by `tools/bake_font.py`) |
+| `mt_engine.js` | ties it together; demo, restore, test pattern, watchdog test, status |
+| `mt_page.js`, `mt_preview.js` | the centre-screen app and its live miniature |
+| `mt_smooth.js` | the blades' spring and the shift lights' optional look-ahead |
+| `mt_format.js`, `mt_readouts.js` | how each readout is written (speed, clock, units) and the BC / side-block readouts |
+| `mt_sim.js` | the deterministic diesel model (demo and emulator) |
+| `mt_emufeed.js` | emulator only, loaded only when `MTRACK_EMU_FEED` is set |
 | `cluster_render_client.js` | cluster-render's own Node client (vendored, unmodified, MPL-2.0) |
 
 ## On the cluster (target `panel`)
@@ -54,7 +54,7 @@ in brackets).
 |---|---|---|---|
 | bg | effect + R8 panel art | whole panel | black (the black level), the wings, the side blocks' hairlines and tyre symbol, the range pump; **windows over BMW's gear letter, the car's badge, AUTO H and the (P) parking-brake light** |
 | fuel, oil | effect + R8 sheet | 240 × 232 in the lower corners (264 × 255) | BMW-style dials: silver arc, red pointer toward the dial's focus, grey sweep (amber in reserve; on the oil dial blue while cold, amber from hot, red from critical); labels, ticks, icons from the sheet |
-| revL, revR | effect + R8 sheet | 300 × 540 each (330 × 594) | the mirrored rev brackets: per cross-section the outer contour, band width and scale position (a cubic per half, `tp_geom.bracketFit`), zones, trail, red pointer, contours, cold-limit hatching; ticks and numerals from the sheet |
+| revL, revR | effect + R8 sheet | 300 × 540 each (330 × 594) | the mirrored rev brackets: per cross-section the outer contour, band width and scale position (a cubic per half, `mt_geom.bracketFit`), zones, trail, red pointer, contours, cold-limit hatching; ticks and numerals from the sheet |
 | centre | effect + num atlas | 448 × 256 (493 × 282) | the gear, its shifter letter and the km/h speed as distance-field glyph cells, the three setup bars, the rule |
 | shift | effect | 740 × 50 | 2 × 10 slanted shift lights, dark until lit |
 | 44 text layers | text (SDF fonts) | mode, DEMO, km/h, mph, OFF, tyre block, engine block, odometer, BC block, drive overview, bottom row | cluster-render lays the strings out; the unused block's layers hold empty strings |
@@ -68,7 +68,7 @@ position and its pointer's place, about 100 bytes each).
 
 Every tick (33 ms while showing, 250 ms otherwise) the engine builds the supervisor state (settings, kill file,
 error guard, renderer link and target, Check Control, signal freshness, demo/parked, BC peek, driving-mode theme)
-and `tp_guard.blocker()` returns the first reason to stay off. Hiding is immediate and atomic; showing waits for
+and `mt_guard.blocker()` returns the first reason to stay off. Hiding is immediate and atomic; showing waits for
 1 s of all-clear. Off, kill file and error trip close the connection (the service drops everything at once).
 
 ## Rendering budget

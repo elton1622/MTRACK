@@ -1,17 +1,17 @@
 'use strict';
 /**
- * tp_sheets.js - the static art each shader colours: drawn once per configuration into R8 coverage sheets
- * (tp_raster.js) and sent to cluster-render as assets. Node 8.
+ * mt_sheets.js - the static art each shader colours: drawn once per configuration into R8 coverage sheets
+ * (mt_raster.js) and sent to cluster-render as assets. Node 8.
  *
  *   bracketRect(side)                   the rev bracket layer's rect for side -1 (left) / +1 (right)
  *   gaugeRect(side)                     the dial layer's rect (fuel left, oil right)
  *   bracketSheet(side, scale, opts)     the scale's ticks and numerals for that bracket (opts.numerals both|left|off)
  *   gaugeSheet(kind)                    'fuel' or 'oil': fixed artwork above the metallic sweep in a single R8 texture
  */
-const C = require('./tp_config');
-const G = require('./tp_geom');
-const F = require('./tp_fonts');
-const { Sheet } = require('./tp_raster');
+const C = require('./mt_config');
+const G = require('./mt_geom');
+const F = require('./mt_fonts');
+const { Sheet } = require('./mt_raster');
 
 function mirrorRect(r) { return { x: C.PANEL.w - r.x - r.w, y: r.y, w: r.w, h: r.h }; }
 function bracketRect(side) { return side > 0 ? mirrorRect(C.BRACKET.rect) : Object.assign({}, C.BRACKET.rect); }

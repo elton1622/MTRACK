@@ -1,7 +1,7 @@
 'use strict';
 /**
- * tp_emufeed.js - EMULATOR ONLY. Stands in for the car's SOME/IP when the environment variable
- * TRACKPLUS_EMU_FEED names the emulator's socket (emulator/server.js). On a car that variable is never set,
+ * mt_emufeed.js - EMULATOR ONLY. Stands in for the car's SOME/IP when the environment variable
+ * MTRACK_EMU_FEED names the emulator's socket (emulator/server.js). On a car that variable is never set,
  * and main.js never loads this file then.
  *
  * From the emulator, line-delimited JSON:

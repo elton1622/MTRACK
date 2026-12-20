@@ -1,6 +1,6 @@
 'use strict';
 /**
- * tp_smooth.js - motion for the readouts. Pure, Node 8.
+ * mt_smooth.js - motion for the readouts. Pure, Node 8.
  *
  *   Spring     a critically damped follower: the blades glide to each new rpm without overshoot, at the
  *              cluster-render tick (30 a second) whatever the car's update rate

@@ -1,11 +1,11 @@
-# M Track (`prowebio_track_plus`) 0.2.1
+# M Track (`markwwd_mtrack`) 0.3.0
 
 <img src="icon.png" width="72" align="left" alt="M Track icon">
 
 A digital cluster for BMW iDrive 7 (MGU, KOMBI4) in the layout of the M cluster, by markwwd. It draws on the instrument
 cluster's whole 1920 × 720 panel through **cluster-render**, with its settings on the centre screen.
 
-0.1.3 and 0.1.4 ran on a G21; 0.2.x has not run on a car yet. Do the parked test in
+0.1.3 and 0.1.4 ran on a G21; 0.2.x and 0.3.0 have not run on a car yet. Do the parked test in
 [docs/VERIFICATION.md](../../docs/VERIFICATION.md) first.
 
 ## Requirements
@@ -32,5 +32,5 @@ cluster's whole 1920 × 720 panel through **cluster-render**, with its settings 
 ## Files
 
 See [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md). `NOTICE` lists the third-party parts that ship in the
-package. `tp_emufeed.js` is the emulator's signal feed: it ships, but loads only when `TRACKPLUS_EMU_FEED` is set,
+package. `mt_emufeed.js` is the emulator's signal feed: it ships, but loads only when `MTRACK_EMU_FEED` is set,
 which never happens on a car.

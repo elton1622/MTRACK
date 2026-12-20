@@ -12,7 +12,7 @@ This is what M Track is built on, and where each fact comes from. Each repositor
 | [pinguinooo/idrive7-apps](https://github.com/pinguinooo/idrive7-apps) | `660d132` | **adam_mtrack** (M Track cover) and **adam_shiftlights**: guards, staged build, Check Control signals, dead-man recipe, shift-flash behaviour, car-day findings |
 | [Hyperionism/idrive7-cockpit-plus](https://github.com/Hyperionism/idrive7-cockpit-plus) | `8459ae5` | **Cockpit+**: the BC widget implementation, BC stalk detection (car-verified), KombiIF BC decoders |
 
-No source code was copied from cluster_themes, adam_mtrack, adam_shiftlights or Cockpit+. We use facts from them: signal names, enums, measurements and behaviour seen on cars, each credited where it is used. Two pieces of code are vendored, each with its licence: the MGU App Kit (MIT, `kit/`) and the cluster-render Node client (MPL-2.0, `apps/prowebio_track_plus/cluster_render_client.js`).
+No source code was copied from cluster_themes, adam_mtrack, adam_shiftlights or Cockpit+. We use facts from them: signal names, enums, measurements and behaviour seen on cars, each credited where it is used. Two pieces of code are vendored, each with its licence: the MGU App Kit (MIT, `kit/`) and the cluster-render Node client (MPL-2.0, `apps/markwwd_mtrack/cluster_render_client.js`).
 
 ## The cluster display (iDrive 7, KOMBI4)
 

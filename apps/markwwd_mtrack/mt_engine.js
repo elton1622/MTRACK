@@ -1,6 +1,6 @@
 'use strict';
 /**
- * tp_engine.js - M Track's core: the car's signals in, the supervisor's decision, the theme out. Node 8.
+ * mt_engine.js - M Track's core: the car's signals in, the supervisor's decision, the theme out. Node 8.
  *
  *   const eng = new Engine({ log, settings, signals, dataDir, now });
  *   eng.start(); eng.stop();
@@ -16,19 +16,19 @@
 const fs = require('fs');
 const path = require('path');
 const EventEmitter = require('events');
-const C = require('./tp_config');
-const D = require('./tp_decode');
-const R = require('./tp_rpm');
-const M = require('./tp_modes');
-const V = require('./tp_view');
-const Gd = require('./tp_guard');
-const { BcButton, BcPages, Peek, PAGE_ORDER } = require('./tp_bc');
-const { Telemetry } = require('./tp_telemetry');
-const { Spring, Lead } = require('./tp_smooth');
-const { DieselSim } = require('./tp_sim');
-const Sg = require('./tp_signals');
+const C = require('./mt_config');
+const D = require('./mt_decode');
+const R = require('./mt_rpm');
+const M = require('./mt_modes');
+const V = require('./mt_view');
+const Gd = require('./mt_guard');
+const { BcButton, BcPages, Peek, PAGE_ORDER } = require('./mt_bc');
+const { Telemetry } = require('./mt_telemetry');
+const { Spring, Lead } = require('./mt_smooth');
+const { DieselSim } = require('./mt_sim');
+const Sg = require('./mt_signals');
 const { Signals } = Sg;
-const { ClusterOut } = require('./tp_cluster');
+const { ClusterOut } = require('./mt_cluster');
 
 const num = (v) => typeof v === 'number' && isFinite(v);
 const T = C.TIMING;
@@ -234,12 +234,12 @@ class Engine extends EventEmitter {
     }
 
     _bcClick() {
-        const mode = this.get('bcMode') || 'trackplus', now = this.now();
+        const mode = this.get('bcMode') || 'mtrack', now = this.now();
         this.lastBc = now;
         if (mode === 'peek') {
             this.peek.press(now, Math.max(3, Math.min(60, Number(this.get('bcPeekSec')) || 10)) * 1000);
             this.log.info('BC button: BMW display for ' + Math.round(this.peek.left(now) / 1000) + ' s');
-        } else if (mode === 'trackplus') {
+        } else if (mode === 'mtrack') {
             this.log.info('BC button: page ' + this.pages.next());
         }
     }
@@ -458,7 +458,7 @@ class Engine extends EventEmitter {
         const mode = this.demo ? (t.mode || 'sport') : t.mode;
         const view = V.build({ t, sc, cold, rpm: t.rpm, shift, mode, bc: { page: this.pages.current(), index: this.pages.index(), count: this.pages.count() },
             demo: !!this.demo, night: false, get: this.get });
-        return { view, t, sc, cold, rpm: t.rpm, shift, mode, get: this.get, speedText: require('./tp_format').speed(t.speed, this.get('speedCal')) };
+        return { view, t, sc, cold, rpm: t.rpm, shift, mode, get: this.get, speedText: require('./mt_format').speed(t.speed, this.get('speedCal')) };
     }
 
     /* ---------------- status ---------------- */

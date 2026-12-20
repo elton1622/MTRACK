@@ -1,11 +1,11 @@
 'use strict';
 /**
- * tp_geom.js - M Track's geometry, the one source for the shaders' constants, the static art drawn on the CPU
- * (tp_sheets.js), the centre-screen preview (tp_preview.js) and the emulator's overlays. Pure, Node 8.
+ * mt_geom.js - M Track's geometry, the one source for the shaders' constants, the static art drawn on the CPU
+ * (mt_sheets.js), the centre-screen preview (mt_preview.js) and the emulator's overlays. Pure, Node 8.
  *
  * Panel pixels: (0, 0) top-left of the 1920 x 720 cluster panel, y down.
  */
-const C = require('./tp_config');
+const C = require('./mt_config');
 
 const RAD = Math.PI / 180;
 

@@ -8,10 +8,10 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const EventEmitter = require('events');
-const A = '../apps/prowebio_track_plus/';
-const { Engine } = require(A + 'tp_engine');
-const C = require(A + 'tp_config');
-const app = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'apps', 'prowebio_track_plus', 'app.json'), 'utf8'));
+const A = '../apps/markwwd_mtrack/';
+const { Engine } = require(A + 'mt_engine');
+const C = require(A + 'mt_config');
+const app = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'apps', 'markwwd_mtrack', 'app.json'), 'utf8'));
 
 const quiet = { info() {}, warn() {}, error() {}, debug() {} };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -149,7 +149,7 @@ module.exports = {
         assert.strictEqual(r.eng.decision.reason, 'cc');
     },
     'the kill file: a data folder that cannot be checked counts as found'() {
-        const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'tp-en-')), 'not-a-folder');
+        const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'mt-en-')), 'not-a-folder');
         fs.writeFileSync(file, '');
         const r = rig({}, file);                       // <file>/DISABLE: ENOTDIR, not ENOENT
         r.eng.killPath = path.join(file, C.FILES.kill);
@@ -232,8 +232,30 @@ module.exports = {
         r.st.set('redline', 4000);
         assert.strictEqual(r.eng.status().scale.redline, 4000);
     },
+    async 'signals: a value that comes by itself ends the getter\'s back-off (no stale speed after a provider returns)'() {
+        const { Signals } = require(A + 'mt_signals');
+        const handlers = {};
+        let fail = true, asked = 0;
+        const source = { watch: (iface, inst, h) => {
+            handlers[iface] = h;
+            return Promise.resolve({ available: true, proxy: { getValue: () => { asked++; return fail ? Promise.reject(new Error('gone')) : Promise.resolve({ speedVehicleCentreOfGravity: 0 }); } }, shutdown: () => Promise.resolve() });
+        } };
+        const got = [];
+        const sig = new Signals({ source, log: quiet, onSignal: (i, f, v, polled) => got.push(polled ? 'poll' : 'note') });
+        await sig.start();
+        for (let i = 0; i < 3; i++) { sig.poll('speed', 1000 + i); await sleep(5); }     // three failures: backing off 2 s
+        fail = false;
+        const before = asked;
+        sig.poll('speed', 1100); await sleep(5);
+        assert.strictEqual(asked, before, 'backing off');
+        handlers[V2].statusCarSpeed2({ speedVehicleCentreOfGravity: 0 });                 // the provider is back
+        sig.poll('speed', 1200); await sleep(5);
+        assert.strictEqual(asked, before + 1, 'asked again at once');
+        assert.deepStrictEqual(got.slice(-2), ['note', 'poll']);
+        sig.stop();
+    },
     'the clock going back does not stretch a BC peek'() {
-        const { Peek } = require(A + 'tp_bc');
+        const { Peek } = require(A + 'mt_bc');
         const p = new Peek();
         p.press(1e9, 10000);
         assert.strictEqual(p.active(1e9 + 5000), true);

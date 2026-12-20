@@ -1,6 +1,6 @@
 'use strict';
 /**
- * tp_guard.js - whether M Track may cover BMW's cluster right now. Pure decisions, Node 8; every time is passed in.
+ * mt_guard.js - whether M Track may cover BMW's cluster right now. Pure decisions, Node 8; every time is passed in.
  *
  *   blocker(s, now)          the first reason M Track must not show ('' when nothing blocks), in priority order
  *   Supervisor               adds the show hold (every condition true for TIMING.showHoldMs) and remembers why
@@ -10,7 +10,7 @@
  * Releasing is always immediate: one failing condition hides every layer in the same tick. Showing waits for
  * the hold. Severe reasons (off, kill file, error trip) close the renderer connection altogether.
  */
-const C = require('./tp_config');
+const C = require('./mt_config');
 
 const num = (v) => typeof v === 'number' && isFinite(v);
 
@@ -50,7 +50,7 @@ const CLOSE = { off: true, kill: true, tripped: true };
  *   heldUntil (ms: after BMW took the panel, wait before asking again),
  *   speedAt, rpmAt (ms of the last valid value), speedStaleMs,
  *   lastErrorAt, demo (a demo is playing), moving (speed over the parked limit, or unknown),
- *   bcPeek, theme ('trackplus' | 'factory'), themeWhy ('mode' | 'fallback' | 'fixed'),
+ *   bcPeek, theme ('mtrack' | 'factory'), themeWhy ('mode' | 'fallback' | 'fixed'),
  * }
  */
 function blocker(s, now) {
@@ -77,7 +77,7 @@ function blocker(s, now) {
     }
     if (num(s.lastErrorAt) && now - s.lastErrorAt >= 0 && now - s.lastErrorAt < T.errorHoldMs) return 'error';
     if (s.bcPeek) return 'bcpeek';
-    if (!s.demo && s.theme !== 'trackplus') return s.themeWhy === 'fallback' ? 'fallback' : 'mode';
+    if (!s.demo && s.theme !== 'mtrack') return s.themeWhy === 'fallback' ? 'fallback' : 'mode';
     return '';
 }
 

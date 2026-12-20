@@ -1,6 +1,6 @@
 'use strict';
 /**
- * tp_raster.js - a small anti-aliased rasteriser for one-channel (R8) coverage sheets: the static art the
+ * mt_raster.js - a small anti-aliased rasteriser for one-channel (R8) coverage sheets: the static art the
  * shaders colour (numerals, ticks, labels, icons). Runs once per configuration on the head unit, in well
  * under 100 ms. Node 8, no dependencies.
  *
@@ -9,7 +9,7 @@
  *   s.line(x0, y0, x1, y1, width), s.disc(cx, cy, r), s.ring(cx, cy, r, width), s.poly(points, width)
  *   s.data                                 Buffer of w * h coverage bytes (0..255)
  */
-const F = require('./tp_fonts');
+const F = require('./mt_fonts');
 
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 

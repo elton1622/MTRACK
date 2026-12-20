@@ -1,6 +1,6 @@
 'use strict';
 /**
- * tp_page.js - M Track's centre-screen app: Home, Preview, Appearance, RPM, Shift lights, BC widgets, Driving
+ * mt_page.js - M Track's centre-screen app: Home, Preview, Appearance, RPM, Shift lights, BC widgets, Driving
  * modes, Diagnostics, About. Drawn on the MGU App Kit's canvas screen (1600 x 520 logical px). With the kit's
  * GPU renderer every element registered with cv.target() takes a tap on the touchscreen and the iDrive
  * controller's turn and press, in drawing order (the rail first, then the page). Without it the same picture
@@ -9,10 +9,10 @@
  */
 const G = require('./kit/gauges');
 const themes = require('./kit/themes');
-const C = require('./tp_config');
-const M = require('./tp_modes');
-const Gd = require('./tp_guard');
-const Pv = require('./tp_preview');
+const C = require('./mt_config');
+const M = require('./mt_modes');
+const Gd = require('./mt_guard');
+const Pv = require('./mt_preview');
 
 const W = 1600, H = 520;
 const COL = {
@@ -113,7 +113,7 @@ class Page {
         if (id === 'home') return this.get('enabled') === false ? 'Off' : st.showing ? 'On' : 'Ready';
         if (id === 'rpm') return st.scale ? (st.scale.max / 1000) + 'k \u00b7 ' + (st.scale.profile === 'petrol' ? 'petrol' : 'diesel') : '';
         if (id === 'shift') return this.get('shiftLights') === false ? 'Off' : (st.scale ? st.scale.shiftPoint + '' : '');
-        if (id === 'bc') return { trackplus: 'Panel', peek: 'Peek', off: 'Off' }[this.get('bcMode')] || '';
+        if (id === 'bc') return { mtrack: 'Panel', peek: 'Peek', off: 'Off' }[this.get('bcMode')] || '';
         if (id === 'modes') return st.mode ? M.LABEL[st.mode] : 'no signal';
         if (id === 'diag') return st.errors ? st.errors + ' err' : (st.renderer && st.renderer.link === 'ready' ? 'OK' : '');
         if (id === 'about') return this.version();
@@ -201,7 +201,7 @@ class Page {
         // which layer and the service's own words, so a photo of this page says what to fix
         if (st && st.reasonDetail) cv.text(String(st.reasonDetail).slice(0, 72), CX + 24, 186, 13, COL.accentHi, { literal: true });
         const mode = st && st.mode ? M.LABEL[st.mode] : 'No driving mode from the car';
-        const th = st ? (st.theme === 'trackplus' ? 'M Track' : 'BMW cluster') : '';
+        const th = st ? (st.theme === 'mtrack' ? 'M Track' : 'BMW cluster') : '';
         cv.text(mode + (st && st.mode ? '  \u00b7  ' + th : ''), CX + 24, 204, 19, COL.accentHi, { font: 'bold', literal: true });
         if (st && st.restore) cv.text('BMW display restored until you resume or change the mode', CX + 24, 238, 15, COL.dim, { literal: true });
         else cv.text('Each driving mode chooses its display (Driving modes)', CX + 24, 238, 15, COL.faint, { literal: true });
@@ -297,13 +297,13 @@ class Page {
         if (!bc) return;
         const ago = bc.lastAt ? Math.round((Date.now() - bc.lastAt) / 1000) + ' s ago' : 'not yet';
         const sig = bc.available ? 'BC button signal: seen (' + (bc.source || 'waiting for a press') + ')' : 'BC button signal: none from the car yet';
-        cv.text(sig + ' \u00b7 ' + bc.clicks + ' presses \u00b7 last ' + ago + (bc.mode === 'trackplus' && bc.page ? ' \u00b7 page ' + bc.page : '') + (bc.peekLeft ? ' \u00b7 peek ' + Math.ceil(bc.peekLeft / 1000) + ' s' : ''), CX, bottom - 40, 15, COL.dim, { literal: true });
+        cv.text(sig + ' \u00b7 ' + bc.clicks + ' presses \u00b7 last ' + ago + (bc.mode === 'mtrack' && bc.page ? ' \u00b7 page ' + bc.page : '') + (bc.peekLeft ? ' \u00b7 peek ' + Math.ceil(bc.peekLeft / 1000) + ' s' : ''), CX, bottom - 40, 15, COL.dim, { literal: true });
         cv.text('M Track only watches the BC button; BMW\'s own BC keeps working. BMW\'s BC card cannot show beside a full theme (docs/BC-MENU.md).', CX, bottom - 14, 14, COL.faint, { literal: true });
     }
     modesTab(cv, bottom, st) {
         this.title(cv, CX, 74, 'Driving modes');
         this.rows(cv, MODE_KEYS, CX, 88, (CR - CX - 16) / 2, 2, bottom - 40);
-        cv.text('Now: ' + (st && st.mode ? M.LABEL[st.mode] : 'no driving mode from the car') + ' \u00b7 ' + (st ? (st.theme === 'trackplus' ? 'M Track' : 'BMW cluster') : ''), CX, bottom - 14, 16, COL.accentHi, { literal: true });
+        cv.text('Now: ' + (st && st.mode ? M.LABEL[st.mode] : 'no driving mode from the car') + ' \u00b7 ' + (st ? (st.theme === 'mtrack' ? 'M Track' : 'BMW cluster') : ''), CX, bottom - 14, 16, COL.accentHi, { literal: true });
     }
     diagTab(cv, bottom, st) {
         const eng = this.eng;

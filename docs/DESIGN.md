@@ -35,7 +35,7 @@ Measured on the left bracket (photo rows, brightness profiles), outer contour th
 | outer x | 672 | 646 | 621 | 598 | 569 | 545 | 540 | 556 | 572 | 588 | 604 | 620 |
 | width | | 48 | 51 | 58 | 61 | 69 | 69 | 63 | 58 | 53 | | |
 
-Fitted (`tp_config.BRACKET`, `tp_geom.js`):
+Fitted (`mt_config.BRACKET`, `mt_geom.js`):
 
 - outer contour `x(y) = 540 + sqrt(a² + (b·(y − 360))²) − a`, with `a = 40, b = 0.70` above the bend and
   `a = 22, b = 0.44` below it; within 4 px of every measured point;
@@ -117,12 +117,12 @@ Two details corrected against the 2021 M3 TRACK photograph:
 
 - **Wings.** On BMW's cluster the drive overview's level bars end just inside the right wing's contour. M Track's ran
   a few pixels past it. The overview now starts at x 1462 (`PANELS.setup`) and the wings' outer contour is 10 px
-  further out (`WING.edge` 169), so the nearest bar corner is 10 px inside (`tp_geom.wingDistance`, which is the
+  further out (`WING.edge` 169), so the nearest bar corner is 10 px inside (`mt_geom.wingDistance`, which is the
   background shader's own formula; a test holds the margin).
 - **Feet.** Past the white rail BMW's dial continues as a thin coloured line (red on the fuel dial, blue on the oil
   dial), rises through the end face of a bar (an inverted V) and runs up and away as that bar: a bright top edge
   over a dimmer body, fading out. M Track drew a stepped line and a blurred streak beside it. It now draws the bar
-  itself (`GAUGE.foot`, `tp_sheets.gaugeFoot`): 48 px long, 10.5 px deep, slope -0.33, crisp on every side, with the
+  itself (`GAUGE.foot`, `mt_sheets.gaugeFoot`): 48 px long, 10.5 px deep, slope -0.33, crisp on every side, with the
   outer hairline under it left white.
 
 ## BMW's Auto Hold and parking brake (0.1.4)

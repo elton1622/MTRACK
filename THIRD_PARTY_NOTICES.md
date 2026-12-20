@@ -6,13 +6,13 @@ under its own licence; the full texts are in `LICENSES/`.
 | Part | Where | Licence | Source |
 |---|---|---|---|
 | MGU App Kit (runtime, build tools, stub head unit, centre-screen emulator) | `kit/` (unmodified; ships `kit/runtime` in the app) | MIT, `LICENSES/MIT-MGU-App-Kit.txt` | [cauliflowermossgrape/idrive7-apps](https://github.com/cauliflowermossgrape/idrive7-apps), via [bimmer-lab/apps](https://github.com/bimmer-lab/apps) `bfecc14` (`kit/NOTICE.md`) |
-| cluster-render Node client | `apps/prowebio_track_plus/cluster_render_client.js` (unmodified) | MPL-2.0, `LICENSES/MPL-2.0.txt` | [robertnisipeanu/idrive-apps](https://github.com/robertnisipeanu/idrive-apps) `native/cluster-render/js/`, cluster-render 0.9.14 |
-| Saira typeface (variable, used at weight 700 / width 125 for the figures) | `tools/fonts-src/Saira-Variable.ttf` (unmodified); distance-field rendering in `apps/prowebio_track_plus/tp_font_num.js` | SIL OFL 1.1, `LICENSES/OFL-1.1-Saira.txt` | [google/fonts](https://github.com/google/fonts) `ofl/saira`, The Saira Project Authors. The font file is not modified |
-| Saira Semi Condensed typeface (labels) | `tools/fonts-src/SairaSemiCondensed-*.ttf` (unmodified); distance-field rendering in `apps/prowebio_track_plus/tp_font_lbl.js` | SIL OFL 1.1, `LICENSES/OFL-1.1-SairaSemiCondensed.txt` | [google/fonts](https://github.com/google/fonts) `ofl/sairasemicondensed`, The Saira Project Authors. Reserved Font Name "Saira": the font files are not modified |
+| cluster-render Node client | `apps/markwwd_mtrack/cluster_render_client.js` (unmodified) | MPL-2.0, `LICENSES/MPL-2.0.txt` | [robertnisipeanu/idrive-apps](https://github.com/robertnisipeanu/idrive-apps) `native/cluster-render/js/`, cluster-render 0.9.14 |
+| Saira typeface (variable, used at weight 700 / width 125 for the figures) | `tools/fonts-src/Saira-Variable.ttf` (unmodified); distance-field rendering in `apps/markwwd_mtrack/mt_font_num.js` | SIL OFL 1.1, `LICENSES/OFL-1.1-Saira.txt` | [google/fonts](https://github.com/google/fonts) `ofl/saira`, The Saira Project Authors. The font file is not modified |
+| Saira Semi Condensed typeface (labels) | `tools/fonts-src/SairaSemiCondensed-*.ttf` (unmodified); distance-field rendering in `apps/markwwd_mtrack/mt_font_lbl.js` | SIL OFL 1.1, `LICENSES/OFL-1.1-SairaSemiCondensed.txt` | [google/fonts](https://github.com/google/fonts) `ofl/sairasemicondensed`, The Saira Project Authors. Reserved Font Name "Saira": the font files are not modified |
 | Playwright (development only, not shipped) | `package.json` devDependency | Apache-2.0 | npm |
 
 The app package the head unit builds contains a `NOTICE` file with the MIT, MPL-2.0 and OFL notices
-(`apps/prowebio_track_plus/NOTICE`).
+(`apps/markwwd_mtrack/NOTICE`).
 
 ## Research credits (facts used, no code copied)
 

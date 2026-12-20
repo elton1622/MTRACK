@@ -1,6 +1,6 @@
 'use strict';
 /**
- * tp_bc.js - the BC (on-board computer) button and pages. Pure, Node 8, read-only by design: M Track only
+ * mt_bc.js - the BC (on-board computer) button and pages. Pure, Node 8, read-only by design: M Track only
  * watches what the car reports about the button; the factory button keeps doing what it does.
  *
  * Two independent sources, either one is enough:
@@ -15,8 +15,8 @@
  *   const pages = new BcPages(); pages.set(['trip', 'range']); pages.next(); pages.current()
  *   const peek = new Peek(); peek.press(now, ms); peek.active(now)
  */
-const C = require('./tp_config');
-const D = require('./tp_decode');
+const C = require('./mt_config');
+const D = require('./mt_decode');
 
 class BcButton {
     constructor(opts) {

@@ -1,5 +1,16 @@
 # Changelog
 
+## M Track 0.3.0 (2026-12-20)
+
+- **A new app id: `markwwd_mtrack`.** The car's Store sees this version as a new app. **Remove the earlier M Track
+  first** (Store → M Track → Remove), then install this one: two copies would both try to draw on the cluster. Settings
+  start from their defaults (they belong to the app id).
+- Every file and module carries the M Track name (`mt_*.js`, the emulator's `MTRACK_*` variables, the setting value
+  `mtrack` for "M Track" in the driving-mode and BC settings); logging id `OAMT`.
+- **Fixed:** after a signal's provider came back, M Track could hand the cluster back to BMW for a second. Its getter
+  had failed while the provider was gone and kept backing off for 2 s, longer than the speed and rpm timeouts, so a value
+  that then held still (speed while stopped) went stale. A value that arrives by itself now ends the back-off.
+
 ## M Track 0.2.1 (2026-12-20)
 
 A review of all the code. What it fixed, most important first:
@@ -53,8 +64,7 @@ A review of all the code. What it fixed, most important first:
 
 ## M Track 0.2.0 (2026-12-20)
 
-Track+ is now **M Track**, by markwwd (the app id stays `prowebio_track_plus`, so it updates in place and keeps its
-settings). From this version every update goes to the repository's `main` branch.
+From this version every update goes to the repository's `main` branch.
 
 - **Fixed: N in D.** At a standstill in D (Auto Hold holding) the centre showed N. The selector letter is
   `statusGearboxDrive`'s stage; `DataPowerTrain2` (the engaged gear, N while the gearbox idles at a stop) overwrote it.
@@ -71,30 +81,30 @@ settings). From this version every update goes to the repository's `main` branch
 - **Icon:** in the manner of iDrive 7's own icons: the two rev brackets in chrome and graphite with red pointers and
   the centre rule, on transparent (no BMW logo or M stripes).
 
-## Track+ 0.1.4 (2026-12-20)
+## M Track 0.1.4 (2026-12-20)
 
 First drive with the theme on the car (0.1.3 works on the G21: the car's own M badge shows through its window).
 
 - **AUTO H visible:** the background leaves a second window at the top right where the KOMBI draws BMW's Auto Hold
-  indicator (green AUTO H over a (P)) and the parking brake light, so they show through Track+ as the badge does.
+  indicator (green AUTO H over a (P)) and the parking brake light, so they show through M Track as the badge does.
   Placed from Cockpit+'s measurement (G30) and checked on the G21's photos (the red (P) at x 1834-1895, y 220-260);
   its left edge stays clear of BMW's rev-counter rim. *Appearance → BMW's AUTO H and parking brake* closes it;
   outlined in cyan on the test pattern.
 
-## Track+ 0.1.3 (2026-12-20)
+## M Track 0.1.3 (2026-12-20)
 
 Second car test (0.1.2): still BMW's cluster. Diagnostics named the cause: `font:lbl: a font's glyphs are
 code:x,y,w,h,left,top,advance`, then `text clock: no such layer`.
 
-- **Fixed:** cluster-render takes a font's glyph table and kerning in whole numbers only. Track+ sent the baked
+- **Fixed:** cluster-render takes a font's glyph table and kerning in whole numbers only. M Track sent the baked
   advances and kerning to two decimals (`37.12`, `-2.6`), so the service refused both fonts, made none of the 44 text
-  layers, and Track+ (rightly) gave way. The metrics are now rounded once when the fonts load, so the service and
-  Track+'s own layout measure the same (under half an atlas pixel a glyph).
+  layers, and M Track (rightly) gave way. The metrics are now rounded once when the fonts load, so the service and
+  M Track's own layout measure the same (under half an atlas pixel a glyph).
 - **Emulator:** its stand-in service now parses fonts with cluster-render's own rules and words (ported from
   `text_layer.cpp`); the integration tests fail with 0.1.2's fonts exactly as the car did. A test runs both fonts
   through that parser.
 
-## Track+ 0.1.2 (2026-12-19)
+## M Track 0.1.2 (2026-12-19)
 
 - **No drawn M3 badge:** the background leaves a window where the car's own badge shows through (the G21's M mark,
   measured from a photo of its own display), as BMW's gear letter does; settings for its position and to close it;
@@ -105,7 +115,7 @@ code:x,y,w,h,left,top,advance`, then `text clock: no such layer`.
   into the end face of a crisp bar with a bright top edge that fades out, the outer hairline staying white; a stray
   pixel after the last row's bars is gone.
 
-## Track+ 0.1.1 (2026-12-19)
+## M Track 0.1.1 (2026-12-19)
 
 First car test (G21, cluster-render 0.10.0): the centre screen worked, but the cluster stayed BMW's with "The cluster
 refused part of the theme".
@@ -117,10 +127,10 @@ refused part of the theme".
   theme only while the layer is in error, and everything is judged afresh after a reconnect.
 - **Home** shows which layer the cluster refused and the service's own words under the reason, and Diagnostics keeps
   every error.
-- **Emulator:** a fault that makes every text layer refuse its glyphs once, and a scenario that checks Track+ keeps
+- **Emulator:** a fault that makes every text layer refuse its glyphs once, and a scenario that checks M Track keeps
   showing through it (it failed with 0.1.0 exactly as the car did).
 
-## Track+ 0.1.0 (2026-12-19), first version, for parked testing
+## M Track 0.1.0 (2026-12-19), first version, for parked testing
 
 Not yet run on a car. See [docs/VERIFICATION.md](docs/VERIFICATION.md) for what the emulator proved and the
 parked test plan.
@@ -131,7 +141,7 @@ parked test plan.
   and red zones along the outer edge, a red pointer bar with a fading trail, OFF with the engine off); the gear
   with its shifter letter and three setup bars (the driving mode's sportiness), a rule with bright ends, the speed
   in km/h and a switchable mph line; tyre pressures and temperatures (TPMS, read-only, amber well under the car's
-  target) or two readouts; the odometer and the Track+ BC panel; BMW-style fuel and oil dials (silver arc, red
+  target) or two readouts; the odometer and the M Track BC panel; BMW-style fuel and oil dials (silver arc, red
   pointer toward a focus, grey sweep, cold and hot zones); range, clock and outside temperature along the bottom
   with BMW's gear letter uncovered; shift lights across the top, dark until lit (amber to red, all red at the shift
   point, flashing at 4 Hz, switched by the app).
@@ -139,10 +149,10 @@ parked test plan.
   0-8,000 (red from 6,500); maximum, redline, amber band, first light, shift point and light-up lead adjustable;
   a cold-engine limit from the oil temperature that hatches the brackets and lowers the shift point (only with a
   valid oil temperature).
-- **BC:** Track+ BC panel paged by the car's BC button (read-only stalk bit 0x40 and BC-page signal), or BMW's BC
+- **BC:** M Track BC panel paged by the car's BC button (read-only stalk bit 0x40 and BC-page signal), or BMW's BC
   card on demand (peek), or off. Investigation and limits: [docs/BC-MENU.md](docs/BC-MENU.md).
 - **Driving modes:** a display per mode (defaults: ECO PRO and COMFORT BMW cluster, SPORT, SPORT INDIVIDUAL and
-  SPORT+ Track+, ADAPTIVE BMW), a fallback for no signal, BMW display now / Resume.
+  SPORT+ M Track, ADAPTIVE BMW), a fallback for no signal, BMW display now / Resume.
 - **Safety:** releases at once for Check Control messages, KOMBI warnings and locks, missing speed or rpm,
   renderer errors, quarantine, errors, the kill file; renderer watchdog; read-only; [docs/SAFETY.md](docs/SAFETY.md).
 - **Centre screen:** Home, Theme preview (live miniature), Appearance, RPM, Shift lights, BC widgets, Driving

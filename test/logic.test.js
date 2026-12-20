@@ -1,13 +1,13 @@
 'use strict';
 const assert = require('assert');
-const A = '../apps/prowebio_track_plus/';
-const D = require(A + 'tp_decode');
-const R = require(A + 'tp_rpm');
-const M = require(A + 'tp_modes');
-const F = require(A + 'tp_format');
-const { Spring, Lead } = require(A + 'tp_smooth');
-const { DieselSim } = require(A + 'tp_sim');
-const C = require(A + 'tp_config');
+const A = '../apps/markwwd_mtrack/';
+const D = require(A + 'mt_decode');
+const R = require(A + 'mt_rpm');
+const M = require(A + 'mt_modes');
+const F = require(A + 'mt_format');
+const { Spring, Lead } = require(A + 'mt_smooth');
+const { DieselSim } = require(A + 'mt_sim');
+const C = require(A + 'mt_config');
 
 const settings = (o) => (k) => (Object.prototype.hasOwnProperty.call(o, k) ? o[k] : undefined);
 
@@ -170,14 +170,14 @@ module.exports = {
         const g = settings({});
         assert.strictEqual(M.themeFor('ecopro', g).theme, 'factory');
         assert.strictEqual(M.themeFor('comfort', g).theme, 'factory');
-        assert.strictEqual(M.themeFor('sport', g).theme, 'trackplus');
-        assert.strictEqual(M.themeFor('sportplus', g).theme, 'trackplus');
-        assert.strictEqual(M.themeFor('sportind', g).theme, 'trackplus');
+        assert.strictEqual(M.themeFor('sport', g).theme, 'mtrack');
+        assert.strictEqual(M.themeFor('sportplus', g).theme, 'mtrack');
+        assert.strictEqual(M.themeFor('sportind', g).theme, 'mtrack');
         assert.strictEqual(M.themeFor(null, g).theme, 'factory');
         assert.strictEqual(M.themeFor(null, g).why, 'fallback');
-        assert.strictEqual(M.themeFor('comfort', settings({ modeComfort: 'trackplus' })).theme, 'trackplus');
-        assert.strictEqual(M.themeFor('comfort', settings({ followMode: false, fixedTheme: 'trackplus' })).theme, 'trackplus');
-        assert.strictEqual(M.themeFor('sport', settings({ modeSport: 'nonsense' })).theme, 'trackplus');
+        assert.strictEqual(M.themeFor('comfort', settings({ modeComfort: 'mtrack' })).theme, 'mtrack');
+        assert.strictEqual(M.themeFor('comfort', settings({ followMode: false, fixedTheme: 'mtrack' })).theme, 'mtrack');
+        assert.strictEqual(M.themeFor('sport', settings({ modeSport: 'nonsense' })).theme, 'mtrack');
     },
     'format: dashes for missing values'() {
         assert.strictEqual(F.speed(null), '--');

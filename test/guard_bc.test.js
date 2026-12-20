@@ -1,14 +1,14 @@
 'use strict';
 const assert = require('assert');
-const A = '../apps/prowebio_track_plus/';
-const G = require(A + 'tp_guard');
-const { BcButton, BcPages, Peek } = require(A + 'tp_bc');
+const A = '../apps/markwwd_mtrack/';
+const G = require(A + 'mt_guard');
+const { BcButton, BcPages, Peek } = require(A + 'mt_bc');
 
 /** A state where everything allows showing, at time now. */
 const ok = (now, o) => Object.assign({
     enabled: true, killed: false, tripped: false, link: 'ready', quarantined: false, layerError: false, restore: false,
     ccActive: false, ccWaiting: false, target: 'shown', heldUntil: null, speedAt: now - 100, rpmAt: now - 100,
-    speedStaleMs: 1000, lastErrorAt: null, demo: false, moving: false, bcPeek: false, theme: 'trackplus', themeWhy: 'mode',
+    speedStaleMs: 1000, lastErrorAt: null, demo: false, moving: false, bcPeek: false, theme: 'mtrack', themeWhy: 'mode',
 }, o || {});
 
 module.exports = {

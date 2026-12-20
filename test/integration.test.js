@@ -7,12 +7,12 @@ const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const A = '../apps/prowebio_track_plus/';
-const { Engine } = require(A + 'tp_engine');
-const V = require(A + 'tp_view');
+const A = '../apps/markwwd_mtrack/';
+const { Engine } = require(A + 'mt_engine');
+const V = require(A + 'mt_view');
 const LAYERS = V.EFFECTS.length + V.TEXTS.length;
 const { FakeClusterRender } = require('../emulator/fake_cluster_render');
-const app = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'apps', 'prowebio_track_plus', 'app.json'), 'utf8'));
+const app = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'apps', 'markwwd_mtrack', 'app.json'), 'utf8'));
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function until(fn, ms, what) {
@@ -38,7 +38,7 @@ const quiet = { info() {}, warn() {}, error() {}, debug() {} };
 const V2 = 'de.bmw.infotainment.vehicle.Vehicle2', CDS = 'de.bmw.infotainment.vehicle.CDS', FES = 'de.bmw.infotainment.drivingexcitement.FES';
 
 function rig(over) {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tp-it-'));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mt-it-'));
     const sock = path.join(dir, 'cr.sock');
     const cr = new FakeClusterRender(sock, {}).listen();
     const src = feedSource();
@@ -51,7 +51,7 @@ function rig(over) {
         src.feed(CDS, 'statusEngineSpeed2', { actualValueRPMEngineCrankshaft: 2100 * 4 });
         src.feed(FES, 'statusFESVehicleDynamicSwitchHMI', { actualValueModeDrivingExperience: car.mode });
     }, 80);
-    const ours = () => { let c = null; cr.clients.forEach((x) => { if (x.app === 'prowebio_track_plus') c = x; }); return c; };
+    const ours = () => { let c = null; cr.clients.forEach((x) => { if (x.app === 'markwwd_mtrack') c = x; }); return c; };
     return {
         dir, cr, src, st, eng, ours, car,
         stopSpeed: () => { speed = false; }, startSpeed: () => { speed = true; },
@@ -72,7 +72,7 @@ module.exports = {
             await sleep(150);
             const VI = 'de.bmw.infrastructure.VehicleInformation';
             const both = (stage, gear, sel) => { r.src.feed(VI, 'statusGearboxDrive', { statusActualGearDrive: gear, statusActualStageDrive: stage }); r.src.feed(VI, 'DataPowerTrain2', { statusGearSelectionDrive: sel }); };
-            const shown = () => { const m = r.eng.previewModel(); return require(A + 'tp_view').gearGlyphs(m.t); };
+            const shown = () => { const m = r.eng.previewModel(); return require(A + 'mt_view').gearGlyphs(m.t); };
             both('D', 'N_OR_P', 1);                                   // in D, held: the gearbox disengaged (N)
             await sleep(60);
             assert.deepStrictEqual(shown(), { big: 'D', small: '' });
@@ -96,7 +96,7 @@ module.exports = {
             await sleep(150);
             r.src.feed('de.bmw.infrastructure.VehicleInformation', 'DataPowerTrain2', { statusGearSelectionDrive: 7 });
             await sleep(60);
-            assert.deepStrictEqual(require(A + 'tp_view').gearGlyphs(r.eng.previewModel().t), { big: '3', small: 'D' });
+            assert.deepStrictEqual(require(A + 'mt_view').gearGlyphs(r.eng.previewModel().t), { big: '3', small: 'D' });
         } finally { r.done(); }
     },
     async 'shows after the hold, gives way to each guard, comes back'() {

@@ -1,6 +1,6 @@
 'use strict';
 /**
- * tp_signals.js - M Track's read-only subscriptions to the car (SOME/IP, through the MGU App Kit's signals.js).
+ * mt_signals.js - M Track's read-only subscriptions to the car (SOME/IP, through the MGU App Kit's signals.js).
  * Node 8.
  *
  * Nothing here writes to the car: every interface is subscribed (notifications) or read (getters). The BC
@@ -13,10 +13,10 @@
  *   sig.status()       { iface: 'available' | 'waiting' | 'error: ...' }
  *
  * source: the kit's signals module ({ watch(iface, instance, handlers, log) }), or the emulator's feed
- * (tp_emufeed.js) when TRACKPLUS_EMU_FEED is set - never on a car.
+ * (mt_emufeed.js) when MTRACK_EMU_FEED is set - never on a car.
  */
 
-const C = require('./tp_config');
+const C = require('./mt_config');
 
 const CC_IFACE = 'de.bmw.infotainment.checkcontrol.CheckControlMaster';
 
@@ -64,7 +64,7 @@ class Signals {
             const s = SUBSCRIPTIONS[i], iface = s[0];
             const handlers = {};
             s[2].forEach((field) => {
-                handlers[field] = this.guard('signal ' + field, (v) => this.onSignal(iface, field, v));
+                handlers[field] = this.guard('signal ' + field, (v) => { this._heard(iface, field); this.onSignal(iface, field, v); });
             });
             this.st[iface] = 'waiting';
             try {
@@ -77,6 +77,13 @@ class Signals {
             }
         }
         this.log.info('signals: ' + Object.keys(this.st).map((k) => k.split('.').pop() + ' ' + this.st[k]).join(', '));
+    }
+    /**
+     * A value came by itself: the provider answers again, so a back-off its getter's failures started ends now (else a
+     * value that then holds still, such as speed while stopped, would go stale while the getter waits).
+     */
+    _heard(iface, field) {
+        Object.keys(POLL).forEach((k) => { if (POLL[k][0] === iface && POLL[k][1] === field) this.fails[k] = null; });
     }
     /** Ask the car for speed or rpm through the getter; at most one request at a time, backing off on failure. */
     poll(key, now) {

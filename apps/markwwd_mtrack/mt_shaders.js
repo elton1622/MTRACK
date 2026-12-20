@@ -1,18 +1,18 @@
 'use strict';
 /**
- * tp_shaders.js - M Track's fragment shaders, GLSL ES 1.00 with cluster-render's own vertex shader
+ * mt_shaders.js - M Track's fragment shaders, GLSL ES 1.00 with cluster-render's own vertex shader
  * (v_uv: 0,0 at the layer's top-left). Node 8.
  *
  * Kept well inside what KOMBIs were seen to take (docs/RESEARCH.md): at most 2 texture reads a pixel, loops
  * only with small constant bounds, at most 22 uniform vectors, under 4,000 tokens each. Geometry comes from
- * tp_config.js as constants. Every shader multiplies its alpha by u_alive: its own value is 1 (the KOMBI
+ * mt_config.js as constants. Every shader multiplies its alpha by u_alive: its own value is 1 (the KOMBI
  * draws it even if it never plays renderer animations); linked to the watchdog value it fades the theme out
  * if the app stops re-arming it.
  *
  * Colours are straight (not premultiplied); layers blend with cluster-render's default 'alpha'.
  */
-const C = require('./tp_config');
-const G = require('./tp_geom');
+const C = require('./mt_config');
+const G = require('./mt_geom');
 
 const f = (x) => { const s = Number(x).toFixed(5); return s.indexOf('.') < 0 ? s + '.0' : s; };
 
@@ -147,7 +147,7 @@ vec4 over(vec4 d, vec3 c, float a) { return vec4(c * a + d.rgb * (1.0 - a), a + 
 /**
  * One rev bracket (u_side -1 left, +1 right: the point is folded onto the left one). Per horizontal
  * cross-section y: the outer contour xo(y), the band width w(y), the scale position s(y) (a cubic per half,
- * tp_geom.bracketFit). A dark glass band between a bright outer and a faint inner contour; the warning and red
+ * mt_geom.bracketFit). A dark glass band between a bright outer and a faint inner contour; the warning and red
  * zones glow along the outer edge; the red pointer bar at u_ptr.x (the rpm's cross-section), a fill under it
  * (u_style.x: 0 none, 1 fading trail, 2 full); past the cold-engine limit the band is hatched amber.
  * u_sheet: the ticks and numerals.

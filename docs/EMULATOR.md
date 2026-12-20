@@ -32,7 +32,7 @@ npm run emu          # cluster at http://localhost:8090, centre screen at http:/
   renderer animations (the watchdog).
 - **Centre screen** (8077): the MGU App Kit's own emulator. It runs the built app with its GPU renderer: mouse =
   touch, mouse wheel or `[` `]` = the iDrive knob, Enter = press, Backspace = BACK. Saving a file under
-  `apps/prowebio_track_plus/` rebuilds and restarts the app.
+  `apps/markwwd_mtrack/` rebuilds and restarts the app.
 
 ```sh
 npm run emu:cluster                                   # cluster only (the app in the kit's stub head unit)

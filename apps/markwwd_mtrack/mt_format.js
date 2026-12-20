@@ -1,6 +1,6 @@
 'use strict';
 /**
- * tp_format.js - how values read on the cluster. European units (km/h, degC, l/100 km, bar). Pure, Node 8.
+ * mt_format.js - how values read on the cluster. European units (km/h, degC, l/100 km, bar). Pure, Node 8.
  * A missing value always reads as dashes, never as a number.
  */
 

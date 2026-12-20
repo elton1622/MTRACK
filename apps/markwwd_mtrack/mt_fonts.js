@@ -1,16 +1,16 @@
 'use strict';
 /**
- * tp_fonts.js - M Track's two distance-field faces (tools/bake_font.py): measuring, layout, and the glyph table
+ * mt_fonts.js - M Track's two distance-field faces (tools/bake_font.py): measuring, layout, and the glyph table
  * in cluster-render's font format. Node 8.
  *
- *   const F = require('./tp_fonts');
+ *   const F = require('./mt_fonts');
  *   F.num, F.lbl                 { name, size, line, ascent, capHeight, sdf, w, h, glyphs, kerning, pixels() }
  *   F.width(face, str, capPx, spacing)        the string's width in px when its capitals are capPx tall
  *   F.textBox(face, capPx, baseline)          { size, top }: a text layer's size (line height) and rect top
  *   F.glyphTable(face) / F.kerningTable(face) the strings for cluster-render's `font` op
  */
-const num = require('./tp_font_num');
-const lbl = require('./tp_font_lbl');
+const num = require('./mt_font_num');
+const lbl = require('./mt_font_lbl');
 
 function prepare(f) {
     let px = null;

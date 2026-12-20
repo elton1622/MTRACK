@@ -1,10 +1,10 @@
 {
-  "id": "prowebio_track_plus",
+  "id": "markwwd_mtrack",
   "title": "M Track",
   "description": "A digital cluster for iDrive 7 in the layout of BMW's M cluster: rev brackets, a large gear with km/h and optional mph, tyre pressures, fuel and oil dials, shift lights and a BC panel, per driving mode. By markwwd.",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "vendor": "markwwd",
-  "loggingId": "OATP",
+  "loggingId": "OAMT",
   "autostart": true,
   "iconGlyph": "MT",
   "texts": {
@@ -108,7 +108,7 @@
       "default": "factory",
       "options": [
         [
-          "trackplus",
+          "mtrack",
           "M Track"
         ],
         [
@@ -124,7 +124,7 @@
       "default": "factory",
       "options": [
         [
-          "trackplus",
+          "mtrack",
           "M Track"
         ],
         [
@@ -137,10 +137,10 @@
       "key": "modeSport",
       "label": "SPORT",
       "type": "choice",
-      "default": "trackplus",
+      "default": "mtrack",
       "options": [
         [
-          "trackplus",
+          "mtrack",
           "M Track"
         ],
         [
@@ -153,10 +153,10 @@
       "key": "modeSportInd",
       "label": "SPORT INDIVIDUAL",
       "type": "choice",
-      "default": "trackplus",
+      "default": "mtrack",
       "options": [
         [
-          "trackplus",
+          "mtrack",
           "M Track"
         ],
         [
@@ -169,10 +169,10 @@
       "key": "modeSportPlus",
       "label": "SPORT+",
       "type": "choice",
-      "default": "trackplus",
+      "default": "mtrack",
       "options": [
         [
-          "trackplus",
+          "mtrack",
           "M Track"
         ],
         [
@@ -188,7 +188,7 @@
       "default": "factory",
       "options": [
         [
-          "trackplus",
+          "mtrack",
           "M Track"
         ],
         [
@@ -204,7 +204,7 @@
       "default": "factory",
       "options": [
         [
-          "trackplus",
+          "mtrack",
           "M Track"
         ],
         [
@@ -217,10 +217,10 @@
       "key": "fixedTheme",
       "label": "Display when not following the mode",
       "type": "choice",
-      "default": "trackplus",
+      "default": "mtrack",
       "options": [
         [
-          "trackplus",
+          "mtrack",
           "M Track"
         ],
         [
@@ -417,10 +417,10 @@
       "key": "strip",
       "label": "Bottom row",
       "type": "choice",
-      "default": "trackplus",
+      "default": "mtrack",
       "options": [
         [
-          "trackplus",
+          "mtrack",
           "M Track (BMW gear letter open)"
         ],
         [
@@ -743,10 +743,10 @@
       "key": "bcMode",
       "label": "BC button",
       "type": "choice",
-      "default": "trackplus",
+      "default": "mtrack",
       "options": [
         [
-          "trackplus",
+          "mtrack",
           "M Track BC panel"
         ],
         [

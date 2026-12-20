@@ -1,6 +1,6 @@
 'use strict';
 /**
- * tp_cluster.js - M Track on the cluster through cluster-render (target `panel`, 1920 x 720). Node 8.
+ * mt_cluster.js - M Track on the cluster through cluster-render (target `panel`, 1920 x 720). Node 8.
  *
  *   const out = new ClusterOut({ log, now });
  *   out.start()                 connect; assets, fonts and every layer are made hidden at once (the client
@@ -18,12 +18,12 @@
  * Events: 'change' whenever the state above changes.
  */
 const EventEmitter = require('events');
-const C = require('./tp_config');
-const F = require('./tp_fonts');
-const SH = require('./tp_shaders');
-const S = require('./tp_sheets');
-const V = require('./tp_view');
-const G = require('./tp_geom');
+const C = require('./mt_config');
+const F = require('./mt_fonts');
+const SH = require('./mt_shaders');
+const S = require('./mt_sheets');
+const V = require('./mt_view');
+const G = require('./mt_geom');
 
 let ClusterRender = null;
 try { ClusterRender = require('./cluster_render_client').ClusterRender; } catch (e) { /* tested without it */ }
@@ -231,7 +231,7 @@ class ClusterOut extends EventEmitter {
         this.log.info('static art drawn in ' + (Date.now() - t0) + ' ms (max ' + scale.max + ', numerals ' + ((opts && opts.numerals) || 'both') + ')');
     }
 
-    /** Sends what changed in view (tp_view.build()). Returns the number of messages sent. */
+    /** Sends what changed in view (mt_view.build()). Returns the number of messages sent. */
     apply(view) {
         if (!this.cr) return 0;
         let n = 0;

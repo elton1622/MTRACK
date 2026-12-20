@@ -1,6 +1,6 @@
 'use strict';
 /**
- * tp_config.js - every tunable of M Track in one place. Plain Node 8 (the car's 8.16.2): no optional chaining,
+ * mt_config.js - every tunable of M Track in one place. Plain Node 8 (the car's 8.16.2): no optional chaining,
  * no ??, no optional catch binding.
  *
  * Safety bounds here are not settings: no saved value can widen them.
@@ -107,7 +107,7 @@ const GAUGE = {
 
 /**
  * The two blue wings behind the side blocks (the left one, in px from the panel's left edge; the right one is its
- * mirror image): tp_geom.wingDistance. `edge`: the outer contour at mid-height, bowing inward above and below it
+ * mirror image): mt_geom.wingDistance. `edge`: the outer contour at mid-height, bowing inward above and below it
  * (edge + k (sqrt(a2 + dy^2) - sqrt(a2))); the top edge a shallow parabola; corners rounded by `round`.
  */
 const WING = { edge: 169, k: 0.79, a2: 2250, midY: 360, top: 143, topK: 0.00075, topX: 598, bottom: 579, round: 42 };
@@ -190,8 +190,8 @@ const FILES = { kill: 'DISABLE' };
 
 /** cluster-render: the socket (overridable only for the emulator) and the version this app needs. */
 const RENDERER = {
-    socket: process.env.TRACKPLUS_CR_SOCKET || '/dev/shm/cluster-render/render.sock',
-    app: 'prowebio_track_plus',
+    socket: process.env.MTRACK_CR_SOCKET || '/dev/shm/cluster-render/render.sock',
+    app: 'markwwd_mtrack',
 };
 
 module.exports = { PANEL, CAR, BRACKET, SHIFT, CENTRE, GAUGE, WING, ZOOM, PANELS, PALETTES, PROFILES, TIMING, FILES, RENDERER };

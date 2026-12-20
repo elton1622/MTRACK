@@ -2,9 +2,9 @@
   "schema": 1,
   "components": [
     {
-      "id": "prowebio_track_plus",
+      "id": "markwwd_mtrack",
       "kind": "app",
-      "path": "apps/prowebio_track_plus",
+      "path": "apps/markwwd_mtrack",
       "manifest": "app.json",
       "icon": "icon.png",
       "title": "M Track",

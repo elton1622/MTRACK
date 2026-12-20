@@ -1,7 +1,7 @@
 'use strict';
 /**
- * tp_view.js - what every layer of the theme shows right now, as plain data: uniforms per effect layer and
- * strings, colours and places per text layer. Pure (no I/O, no clock of its own), Node 8. tp_cluster.js sends
+ * mt_view.js - what every layer of the theme shows right now, as plain data: uniforms per effect layer and
+ * strings, colours and places per text layer. Pure (no I/O, no clock of its own), Node 8. mt_cluster.js sends
  * only what changed; the emulator and the tests read it directly.
  *
  *   EFFECTS / TEXTS      the layers (names, rects, faces, sizes); STRIP_TEXTS: the bottom row's
@@ -15,15 +15,15 @@
  * the fuel dial on the left, the odometer, the BC block and the oil dial on the right, range, clock and outside
  * temperature along the bottom (BMW's gear letter left open).
  */
-const C = require('./tp_config');
-const F = require('./tp_fonts');
-const Fm = require('./tp_format');
-const G = require('./tp_geom');
-const S = require('./tp_sheets');
-const D = require('./tp_decode');
-const { READOUTS } = require('./tp_readouts');
-const { PAGES } = require('./tp_bc');
-const M = require('./tp_modes');
+const C = require('./mt_config');
+const F = require('./mt_fonts');
+const Fm = require('./mt_format');
+const G = require('./mt_geom');
+const S = require('./mt_sheets');
+const D = require('./mt_decode');
+const { READOUTS } = require('./mt_readouts');
+const { PAGES } = require('./mt_bc');
+const M = require('./mt_modes');
 
 const num = (v) => typeof v === 'number' && isFinite(v);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -183,11 +183,11 @@ function build(input) {
     const gw = C.CAR.gearWindow, gx = num(get('gearWindowX')) && get('gearWindowX') > 0 ? get('gearWindowX') : gw.x;
     const strip = get('strip') !== 'bmw';
     const r = BCP.rule;
-    const bcMode = get('bcMode') || 'trackplus';
+    const bcMode = get('bcMode') || 'mtrack';
     // Only a renderer caller with explicit M data (the offline reference fixture)
     // can supply M settings. The live G21 engine never synthesises these channels.
     const ms = input.mSetup;
-    const overview = bcMode === 'trackplus' && input.bc && input.bc.page === 'setup';
+    const overview = bcMode === 'mtrack' && input.bc && input.bc.page === 'setup';
     // the windows onto BMW's own drawing: panel places (x, y, w, h; 0 0 0 0 closed)
     const dwin = (on, r) => (on ? [r.x, r.y, r.w, r.h] : [0, 0, 0, 0]);
     const hw = C.CAR.holdWindow, pw = C.CAR.parkWindow;
@@ -320,7 +320,7 @@ function build(input) {
         TX[p + 'Unit'] = { text: rd.unit, color: unit };
         X_[p + 'Unit'] = Math.round(BCP.valueX + F.width(F.num, v, BCP.valueCap, 0) + 8);
     });
-    if (bcMode === 'trackplus' && input.bc && input.bc.page && PAGES[input.bc.page]) {
+    if (bcMode === 'mtrack' && input.bc && input.bc.page && PAGES[input.bc.page]) {
         const pg = PAGES[input.bc.page];
         TX.title1 = { text: pg.title, color: value };
         TX.title2 = { text: pg.sub || '', color: label };

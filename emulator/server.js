@@ -8,8 +8,8 @@
  *
  * Four parts, nothing talks to a car:
  *   - a stand-in cluster-render (fake_cluster_render.js) on a Unix socket: the app's real messages, limits and states
- *   - simulated vehicle signals (the app's own diesel model, tp_sim.js, or manual values) sent as the car's raw
- *     SOME/IP fields through the emulator-only feed (apps/prowebio_track_plus/tp_emufeed.js)
+ *   - simulated vehicle signals (the app's own diesel model, mt_sim.js, or manual values) sent as the car's raw
+ *     SOME/IP fields through the emulator-only feed (apps/markwwd_mtrack/mt_emufeed.js)
  *   - the centre screen: the MGU App Kit's own emulator (kit/tools/emu.js) running the built app
  *   - the page (emulator/page): draws the panel with the app's real GLSL shaders and text layers in WebGL over a
  *     stand-in of BMW's own cluster, with the hood line, telltales and controls for every scenario
@@ -26,9 +26,9 @@ const { spawn, fork } = require('child_process');
 const { FakeClusterRender } = require('./fake_cluster_render');
 
 const ROOT = path.resolve(__dirname, '..');
-const APP_ID = 'prowebio_track_plus';
+const APP_ID = 'markwwd_mtrack';
 const APP = path.join(ROOT, 'apps', APP_ID);
-const { DieselSim } = require(path.join(APP, 'tp_sim'));
+const { DieselSim } = require(path.join(APP, 'mt_sim'));
 
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf(k); return i < 0 ? d : args[i + 1]; };
@@ -38,8 +38,8 @@ const CENTRE_PORT = Number(opt('--centre-port', 8077));
 const NO_CENTRE = flag('--no-centre');
 const NODE = opt('--node', process.execPath);
 const DATA = path.join(ROOT, 'emulator', '.data', APP_ID);
-const CR_SOCK = path.join(os.tmpdir(), 'tp-cr-' + process.pid + '.sock');
-const FEED_SOCK = path.join(os.tmpdir(), 'tp-feed-' + process.pid + '.sock');
+const CR_SOCK = path.join(os.tmpdir(), 'mt-cr-' + process.pid + '.sock');
+const FEED_SOCK = path.join(os.tmpdir(), 'mt-feed-' + process.pid + '.sock');
 
 const logs = [];
 function log(s, level) {
@@ -198,7 +198,7 @@ function ensureSdk() {
 function startApp() {
     ensureSdk();
     fs.mkdirSync(DATA, { recursive: true });
-    const env = Object.assign({}, process.env, { TRACKPLUS_CR_SOCKET: CR_SOCK, TRACKPLUS_EMU_FEED: FEED_SOCK });
+    const env = Object.assign({}, process.env, { MTRACK_CR_SOCKET: CR_SOCK, MTRACK_EMU_FEED: FEED_SOCK });
     if (NO_CENTRE) {
         const b = spawn('python3', [path.join(ROOT, 'kit', 'tools', 'build.py'), APP_ID], { cwd: ROOT });
         b.on('error', (e) => log('could not run python3 to build the app (it needs Python 3): ' + e.message, 'error'));

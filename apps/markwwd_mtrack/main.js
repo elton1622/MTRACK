@@ -4,18 +4,18 @@
  * instrument cluster's 1920 x 720 panel through cluster-render, with its settings on the centre screen.
  *
  * The platform starts the app with the car (app.json "autostart"): background() starts the engine without any
- * screen. Opening the app's tile runs start(): the centre-screen pages (tp_page.js) over the same engine.
+ * screen. Opening the app's tile runs start(): the centre-screen pages (mt_page.js) over the same engine.
  * Plain Node 8 (the car's 8.16.2). An exit here would count as a crash on the car (the platform wipes the
  * app's data after one and uninstalls it after a second), so a failed start logs and stays idle.
  */
 const mgu = require('./kit/mgu');
-const { Engine } = require('./tp_engine');
-const { Page } = require('./tp_page');
+const { Engine } = require('./mt_engine');
+const { Page } = require('./mt_page');
 
-/** The car's signals, or the emulator's feed when TRACKPLUS_EMU_FEED is set (never on a car). */
+/** The car's signals, or the emulator's feed when MTRACK_EMU_FEED is set (never on a car). */
 let emuFeed = null;
 function signalSource(bg) {
-    if (process.env.TRACKPLUS_EMU_FEED) return (emuFeed = emuFeed || require('./tp_emufeed').create(process.env.TRACKPLUS_EMU_FEED, bg.log));
+    if (process.env.MTRACK_EMU_FEED) return (emuFeed = emuFeed || require('./mt_emufeed').create(process.env.MTRACK_EMU_FEED, bg.log));
     return bg.signals;
 }
 

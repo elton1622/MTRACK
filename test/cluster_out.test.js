@@ -1,10 +1,10 @@
 'use strict';
 const assert = require('assert');
 const EventEmitter = require('events');
-const A = '../apps/prowebio_track_plus/';
-const { ClusterOut } = require(A + 'tp_cluster');
-const V = require(A + 'tp_view');
-const R = require(A + 'tp_rpm');
+const A = '../apps/markwwd_mtrack/';
+const { ClusterOut } = require(A + 'mt_cluster');
+const V = require(A + 'mt_view');
+const R = require(A + 'mt_rpm');
 
 /** A stand-in for the cluster-render client: records what is sent, emits what the test says. */
 class MockClient extends EventEmitter {
@@ -139,7 +139,7 @@ module.exports = {
     },
     'both fonts pass cluster-render\'s own font parser (whole numbers: the first car test refused them)'() {
         const { parseFont } = require('../emulator/fake_cluster_render');
-        const F = require(A + 'tp_fonts');
+        const F = require(A + 'mt_fonts');
         [F.num, F.lbl].forEach((f) => {
             const glyphs = F.glyphTable(f), kerning = F.kerningTable(f);
             assert.ok(/^(\d+:-?\d+(,-?\d+){6})( \d+:-?\d+(,-?\d+){6})*$/.test(glyphs), f.name + ': glyphs are code:x,y,w,h,left,top,advance in integers');
