@@ -21,8 +21,13 @@ function prepare(f) {
         if (f === lbl) for (let i = 0; i < px.length; i++) if (px[i]) px[i] = Math.min(255, px[i] + 21);
         return px;
     };
+    // cluster-render takes whole atlas pixels only (`code:x,y,w,h,left,top,advance`, `first,second:amount`, all
+    // integers: anything else refuses the font, and with it every text layer). Round the baked metrics once, here, so
+    // the service and Track+'s own layout (widths, glyph cells, sheets) measure the same: under half an atlas pixel a
+    // glyph, a fraction of a screen pixel at the sizes the theme draws.
+    Object.keys(f.glyphs).forEach((c) => { f.glyphs[c] = f.glyphs[c].map((v) => Math.round(v)); });
     f.kern = Object.create(null);
-    Object.keys(f.kerning || {}).forEach((k) => { f.kern[k] = f.kerning[k]; });
+    Object.keys(f.kerning || {}).forEach((k) => { const v = Math.round(f.kerning[k]); if (v) f.kern[k] = v; });
     return f;
 }
 prepare(num);
@@ -63,11 +68,13 @@ function textBox(face, capPx, baseline) {
     return { size: face.line * k, top: baseline - face.ascent * k, scale: k };
 }
 
+/** The glyph table in cluster-render's format: `code:x,y,w,h,left,top,advance`, whole numbers, space-separated. */
 function glyphTable(face) {
-    return Object.keys(face.glyphs).map((c) => c + ':' + face.glyphs[c].map((v) => Math.round(v * 100) / 100).join(',')).join(' ');
+    return Object.keys(face.glyphs).map((c) => c + ':' + face.glyphs[c].slice(0, 7).map((v) => Math.round(v)).join(',')).join(' ');
 }
+/** The kerning table: `first,second:amount`, whole numbers. */
 function kerningTable(face) {
-    return Object.keys(face.kern).map((k) => k + ':' + face.kern[k]).join(' ');
+    return Object.keys(face.kern).map((k) => k + ':' + Math.round(face.kern[k])).join(' ');
 }
 /** Whether every character of str is in the face (a text layer advances past a missing one). */
 function covers(face, str) { return codes(str).every((c) => !!face.glyphs[c]); }

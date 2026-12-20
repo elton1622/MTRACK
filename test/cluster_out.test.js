@@ -108,6 +108,22 @@ module.exports = {
         out.setShown(false);
         assert.ok(c.sent.filter((x) => x[0] === 'stop').length > 15, 'hidden: every fade stopped');
     },
+    'both fonts pass cluster-render\'s own font parser (whole numbers: the first car test refused them)'() {
+        const { parseFont } = require('../emulator/fake_cluster_render');
+        const F = require(A + 'tp_fonts');
+        [F.num, F.lbl].forEach((f) => {
+            const glyphs = F.glyphTable(f), kerning = F.kerningTable(f);
+            assert.ok(/^(\d+:-?\d+(,-?\d+){6})( \d+:-?\d+(,-?\d+){6})*$/.test(glyphs), f.name + ': glyphs are code:x,y,w,h,left,top,advance in integers');
+            assert.ok(kerning === '' || /^(\d+,\d+:-?\d+)( \d+,\d+:-?\d+)*$/.test(kerning), f.name + ': kerning is first,second:amount in integers');
+            const r = parseFont({ line: f.line, sdf: f.sdf, glyphs, kerning }, { w: f.w, h: f.h });
+            assert.ok(!r.error, f.name + ': ' + r.error);
+            assert.strictEqual(Object.keys(r.glyphs).length, Object.keys(f.glyphs).length);
+            // Track+'s own layout measures with the same whole-pixel advances the service uses
+            Object.keys(f.glyphs).forEach((c) => assert.ok(Number.isInteger(f.glyphs[c][6]), f.name + ' ' + c + ' advance'));
+        });
+        // what the car refused, refused here too
+        assert.strictEqual(parseFont({ line: 83, sdf: 7, glyphs: '32:0,0,0,0,0,0,11.03' }, { w: 1024, h: 248 }).error, "a font's glyphs are code:x,y,w,h,left,top,advance");
+    },
     'a layer error on an effect layer is critical, on a text layer it is not'() {
         const out = new ClusterOut({ log: quiet, now: () => 0, Client: MockClient });
         out.start();

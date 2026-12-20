@@ -1,5 +1,18 @@
 # Changelog
 
+## Track+ 0.1.3 (2026-12-20)
+
+Second car test (0.1.2): still BMW's cluster. Diagnostics named the cause: `font:lbl: a font's glyphs are
+code:x,y,w,h,left,top,advance`, then `text clock: no such layer`.
+
+- **Fixed:** cluster-render takes a font's glyph table and kerning in whole numbers only. Track+ sent the baked
+  advances and kerning to two decimals (`37.12`, `-2.6`), so the service refused both fonts, made none of the 44 text
+  layers, and Track+ (rightly) gave way. The metrics are now rounded once when the fonts load, so the service and
+  Track+'s own layout measure the same (under half an atlas pixel a glyph).
+- **Emulator:** its stand-in service now parses fonts with cluster-render's own rules and words (ported from
+  `text_layer.cpp`); the integration tests fail with 0.1.2's fonts exactly as the car did. A test runs both fonts
+  through that parser.
+
 ## Track+ 0.1.2 (2026-12-19)
 
 - **No drawn M3 badge:** the background leaves a window where the car's own badge shows through (the G21's M mark,

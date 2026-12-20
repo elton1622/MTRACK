@@ -36,6 +36,41 @@ const HELLO = {
 
 let nextCid = 1;
 
+/**
+ * A font message checked as cluster-render's own parser checks it (src/text_layer.cpp parse_font, 0.10.0): whole
+ * numbers only, the same limits and the same words. -> { glyphs, kerning } or { error }.
+ */
+function parseFont(m, asset) {
+    const line = Number(m.line), sdf = Number(m.sdf || 0);
+    if (!(line >= 1 && line <= 2048)) return { error: "a font's line is 1 to 2048 pixels" };
+    if (!(sdf >= 0 && sdf <= 64)) return { error: "a font's sdf is 0 to 64 pixels" };
+    const INT = '-?\\d+', glyphs = {}, kerning = {};
+    const G = new RegExp('^(' + INT + '):(' + INT + '),(' + INT + '),(' + INT + '),(' + INT + '),(' + INT + '),(' + INT + '),(' + INT + ')$');
+    const entries = String(m.glyphs || '').split(' ').filter(Boolean);
+    for (let i = 0; i < entries.length; i++) {
+        const g = G.exec(entries[i]);
+        if (!g) return { error: "a font's glyphs are code:x,y,w,h,left,top,advance" };
+        const code = Number(g[1]), v = g.slice(2).map(Number);
+        if (code < 0 || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff)) return { error: 'glyph ' + code + ': not a Unicode scalar value' };
+        if (glyphs[code]) return { error: 'glyph ' + code + ' comes twice' };
+        if (Object.keys(glyphs).length >= 1024) return { error: 'a font has at most 1024 glyphs' };
+        if (v[0] < 0 || v[1] < 0 || v[2] < 0 || v[3] < 0 || v[0] + v[2] > asset.w || v[1] + v[3] > asset.h) return { error: 'glyph ' + code + ': its box is outside the atlas' };
+        if (Math.abs(v[4]) > 2048 || Math.abs(v[5]) > 2048 || v[6] < 0 || v[6] > 2048) return { error: 'glyph ' + code + ': left and top are -2048 to 2048, advance 0 to 2048' };
+        glyphs[code] = v;
+    }
+    const K = new RegExp('^(\\d+),(\\d+):(' + INT + ')$');
+    const pairs = String(m.kerning || '').split(' ').filter(Boolean);
+    for (let i = 0; i < pairs.length; i++) {
+        const k = K.exec(pairs[i]);
+        if (!k) return { error: "a font's kerning is first,second:amount" };
+        if (!glyphs[k[1]] || !glyphs[k[2]]) return { error: 'kerning ' + k[1] + ',' + k[2] + ': a glyph the font lacks' };
+        if (Math.abs(Number(k[3])) > 2048) return { error: 'kerning is -2048 to 2048' };
+        if (Object.keys(kerning).length >= 4096) return { error: 'a font has at most 4096 kerning pairs' };
+        kerning[k[1] + ',' + k[2]] = Number(k[3]);
+    }
+    return { glyphs, kerning };
+}
+
 class FakeClusterRender extends EventEmitter {
     constructor(sockPath, o) {
         super();
@@ -136,15 +171,9 @@ class FakeClusterRender extends EventEmitter {
             case 'font': {
                 const a = c.assets.get(m.asset);
                 if (!a || a.format !== 'r8') return this._refuse(c, m, "a font's atlas is an r8 asset");
-                const glyphs = {};
-                String(m.glyphs || '').split(' ').forEach((g) => {
-                    if (!g) return;
-                    const p = g.split(':'), v = p[1].split(',').map(Number);
-                    glyphs[p[0]] = v;
-                });
-                const kerning = {};
-                String(m.kerning || '').split(' ').forEach((k) => { if (k) { const p = k.split(':'); kerning[p[0]] = Number(p[1]); } });
-                c.fonts.set(m.ref, { ref: m.ref, asset: m.asset, line: m.line, sdf: m.sdf || 0, glyphs, kerning });
+                const f = parseFont(m, a);
+                if (f.error) return this._refuse(c, m, f.error);
+                c.fonts.set(m.ref, { ref: m.ref, asset: m.asset, line: Number(m.line), sdf: Number(m.sdf) || 0, glyphs: f.glyphs, kerning: f.kerning });
                 break;
             }
             case 'layer': {
@@ -387,4 +416,4 @@ class FakeClusterRender extends EventEmitter {
 
 function hash(s) { let h = 0; for (let i = 0; i < s.length; i++) h = (Math.imul(h, 31) + s.charCodeAt(i)) | 0; return (h >>> 0).toString(16); }
 
-module.exports = { FakeClusterRender, LIMITS };
+module.exports = { FakeClusterRender, LIMITS, parseFont };
