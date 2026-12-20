@@ -30,22 +30,32 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const PANEL_RECT = { x: 0, y: 0, w: C.PANEL.w, h: C.PANEL.h };
 const CE = C.CENTRE, P = C.PANELS;
 
-/** The effect layers, bottom to top. */
+/**
+ * The effect layers, bottom to top. `rect`: the design rect the shader works in (its u_rect); `place`: where the layer
+ * sits on the panel (C.ZOOM: the design rect drawn larger about its group's point). The background stays over the
+ * whole panel; its design rect is the panel seen through the zoom, so its drawing grows with the rest.
+ */
+// the background stays over the whole panel in panel coordinates: its shader draws the side blocks through the side
+// groups' zoom itself, and keeps the windows onto BMW's drawing and the bottom row where they are
 const EFFECTS = [
-    { name: 'bg', shader: 'background', rect: PANEL_RECT, z: 0 },
-    { name: 'fuel', shader: 'gauge', rect: S.gaugeRect(-1), z: 10, sheet: 'fuel' },
-    { name: 'oil', shader: 'gauge', rect: S.gaugeRect(1), z: 10, sheet: 'oil' },
-    { name: 'revL', shader: 'bracket', rect: S.bracketRect(-1), z: 10, sheet: 'revL' },
-    { name: 'revR', shader: 'bracket', rect: S.bracketRect(1), z: 10, sheet: 'revR' },
-    { name: 'centre', shader: 'centre', rect: CE.rect, z: 20, atlas: 'num' },
-    { name: 'shift', shader: 'shift', rect: C.SHIFT.rect, z: 20 },
+    { name: 'bg', shader: 'background', rect: Object.assign({}, PANEL_RECT), zoom: null, z: 0 },
+    { name: 'fuel', shader: 'gauge', rect: S.gaugeRect(-1), zoom: 'left', z: 10, sheet: 'fuel' },
+    { name: 'oil', shader: 'gauge', rect: S.gaugeRect(1), zoom: 'right', z: 10, sheet: 'oil' },
+    { name: 'revL', shader: 'bracket', rect: S.bracketRect(-1), zoom: 'centre', z: 10, sheet: 'revL' },
+    { name: 'revR', shader: 'bracket', rect: S.bracketRect(1), zoom: 'centre', z: 10, sheet: 'revR' },
+    { name: 'centre', shader: 'centre', rect: CE.rect, zoom: 'centre', z: 20, atlas: 'num' },
+    { name: 'shift', shader: 'shift', rect: C.SHIFT.rect, zoom: null, z: 20 },
 ];
+EFFECTS.forEach((e) => { if (!e.place) e.place = G.placeRect(G.zoomOf(e.zoom), e.rect); });
 
 /** A text layer's rect from its face, capital height, baseline, anchor x and alignment. */
 function textRect(face, cap, baseline, x, align, w) {
     const b = F.textBox(face, cap, baseline);
     const rx = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x;
-    return { x: Math.round(rx), y: Math.round(b.top), w: w, h: Math.ceil(b.size), size: b.size };
+    // kept on the panel: the line's room under the baseline is cut at the panel's bottom edge (the bottom row's
+    // strings reach no lower than a few px under the baseline)
+    const top = Math.round(b.top), h = Math.min(Math.ceil(b.size), C.PANEL.h - top);
+    return { x: Math.round(rx), y: top, w: w, h: h, size: b.size };
 }
 const T = (name, face, cap, baseline, x, align, w, spacing, max) => ({ name, face, cap, baseline, x, align, w, spacing: spacing || 0, max });
 
@@ -77,13 +87,13 @@ BCP.rows.forEach((y, i) => {
     BC_TEXTS.push(T(id + 'Unit', 'lbl', BCP.unitCap, y, BCP.valueX + 80, 'left', 110, 0.5, 10));
 });
 // Four lines in the right wing, including a separate icon column and level bars.
-const SETUP_TEXTS = P.setup.rows.map((y, i) => T('setup' + i, 'lbl', 20, y, P.setup.x, 'left', 252, 0.3, 21));
+const SETUP_TEXTS = P.setup.rows.map((y, i) => T('setup' + i, 'lbl', 20, y, P.setup.x, 'left', 232, 0.3, 21));
 const STRIP_TEXTS = [
     T('mode', 'lbl', CE.mode.cap, CE.mode.baseline, 960, 'center', 420, 1, 20),
     T('range', 'lbl', ST.cap, ST.baseline, ST.rangeX, 'left', 110, 0, 5),
     T('rangeUnit', 'lbl', ST.unitCap, ST.baseline, ST.rangeX + 70, 'left', 50, 0.5, 3),
     T('clock', 'lbl', ST.cap, ST.baseline, ST.clockX, 'left', 130, 0, 8),
-    T('period', 'lbl', ST.unitCap, ST.baseline, ST.clockX + 84, 'left', 48, 0, 2),
+    T('period', 'lbl', ST.unitCap, ST.baseline, ST.clockX + 96, 'left', 48, 0, 2),
     T('temp', 'lbl', ST.cap, ST.baseline, ST.tempX, 'left', 100, 0, 6),
     T('tempUnit', 'lbl', ST.unitCap, ST.baseline, ST.tempX + 70, 'left', 40, 0, 3),
 ];
@@ -99,7 +109,20 @@ const TEXTS = [
     T('tyreBar', 'lbl', 21, TY.header.bar, TY.header.x, 'left', 70, 0.5, 4),
     T('tyreDeg', 'lbl', 20, TY.header.deg, TY.header.x, 'left', 50, 0, 3),
 ].concat(TYRE_TEXTS, ENGINE_TEXTS, BC_TEXTS, SETUP_TEXTS, STRIP_TEXTS);
-TEXTS.forEach((t) => { t.rect = textRect(F[t.face], t.cap, t.baseline, t.x, t.align, t.w); });
+// `rect` and `size` in design coordinates, `place` and `psize` on the panel: every text but the bottom row's grows
+// with the layout (C.ZOOM), the bottom row keeps BMW's strip
+const GROUP = {};
+STRIP_TEXTS.forEach((t) => { GROUP[t.name] = null; });
+TYRE_TEXTS.concat(ENGINE_TEXTS).forEach((t) => { GROUP[t.name] = 'left'; });
+GROUP.tyreBar = 'left'; GROUP.tyreDeg = 'left';
+BC_TEXTS.concat(SETUP_TEXTS).forEach((t) => { GROUP[t.name] = 'right'; });
+TEXTS.forEach((t) => {
+    t.rect = textRect(F[t.face], t.cap, t.baseline, t.x, t.align, t.w);
+    t.zoom = Object.prototype.hasOwnProperty.call(GROUP, t.name) ? GROUP[t.name] : 'centre';
+    const z = G.zoomOf(t.zoom);
+    t.place = G.placeRect(z, t.rect);
+    t.psize = z ? t.rect.size * z.k : t.rect.size;
+});
 const TEXT = {};
 TEXTS.forEach((t) => { TEXT[t.name] = t; });
 
@@ -166,12 +189,17 @@ function build(input) {
     // can supply M settings. The live G21 engine never synthesises these channels.
     const ms = input.mSetup;
     const overview = bcMode === 'trackplus' && input.bc && input.bc.page === 'setup';
+    // the windows onto BMW's own drawing: panel places (x, y, w, h; 0 0 0 0 closed)
+    const dwin = (on, r) => (on ? [r.x, r.y, r.w, r.h] : [0, 0, 0, 0]);
+    const hw = C.CAR.holdWindow, pw = C.CAR.parkWindow;
     U.bg = {
         u_rect: [0, 0, C.PANEL.w, C.PANEL.h], u_bright: [bright], u_base: [black, black, black * 1.15],
-        u_line: pal.silver, u_gearWin: strip ? [gx, gw.y, gw.w, gw.h] : [0, 0, 0, 0], u_strip: [strip ? 1 : 0],
-        u_badgeWin: get('carBadge') === false ? [0, 0, 0, 0] : [num(get('badgeWindowX')) ? get('badgeWindowX') : bw.x,
-            num(get('badgeWindowY')) ? get('badgeWindowY') : bw.y, bw.w, bw.h],
-        u_holdWin: get('carHold') === false ? [0, 0, 0, 0] : [C.CAR.holdWindow.x, C.CAR.holdWindow.y, C.CAR.holdWindow.w, C.CAR.holdWindow.h],
+        u_line: pal.silver, u_gearWin: dwin(strip, { x: gx, y: gw.y, w: gw.w, h: gw.h }), u_strip: [strip ? 1 : 0],
+        u_badgeWin: dwin(get('carBadge') !== false, { x: num(get('badgeWindowX')) ? get('badgeWindowX') : bw.x,
+            y: num(get('badgeWindowY')) ? get('badgeWindowY') : bw.y, w: bw.w, h: bw.h }),
+        u_holdWin: dwin(get('carHold') !== false, hw),
+        u_parkWin: dwin(get('carHold') !== false, pw),
+        u_fade: [0, bw.fade, hw.fade, pw.fade],
         u_lines: [TY.divider[0], TY.divider[1], TY.divider[2], tyres ? 0.82 : 0,
             r[0], r[1] - 52, r[2], 0.42, r[1] - 44, r[1], r[2], 0.85],
         u_ring: [TY.icon[0], TY.icon[1], TY.icon[2], tyres ? 0.75 : 0],

@@ -1,17 +1,17 @@
-# The BC menu and Track+
+# The BC menu and M Track
 
 **Short answer:** BMW's own BC card cannot be drawn next to a full-cluster theme on iDrive 7, because the
 instrument cluster (KOMBI) itself takes the card off screen while any app draws on the whole-cluster panel. This
-is how the KOMBI behaves, not something Track+ or cluster-render causes. Track+ gives you two ways round it and
+is how the KOMBI behaves, not something M Track or cluster-render causes. M Track gives you two ways round it and
 never touches the BC button:
 
 | BC button setting | What a BC press does | Default |
 |---|---|---|
-| **Track+ BC panel** | Track+'s own BC panel on the right moves to its next page: trip average (consumption, average speed), range and fuel, distance and drive time, temperatures. Pick the pages you want on the BC widgets page | yes |
-| **Show BMW's BC (peek)** | Track+ steps aside for a set time (5 to 30 s; 10 s by default). The BMW cluster comes back with its own BC card, and further presses page through BMW's BC as usual. Track+ returns when the time is up | |
-| **Off** | Track+ ignores the button. The right panel shows the two readouts you pick | |
+| **M Track BC panel** | M Track's own BC panel on the right moves to its next page: trip average (consumption, average speed), range and fuel, distance and drive time, temperatures. Pick the pages you want on the BC widgets page | yes |
+| **Show BMW's BC (peek)** | M Track steps aside for a set time (5 to 30 s; 10 s by default). The BMW cluster comes back with its own BC card, and further presses page through BMW's BC as usual. M Track returns when the time is up | |
+| **Off** | M Track ignores the button. The right panel shows the two readouts you pick | |
 
-Either way, the factory BC button does exactly what it always does. Track+ only **reads** two signals about it.
+Either way, the factory BC button does exactly what it always does. M Track only **reads** two signals about it.
 
 ## How the cluster is put together
 
@@ -35,14 +35,14 @@ scene is released."* Cockpit+ (Hyperionism/idrive7-cockpit-plus) sees the same: 
 2. **Another target.** On iDrive 7 only `panel` covers the whole cluster. `map` leaves BMW's gauges and the BC
    card alone but holds only the 1088 × 480 middle, which cannot hold this theme. `hud` is the windscreen.
    **No other target gives a full theme next to the BC card.**
-3. **Releasing the panel when BC is pressed.** This works with cluster-render as it is. Track+ hides every layer
+3. **Releasing the panel when BC is pressed.** This works with cluster-render as it is. M Track hides every layer
    (BMW's gauges show at once), cluster-render keeps the panel mapped for its 3 s linger, then lets it go, and
-   the KOMBI puts the BC card back. A `preload` layer keeps Track+'s scene loaded, so it comes back with no
+   the KOMBI puts the BC card back. A `preload` layer keeps M Track's scene loaded, so it comes back with no
    reload. **Implemented as "Show BMW's BC (peek)".** Limitation: BMW's card appears about 3 s after the press
-   (`panel_linger_ms`). Track+ does not change cluster-render's configuration.
-4. **Track+'s own BC panel.** The same values come from read-only KombiIF fields (`statusBordcomputerAverage`,
+   (`panel_linger_ms`). M Track does not change cluster-render's configuration.
+4. **M Track's own BC panel.** The same values come from read-only KombiIF fields (`statusBordcomputerAverage`,
    `statusBordcomputerTravelData`, `statusRangeTankStatus`) plus the engine and outside temperatures. **Implemented
-   as "Track+ BC panel" (default).**
+   as "M Track BC panel" (default).**
 
 ## Detecting the BC button (read-only)
 
@@ -51,12 +51,12 @@ scene is released."* Cockpit+ (Hyperionism/idrive7-cockpit-plus) sees the same: 
 | Steering-column stalk | `de.bmw.body.Light` · `IndicatorSteeringColumn` · `operationColumnStalks` | bit `0x40` goes down then up within 1.2 s. A longer hold is BMW's trip reset and is not counted. Bits `0x01`/`0x02` (indicators), `0x04` (flash), `0x08` (main beam) never count. Car-verified by Cockpit+ on a KOMBI4 |
 | The cluster's BC page | `de.bmw.infotainment.KombiIF` · `statusKombiSelection` · `statusActivationInstrumentPackBC` | the value changes when the cluster's BC page changes. The first value is only the baseline |
 
-One press seen on both counts once. Track+ subscribes to these fields; it never writes them. BC widgets (and
+One press seen on both counts once. M Track subscribes to these fields; it never writes them. BC widgets (and
 Diagnostics) show whether the signal has been seen, from which source, and how many presses were counted.
 
 ## Still to verify on a G21 (parked)
 
 - that `IndicatorSteeringColumn` reports bit `0x40` on this car (Cockpit+ verified it on its car);
-- that `statusKombiSelection` changes per press while Track+ shows (the KOMBI keeps paging its hidden BC);
+- that `statusKombiSelection` changes per press while M Track shows (the KOMBI keeps paging its hidden BC);
 - the peek delay on this car (expected about 3 s plus the fade);
-- that BMW's own BC values match Track+'s panel (same signals, so they should).
+- that BMW's own BC values match M Track's panel (same signals, so they should).

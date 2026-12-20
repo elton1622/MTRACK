@@ -62,13 +62,47 @@ function rig(over) {
 }
 
 module.exports = {
+    async 'the gear letter is the selector\'s: D at a standstill though the engaged gear reads N (G21, Auto Hold)'() {
+        const r = rig();
+        try {
+            r.eng.start();
+            await sleep(150);
+            const VI = 'de.bmw.infrastructure.VehicleInformation';
+            const both = (stage, gear, sel) => { r.src.feed(VI, 'statusGearboxDrive', { statusActualGearDrive: gear, statusActualStageDrive: stage }); r.src.feed(VI, 'DataPowerTrain2', { statusGearSelectionDrive: sel }); };
+            const shown = () => { const m = r.eng.previewModel(); return require(A + 'tp_view').gearGlyphs(m.t); };
+            both('D', 'N_OR_P', 1);                                   // in D, held: the gearbox disengaged (N)
+            await sleep(60);
+            assert.deepStrictEqual(shown(), { big: 'D', small: '' });
+            r.src.feed(VI, 'DataPowerTrain2', { statusGearSelectionDrive: 1 });   // DataPowerTrain2 again, last
+            await sleep(60);
+            assert.deepStrictEqual(shown(), { big: 'D', small: '' }, 'N from the engaged gear never replaces D');
+            both('D', 'G2', 6);                                       // driving in 2nd
+            await sleep(60);
+            assert.deepStrictEqual(shown(), { big: '2', small: 'D' });
+            both('N', 'N_OR_P', 1);                                   // really in N
+            await sleep(60);
+            assert.deepStrictEqual(shown(), { big: 'N', small: '' });
+            const st = r.eng.status().telemetry.filter((row) => row[0] === 'gearBox' || row[0] === 'gearSel').map((row) => row[2]);
+            assert.deepStrictEqual(st, ['N/0', 'N/0'], 'both readings in Diagnostics');
+        } finally { r.done(); }
+    },
+    async 'a car without statusGearboxDrive takes the letter from DataPowerTrain2'() {
+        const r = rig();
+        try {
+            r.eng.start();
+            await sleep(150);
+            r.src.feed('de.bmw.infrastructure.VehicleInformation', 'DataPowerTrain2', { statusGearSelectionDrive: 7 });
+            await sleep(60);
+            assert.deepStrictEqual(require(A + 'tp_view').gearGlyphs(r.eng.previewModel().t), { big: '3', small: 'D' });
+        } finally { r.done(); }
+    },
     async 'shows after the hold, gives way to each guard, comes back'() {
         const r = rig();
         try {
             r.eng.start();
             await sleep(300);
             r.src.feed('de.bmw.infotainment.checkcontrol.CheckControlMaster', 'basicList', []);
-            await until(() => r.eng.status().showing, 6000, 'Track+ shows in SPORT');
+            await until(() => r.eng.status().showing, 6000, 'M Track shows in SPORT');
             await until(() => r.cr.panel.state === 'shown', 2000, 'the panel is shown');
             assert.strictEqual(r.layers(), LAYERS, 'every layer made');
             assert.strictEqual(r.visible(), LAYERS, 'every layer visible');
@@ -135,10 +169,10 @@ module.exports = {
             r.cr.fault('restart');
             await until(() => r.eng.status().renderer.link !== 'ready', 1500, 'the client sees the restart');
             await until(() => r.eng.status().showing && r.visible() === LAYERS, 9000, 'shows again, every layer rebuilt');
-            // the KOMBI refusing a shader: Track+ gives way (layerError)
+            // the KOMBI refusing a shader: M Track gives way (layerError)
             const c = r.ours();
             let blade = null;
-            const R0 = V.EFFECTS.filter((e) => e.name === 'revL')[0].rect;
+            const R0 = V.EFFECTS.filter((e) => e.name === 'revL')[0].place;
             c.layers.forEach((l) => { if (l.kind === 'effect' && l.w === R0.w && l.x === R0.x) blade = l.ref; });
             r.cr.shaderError(c.id, blade, 'emulated compile failure');
             await until(() => r.eng.status().reason === 'layerError', 1500, 'a refused layer releases the theme');

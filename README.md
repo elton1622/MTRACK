@@ -1,18 +1,18 @@
-<p align="center"><img src="apps/prowebio_track_plus/icon.png" width="96" alt="Track+ icon"></p>
+<p align="center"><img src="apps/prowebio_track_plus/icon.png" width="96" alt="M Track icon"></p>
 
-<h1 align="center">Track+</h1>
+<h1 align="center">M Track</h1>
 
-<p align="center"><b>An M Track-inspired digital instrument cluster for BMW iDrive 7, by Prowebio.</b><br>
+<p align="center"><b>A digital instrument cluster for BMW iDrive 7 in the layout of the M cluster, by markwwd.</b><br>
 An MGU Store app for the KOMBI4 live-cockpit cluster (1920 × 720), built for a G21 320d.</p>
 
-<p align="center"><img src="screenshots/01-sport-pull.png" width="100%" alt="Track+ in SPORT during a pull in 3rd gear"></p>
+<p align="center"><img src="screenshots/01-sport-pull.png" width="100%" alt="M Track in SPORT during a pull in 3rd gear"></p>
 
 > **Development build for bench testing.** The TRACK revision has been rendered on Mesa with simulated values. It still needs verification on a parked car. Read [docs/VERIFICATION.md](docs/VERIFICATION.md) and [docs/SAFETY.md](docs/SAFETY.md) before installation.
 
 ## What it shows
 
-Track+ follows the layout of BMW's own M cluster, the "large bracket" view of the G80 M3 and G82 M4, traced
-from photos of the real cluster ([docs/DESIGN.md](docs/DESIGN.md)) and redrawn by Track+'s own shaders:
+M Track follows the layout of BMW's own M cluster, the "large bracket" view of the G80 M3 and G82 M4, traced
+from photos of the real cluster ([docs/DESIGN.md](docs/DESIGN.md)) and redrawn by M Track's own shaders:
 
 - **Two rev brackets**, mirror images either side of the centre: a dark glass band with a bright outer contour
   that bends outward at mid-scale, ticks running in from the outer edge, the numerals on the centre's side
@@ -20,12 +20,12 @@ from photos of the real cluster ([docs/DESIGN.md](docs/DESIGN.md)) and redrawn b
   and **the red pointer bar** riding the rpm with a metallic sweep below and red grid above. **OFF** beside the right bracket when the
   engine is off.
 - **The gear** in large white figures, its shifter letter beside it, and **three setup bars** to its right (BMW
-  shows its shift setting there; Track+ shows how sporty the driving mode is). A rule with brighter ends under it.
+  shows its shift setting there; M Track shows how sporty the driving mode is). A rule with brighter ends under it.
 - **The speed in km/h**, with an optional smaller **mph** line. Set Second speed line to Off for the single-speed layout.
 - **Tyre pressures and temperatures** (bar, °C) at the upper left; a tyre well under the car's own target
   pressure turns amber. Or two readouts of your choice instead.
 - **Drive overview** shows drive mode, transmission, oil temperature and fuel on the G21. Press BC to see the trip average. Disable the overview in BC widgets to start on trip average.
-- **The odometer** over a hairline, then the **Track+ BC panel** (a two-line title and two values), paged with the
+- **The odometer** over a hairline, then the **M Track BC panel** (a two-line title and two values), paged with the
   car's own BC button.
 - The **fuel gauge** (lower left) and **engine oil temperature gauge** (lower right) have thin silver scales,
   flat lower ends, red pointers and a silver fill. The oil scale runs from 50 to 150 °C. The fuel pump turns
@@ -33,8 +33,8 @@ from photos of the real cluster ([docs/DESIGN.md](docs/DESIGN.md)) and redrawn b
 - **Range, clock and outside temperature** along the bottom, BMW's gear letter left uncovered there.
 - **Shift lights** across the top, dark until they light: amber to red from the outside in, all red at the shift
   point (flashing), the gear turns red.
-- **The driving mode** in the Track+ bottom strip, and **DEMO** whenever simulated values are shown.
-- **The car's own badge** above the gear: Track+ draws no badge; it leaves a window open where the car draws its own
+- **The driving mode** in the M Track bottom strip, and **DEMO** whenever simulated values are shown.
+- **The car's own badge** above the gear: M Track draws no badge; it leaves a window open where the car draws its own
   (on a G21 with the M Sport cluster, its M mark), as it does for BMW's gear letter. Position and on/off in Appearance.
 - **BMW's AUTO H and parking brake** at the top right, through a second window: the car's own indicators.
 
@@ -45,7 +45,7 @@ from photos of the real cluster ([docs/DESIGN.md](docs/DESIGN.md)) and redrawn b
 The state of the M3 reference photo: both pointers at 0, OFF beside the right bracket. The [offline fixture](test/track_reference.js)
 for the 2021 M3 Competition photo (individual engine, damper, steering and brake settings) is used by the tests only;
 the G21 uses its own RPM profile, selector, drive mode and telemetry. The grey "CAR BADGE" box is the emulator's
-stand-in for the car's own badge, seen through Track+'s window.
+stand-in for the car's own badge, seen through M Track's window.
 
 ### G21 BC page
 
@@ -70,19 +70,19 @@ to your own tachometer. The cold-engine indication appears only with a valid oil
 ## The BC menu
 
 The KOMBI itself hides BMW's BC card (slot 0x200) whenever an app draws over the whole cluster, so it cannot show
-next to a full theme. Track+ offers its **own BC panel**, paged by the BC button (default), or a **BC peek** that
+next to a full theme. M Track offers its **own BC panel**, paged by the BC button (default), or a **BC peek** that
 steps aside for a few seconds after a press so BMW's own card shows. Either way, the button keeps doing what it
-always does: Track+ only reads it. The investigation and its limits are in [docs/BC-MENU.md](docs/BC-MENU.md).
+always does: M Track only reads it. The investigation and its limits are in [docs/BC-MENU.md](docs/BC-MENU.md).
 
 ## Driving modes
 
-Each mode chooses Track+ or BMW's cluster. By default ECO PRO, COMFORT and ADAPTIVE show BMW's cluster; SPORT,
-SPORT INDIVIDUAL and SPORT+ show Track+. **BMW display now** on the centre screen restores BMW's cluster at once,
+Each mode chooses M Track or BMW's cluster. By default ECO PRO, COMFORT and ADAPTIVE show BMW's cluster; SPORT,
+SPORT INDIVIDUAL and SPORT+ show M Track. **BMW display now** on the centre screen restores BMW's cluster at once,
 until you resume or change mode.
 
 ## Safety in one paragraph
 
-BMW's warning lights stay above the theme, and the KOMBI takes the theme off for its own warnings. Track+ gives
+BMW's warning lights stay above the theme, and the KOMBI takes the theme off for its own warnings. M Track gives
 way at once to each new Check Control message, to a missing speed (1 s) or rpm (1.5 s), to renderer errors or a
 quarantine, to its own errors, and to a `DISABLE` file in its data folder. It shows `--` for anything the car does
 not send and never invents values. It is read-only: no coding, no diagnostics, no firmware changes. Details:
@@ -90,7 +90,7 @@ not send and never invents values. It is read-only: no coding, no diagnostics, n
 
 ## The centre-screen app
 
-<p align="center"><img src="screenshots/centre/home.png" width="100%" alt="Track+ Home on the centre screen"></p>
+<p align="center"><img src="screenshots/centre/home.png" width="100%" alt="M Track Home on the centre screen"></p>
 
 Home, Theme preview (a live miniature), Appearance, RPM, Shift lights, BC widgets, Driving modes, Diagnostics
 (the decision and its reason, renderer state, every signal, a test pattern and a watchdog test for the car),
@@ -104,7 +104,7 @@ All settings list). Parked only: **Play demo** (a simulated diesel drive, marked
 ## Install
 
 In the MGU Store, add the source `robertnisipeanu/idrive-apps` and install **cluster-render** (0.9.0 or newer).
-Then add the source `markwwd/bmw-apps` and install **Track+**. Open it once, parked, and follow the parked test.
+Then add the source `markwwd/bmw-apps` on its branch **`main`** (where every update goes) and install **M Track**. Open it once, parked, and follow the parked test.
 Update, remove and recovery are covered in [docs/INSTALL.md](docs/INSTALL.md).
 
 ## For developers
@@ -132,9 +132,9 @@ car automatically.
 
 ## Licence and credits
 
-Track+ is MIT (`LICENSE`). It includes the MGU App Kit (MIT), the cluster-render Node client (MPL-2.0) and glyph
+M Track is MIT (`LICENSE`). It includes the MGU App Kit (MIT), the cluster-render Node client (MPL-2.0) and glyph
 atlases rendered from Saira and Saira Semi Condensed (SIL OFL 1.1). It is built on the work of robertnisipeanu
 (cluster-render, MGU Store), cauliflowermossgrape (MGU App Kit), bimmer-lab, pinguinooo and Hyperionism:
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-Track+ is unofficial and has no affiliation with BMW AG. BMW, iDrive, M and M3 are BMW trademarks. The M3 graphic is drawn in code. Always follow the car's own warnings and set up the app while parked.
+M Track is unofficial and has no affiliation with BMW AG. BMW, iDrive, M and M3 are BMW trademarks. The M3 graphic is drawn in code. Always follow the car's own warnings and set up the app while parked.

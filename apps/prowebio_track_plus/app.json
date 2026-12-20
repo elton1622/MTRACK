@@ -1,16 +1,16 @@
 {
   "id": "prowebio_track_plus",
-  "title": "Track+",
-  "description": "An M Track-inspired digital cluster for iDrive 7 in the layout of BMW's M cluster: rev brackets, a large gear with km/h and optional mph, tyre pressures, fuel and oil dials, shift lights and a BC panel, per driving mode. By Prowebio.",
-  "version": "0.1.4",
-  "vendor": "Prowebio",
+  "title": "M Track",
+  "description": "A digital cluster for iDrive 7 in the layout of BMW's M cluster: rev brackets, a large gear with km/h and optional mph, tyre pressures, fuel and oil dials, shift lights and a BC panel, per driving mode. By markwwd.",
+  "version": "0.2.0",
+  "vendor": "markwwd",
   "loggingId": "OATP",
   "autostart": true,
-  "iconGlyph": "T+",
+  "iconGlyph": "MT",
   "texts": {
     "de": {
-      "title": "Track+",
-      "description": "Ein vom M Track inspiriertes Kombiinstrument für iDrive 7: symmetrische Drehzahlbänder, große Gang- und Geschwindigkeitsanzeige, Schaltblitze, Tank- und Öltemperaturanzeige und ein BC-Feld, je Fahrmodus. Von Prowebio."
+      "title": "M Track",
+      "description": "Ein vom M Track inspiriertes Kombiinstrument für iDrive 7: symmetrische Drehzahlbänder, große Gang- und Geschwindigkeitsanzeige, Schaltblitze, Tank- und Öltemperaturanzeige und ein BC-Feld, je Fahrmodus. Von markwwd."
     }
   },
   "signals": {
@@ -28,11 +28,11 @@
     },
     "de.bmw.infotainment.drivingexcitement.FES": {
       "statusFESVehicleDynamicSwitchHMI": "rs",
-      "_optional": "the driving mode: without it Track+ uses 'When the car sends no driving mode'"
+      "_optional": "the driving mode: without it M Track uses 'When the car sends no driving mode'"
     },
     "de.bmw.infotainment.checkcontrol.CheckControlMaster": {
       "basicList": "rs",
-      "_optional": "Check Control messages: Track+ still gives way to the cluster's own warning locks"
+      "_optional": "Check Control messages: M Track still gives way to the cluster's own warning locks"
     },
     "de.bmw.infotainment.KombiInterface_2": {
       "newCCMessage": "rs",
@@ -73,7 +73,7 @@
     {
       "name": "MAIN",
       "kind": "canvas",
-      "title": "Track+",
+      "title": "M Track",
       "buttons": [
         [
           "BTN_SETTINGS",
@@ -85,7 +85,7 @@
   "settings": [
     {
       "key": "enabled",
-      "label": "Track+ cluster",
+      "label": "M Track cluster",
       "type": "bool",
       "default": true
     },
@@ -109,7 +109,7 @@
       "options": [
         [
           "trackplus",
-          "Track+"
+          "M Track"
         ],
         [
           "factory",
@@ -125,7 +125,7 @@
       "options": [
         [
           "trackplus",
-          "Track+"
+          "M Track"
         ],
         [
           "factory",
@@ -141,7 +141,7 @@
       "options": [
         [
           "trackplus",
-          "Track+"
+          "M Track"
         ],
         [
           "factory",
@@ -157,7 +157,7 @@
       "options": [
         [
           "trackplus",
-          "Track+"
+          "M Track"
         ],
         [
           "factory",
@@ -173,7 +173,7 @@
       "options": [
         [
           "trackplus",
-          "Track+"
+          "M Track"
         ],
         [
           "factory",
@@ -189,7 +189,7 @@
       "options": [
         [
           "trackplus",
-          "Track+"
+          "M Track"
         ],
         [
           "factory",
@@ -205,7 +205,7 @@
       "options": [
         [
           "trackplus",
-          "Track+"
+          "M Track"
         ],
         [
           "factory",
@@ -221,7 +221,7 @@
       "options": [
         [
           "trackplus",
-          "Track+"
+          "M Track"
         ],
         [
           "factory",
@@ -421,7 +421,7 @@
       "options": [
         [
           "trackplus",
-          "Track+ (BMW gear letter open)"
+          "M Track (BMW gear letter open)"
         ],
         [
           "bmw",
@@ -745,7 +745,7 @@
       "options": [
         [
           "trackplus",
-          "Track+ BC panel"
+          "M Track BC panel"
         ],
         [
           "peek",

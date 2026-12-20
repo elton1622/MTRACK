@@ -1,12 +1,12 @@
-Track+ (prowebio_track_plus) - third-party notices
+M Track (prowebio_track_plus) - third-party notices
 =================================================
 
-Track+ is Copyright (c) 2026 Prowebio, released under the MIT License (LICENSE at the repository root:
+M Track is Copyright (c) 2026 markwwd, released under the MIT License (LICENSE at the repository root:
 https://github.com/markwwd/bmw-apps). This package also contains:
 
 1. MGU App Kit runtime (javascript/kit/), MIT License
    From cauliflowermossgrape/idrive7-apps (https://github.com/cauliflowermossgrape/idrive7-apps), as vendored
-   by bimmer-lab/apps. Unmodified by Track+.
+   by bimmer-lab/apps. Unmodified by M Track.
 
    MIT License
 
@@ -32,7 +32,7 @@ https://github.com/markwwd/bmw-apps). This package also contains:
    Copyright (C) 2026 Robert Nisipeanu. From robertnisipeanu/idrive-apps
    (https://github.com/robertnisipeanu/idrive-apps, native/cluster-render/js/cluster_render_client.js,
    release cluster-render 0.9.14), unmodified. Its source form is that file itself; the MPL-2.0 text is at
-   https://mozilla.org/MPL/2.0/ and in LICENSES/MPL-2.0.txt of the Track+ repository.
+   https://mozilla.org/MPL/2.0/ and in LICENSES/MPL-2.0.txt of the M Track repository.
 
 3. Glyph atlases (javascript/tp_font_num.js, tp_font_lbl.js), SIL Open Font License 1.1
    Signed-distance-field renderings of Saira (variable, at weight 700 and width 125),

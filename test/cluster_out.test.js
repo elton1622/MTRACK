@@ -118,7 +118,7 @@ module.exports = {
             const r = parseFont({ line: f.line, sdf: f.sdf, glyphs, kerning }, { w: f.w, h: f.h });
             assert.ok(!r.error, f.name + ': ' + r.error);
             assert.strictEqual(Object.keys(r.glyphs).length, Object.keys(f.glyphs).length);
-            // Track+'s own layout measures with the same whole-pixel advances the service uses
+            // M Track's own layout measures with the same whole-pixel advances the service uses
             Object.keys(f.glyphs).forEach((c) => assert.ok(Number.isInteger(f.glyphs[c][6]), f.name + ' ' + c + ' advance'));
         });
         // what the car refused, refused here too

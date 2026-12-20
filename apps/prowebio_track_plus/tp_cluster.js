@@ -1,6 +1,6 @@
 'use strict';
 /**
- * tp_cluster.js - Track+ on the cluster through cluster-render (target `panel`, 1920 x 720). Node 8.
+ * tp_cluster.js - M Track on the cluster through cluster-render (target `panel`, 1920 x 720). Node 8.
  *
  *   const out = new ClusterOut({ log, now });
  *   out.start()                 connect; assets, fonts and every layer are made hidden at once (the client
@@ -23,6 +23,7 @@ const F = require('./tp_fonts');
 const SH = require('./tp_shaders');
 const S = require('./tp_sheets');
 const V = require('./tp_view');
+const G = require('./tp_geom');
 
 let ClusterRender = null;
 try { ClusterRender = require('./cluster_render_client').ClusterRender; } catch (e) { /* tested without it */ }
@@ -182,9 +183,10 @@ class ClusterOut extends EventEmitter {
         this.alive = add('value:alive', cr.value({ target, type: 'float', v: 1 }));
         const shaders = { background: SH.background(), bracket: SH.bracket(), centre: SH.centre(), shift: SH.shift(), gauge: SH.gauge() };
         V.EFFECTS.forEach((e) => {
-            const r = e.rect;
-            const ref = add(e.name, cr.effect({ target, klass: 'content', z: e.z, x: r.x, y: r.y, w: r.w, h: r.h, visible: false, fs: shaders[e.shader] }));
-            cr.uniform(ref, 'u_rect', [r.x, r.y, r.w, r.h]);
+            // placed on the panel at e.place (the zoom); the shader keeps working in its design rect (u_rect)
+            const r = e.rect, pl = e.place;
+            const ref = add(e.name, cr.effect({ target, klass: 'content', z: e.z, x: pl.x, y: pl.y, w: pl.w, h: pl.h, visible: false, fs: shaders[e.shader] }));
+            cr.uniform(ref, 'u_rect', [r.x, r.y, r.w, r.h].map((v) => Math.round(v * 100) / 100));
             cr.uniform(ref, 'u_alive', [1]);
             cr.uniform(ref, 'u_bright', [1]);
             if (e.sheet) cr.bind(ref, 'u_sheet', this.refs['sheet:' + e.sheet]);
@@ -194,9 +196,9 @@ class ClusterOut extends EventEmitter {
             this.enabled[e.name] = true;
         });
         V.TEXTS.forEach((t) => {
-            const r = t.rect;
+            const r = t.place;
             const ref = add(t.name, cr.text({ target, klass: 'content', z: 30, x: r.x, y: r.y, w: r.w, h: r.h, visible: false,
-                font: this.fontRef[t.face], max: t.max, align: t.align, spacing: t.spacing, size: Math.round(r.size * 100) / 100, color: [1, 1, 1, 1], text: '' }));
+                font: this.fontRef[t.face], max: t.max, align: t.align, spacing: Math.round(t.spacing * (t.place.w / t.rect.w) * 100) / 100, size: Math.round(t.psize * 100) / 100, color: [1, 1, 1, 1], text: '' }));
             if (!ref) this._err('text ' + t.name, 'the client refused the text layer');
             this.enabled[t.name] = true;
         });
@@ -252,8 +254,9 @@ class ClusterOut extends EventEmitter {
                 if (this.textAnims && this.textAnims[spec.name]) { this._armText(spec.name); n++; }   // the fade carries the colour
             }
             if (typeof want.x === 'number' && sent.x !== want.x) {
-                const w = spec.rect.w;
-                const x = spec.align === 'right' ? want.x - w : spec.align === 'center' ? want.x - w / 2 : want.x;
+                // want.x is a design x: through the text's zoom onto the panel, against its placed width
+                const w = spec.place.w, X = G.toPanel(G.zoomOf(spec.zoom), want.x, 0)[0];
+                const x = spec.align === 'right' ? X - w : spec.align === 'center' ? X - w / 2 : X;
                 this.cr.set(ref, { x: Math.round(x) });
                 sent.x = want.x; n++;
             }

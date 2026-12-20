@@ -1,8 +1,8 @@
 # Design: BMW's M cluster layout, traced
 
-Track+ follows the layout of BMW's own M cluster in its "large bracket" view (G80 M3, G82 M4 and other current M
+M Track follows the layout of BMW's own M cluster in its "large bracket" view (G80 M3, G82 M4 and other current M
 cars on the iDrive 7 / KOMBI4 live cockpit). This page records where every element came from, the numbers used,
-and what Track+ deliberately does differently.
+and what M Track deliberately does differently.
 
 ## TRACK photo
 
@@ -12,7 +12,7 @@ The [2021 M3 Competition review](https://www.whichcar.com.au/reviews/2021-bmw-m3
 
 The comparison frame uses `V.build(require('./test/track_reference')())` from the repository root. Values such as RPM and fuel are estimates for the photographed state. Only the fixture supplies the M setup channels. The app does not draw the factory DSC, seat-belt or other telltales.
 
-The two blue wings frame the tyre cross and four-row drive overview. The wheel, car and system symbols share a 192 × 256 one-channel mask. Track+ draws no badge: the background leaves a window (`CAR.badgeWindow`, x 900-1068, y 90-150 by default) where the car's own badge shows through, as BMW's gear letter does in the bottom row. The ten wide numerals are generated into spare space in the existing numeric distance-field texture. The gear and speed shader selects six fixed glyph cells to keep the first digit visible across graphics drivers.
+The two blue wings frame the tyre cross and four-row drive overview. The wheel, car and system symbols share a 192 × 256 one-channel mask. M Track draws no badge: the background leaves a window (`CAR.badgeWindow`, x 900-1068, y 90-150 by default) where the car's own badge shows through, as BMW's gear letter does in the bottom row. The ten wide numerals are generated into spare space in the existing numeric distance-field texture. The gear and speed shader selects six fixed glyph cells to keep the first digit visible across graphics drivers.
 
 ## Earlier geometry source
 
@@ -24,7 +24,7 @@ photos were not reachable (HTTP 403); BMW's own material describes the view but 
 The photo was mapped to panel pixels (1920 × 720, x 960 on the axis) with
 `X = 960 + (px - 381.5) × 2.65`, `Y = 360 + (py - 179) × 3.0` (photo px of the 768 × 355 image), checked on the
 brackets' symmetry (left bend at x 540, right at x 1377: axis 958.5) and on the rule's length. The photo is taken
-slightly from the left and below, so the right side reads a little low; Track+ keeps the layout symmetric.
+slightly from the left and below, so the right side reads a little low; M Track keeps the layout symmetric.
 
 ## The rev brackets
 
@@ -46,7 +46,7 @@ Fitted (`tp_config.BRACKET`, `tp_geom.js`):
   the exact arc length (largest error 0.4 px);
 - ticks from the outer edge inward: 0.52 of the band width at a numeral, 0.33 between;
 - numerals on the centre's side, 27 px figures, their near edge 12 px from the inner contour (photo: 27-30 px
-  figures, 7 to 23 px from the inner contour); 0 2 4 6 8 on BMW's 8,000 scale, so Track+ uses every 2,000 rpm
+  figures, 7 to 23 px from the inner contour); 0 2 4 6 8 on BMW's 8,000 scale, so M Track uses every 2,000 rpm
   above a 6,000 scale and every 1,000 up to it (the 320d's diesel scale reads 0 to 6);
 - the amber and red zones glow along the outer edge (the photo: an orange-to-red glow in the outer part of the
   band from about 6,600 rpm); the pointer is a red bar across the band with a hot core and a glow (the photo: at
@@ -54,7 +54,7 @@ Fitted (`tp_config.BRACKET`, `tp_geom.js`):
 
 ## The centre
 
-| | Photo (panel px) | Track+ |
+| | Photo (panel px) | M Track |
 |---|---|---|
 | Gear | "P" 96 tall (with bloom), centred on the axis, bottom at 405 | 96 px figures, baseline 405, x 960 |
 | Setup bars | 3 bars, x 1044-1089, y 369-408 | 3 bars of 9 px, 6 px apart, 45 px long, starting at x 1044 with at least 18 px clearance, bottom at 405 |
@@ -63,9 +63,9 @@ Fitted (`tp_config.BRACKET`, `tp_geom.js`):
 | "km/h" | x 1089, about 15 px | x 1089, 19 px label |
 | Speed (mph) | 48 tall, bottom at 597 | 48 px figures, baseline 597 (switchable) |
 | "mph" | x 1057 | x 1057 |
-| Badge | "M3" at y 117-141 | none of Track+'s: a window where the car draws its own badge (G21 photo: the M mark at about x 945-1024, y 104-134) |
+| Badge | "M3" at y 117-141 | none of M Track's: a window where the car draws its own badge (G21 photo: the M mark at about x 945-1024, y 104-134) |
 
-The photo's centre column sits about 8 px right of the brackets' axis; Track+ centres it on x 960.
+The photo's centre column sits about 8 px right of the brackets' axis; M Track centres it on x 960.
 
 ## The side blocks
 
@@ -97,7 +97,7 @@ The photo's centre column sits about 8 px right of the brackets' axis; Track+ ce
 - **The trail** combines a grey sweep below the pointer with a fading red grid above it. Pointer only and full fill remain selectable.
 - **Cold engine:** the band is hatched amber past the cold-engine limit (BMW's tachometer lights a cold segment).
 - **The mph line** is off by default. The main speed always uses km/h.
-- **Shift lights** across the top are Track+'s own (the M cluster has none in this view); dark until they light.
+- **Shift lights** across the top are M Track's own (the M cluster has none in this view); dark until they light.
 - A pixel match cannot be verified from an angled photograph. Check the visible area and instrument positions with the parked test pattern on the target cluster.
 
 ## The car's own badge
@@ -105,22 +105,22 @@ The photo's centre column sits about 8 px right of the brackets' axis; Track+ ce
 A G21 with the M Sport cluster draws its M mark at the top centre of its Sport display, level with the top numerals
 (photo of the G21's own display, December 2026: about x 945-1024, y 104-134 in panel pixels, from the bottom row's
 clock, range and temperature for the horizontal scale, the strip and the hood's top edge for the vertical one; the
-camera looked down at about 30°, hence the two scales). Track+ draws no badge of its own. Its background leaves the
+camera looked down at about 30°, hence the two scales). M Track draws no badge of its own. Its background leaves the
 window x 900-1068, y 90-150 open (alpha 0, fading in over 10 px at its edge so no seam shows), so the KOMBI's drawing under the panel shows there, the way the bottom
-row's gear letter does. Nothing else of Track+'s covers the window (a test checks it). The test pattern outlines it in
+row's gear letter does. Nothing else of M Track's covers the window (a test checks it). The test pattern outlines it in
 cyan; *Appearance → Badge window position* moves it, *The car's own badge* closes it (black).
 
 ## The wings and the dials' feet (0.1.2)
 
 Two details corrected against the 2021 M3 TRACK photograph:
 
-- **Wings.** On BMW's cluster the drive overview's level bars end just inside the right wing's contour. Track+'s ran
+- **Wings.** On BMW's cluster the drive overview's level bars end just inside the right wing's contour. M Track's ran
   a few pixels past it. The overview now starts at x 1462 (`PANELS.setup`) and the wings' outer contour is 10 px
   further out (`WING.edge` 169), so the nearest bar corner is 10 px inside (`tp_geom.wingDistance`, which is the
   background shader's own formula; a test holds the margin).
 - **Feet.** Past the white rail BMW's dial continues as a thin coloured line (red on the fuel dial, blue on the oil
   dial), rises through the end face of a bar (an inverted V) and runs up and away as that bar: a bright top edge
-  over a dimmer body, fading out. Track+ drew a stepped line and a blurred streak beside it. It now draws the bar
+  over a dimmer body, fading out. M Track drew a stepped line and a blurred streak beside it. It now draws the bar
   itself (`GAUGE.foot`, `tp_sheets.gaugeFoot`): 48 px long, 10.5 px deep, slope -0.33, crisp on every side, with the
   outer hairline under it left white.
 
@@ -129,8 +129,24 @@ Two details corrected against the 2021 M3 TRACK photograph:
 The KOMBI draws Auto Hold (green AUTO H over a (P)) and the parking brake light at the top right, beside its
 rev counter. Under a theme that covers the panel they are hidden, so the background leaves a second window open:
 `CAR.holdWindow`, x 1760-1916, y 144-275. It starts from Cockpit+'s measurement on a G30 (`AUTO_HOLD_PARK`,
-x 1748-1916, y 144-265). On the G21, a photo of Track+ with the parking brake on, fitted to Track+'s own elements
+x 1748-1916, y 144-265). On the G21, a photo of M Track with the parking brake on, fitted to M Track's own elements
 (within about 5 px), put the red (P) at x 1834-1895, y 220-260; BMW's own display put AUTO H about x 1783-1895,
 y 188-216 and its rev-counter rim about x 1749 at that height. So the window starts 12 px right of Cockpit+'s
 (keeping the rim covered) and ends 10 px lower (keeping the fading edge off the (P)). It is plain black background in
-Track+'s layout, outside the right wing; a test keeps every Track+ layer off it.
+M Track's layout, outside the right wing; a test keeps every M Track layer off it.
+
+## Size, the windows again, the gear letter (0.2.0)
+
+- **Size.** `ZOOM` draws the layout 10 % larger without touching its geometry: each effect layer is placed at its
+  design rect drawn larger about (960, 380) while its shader keeps working in the design rect (`u_rect`), each text
+  layer at its rect and size likewise; the background stays over the whole panel, its design rect is the panel seen
+  through the zoom, and the windows onto BMW's drawing are sent in its design coordinates so they stay where BMW
+  draws. The dials grow about the range's pump in the bottom row (their sheet carries it); the bottom row and the
+  shift lights stay as they are. Tests check every placed layer against the panel, the hood, BMW's gear letter, the
+  seat-belt light and the windows.
+- **Windows.** Fitted to Track+'s own elements in a photo of the G21 (within about 5 px): the M mark x 912-1005,
+  y 85-119; AUTO H x 1777-1874, y 175-202; the (P) x 1840-1906, y 214-258; BMW's rev-counter rim x 1764-1819,
+  y 205-269, between AUTO H and the (P). So AUTO H and the (P) get a window each (`holdWindow`, `parkWindow`, 3 px
+  fades: AUTO H ends 3 px above the rim), and the badge window is x 886-1030, y 64-134.
+- **Gear letter.** `statusGearboxDrive.statusActualStageDrive` is the selector (P R N D, what BMW's strip shows);
+  `DataPowerTrain2.statusGearSelectionDrive` the engaged gear, which reads N while the gearbox idles at a stop in D.

@@ -5,7 +5,7 @@
  *   resolveScale(get, profile)    the scale in use: { max, redline, warn, shiftStart, shiftPoint, profile }
  *                                 from the settings (0 / 'auto' = the engine profile's default), made consistent
  *   coldLimit(oilC, sc, cfg)      the rpm the engine should stay under while cold, or null (warm, off, or no
- *                                 reliable oil temperature: Track+ shows no limit it cannot back with data)
+ *                                 reliable oil temperature: M Track shows no limit it cannot back with data)
  *   ShiftLights                   lit level (0..perSide, fractional) and the flash, with hysteresis
  */
 const C = require('./tp_config');

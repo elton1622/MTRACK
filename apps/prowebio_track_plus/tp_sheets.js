@@ -181,10 +181,7 @@ function gaugeSheet(kind) {
     if (side < 0) {
         fuelIcon(sh, 109, 593, 1);
         sh.fill([[137, 601], [145, 606], [137, 611]]);
-        const x = C.PANELS.strip.rangeX - 28, y = C.PANELS.strip.baseline - 23;
-        fuelIcon(sh, x, y, 0.96);
-        sh.fill([[x - 11, y + 11], [x - 3, y + 16], [x - 11, y + 21]]);
-        sh.line(x - 15, y + 16, x - 10, y + 16, 3);
+        // (the bottom row's pump is the background's: a panel place, while the dial grows with the left side)
     } else {
         sh.text(F.lbl, '°C', G.mirrorX(126, side), 602, 19, { align: 'center' });
         oilCan(sh, G.mirrorX(153, side), 605);

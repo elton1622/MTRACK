@@ -1,7 +1,7 @@
 # Architecture
 
 ```
- car (SOME/IP, read-only)            Track+ (Node 8 OAP app)                                cluster-render (root service)
+ car (SOME/IP, read-only)            M Track (Node 8 OAP app)                                cluster-render (root service)
  ─────────────────────────           ───────────────────────────────────────────            ─────────────────────────────
  CDS, Vehicle2, FES, KombiIF,  ──▶  tp_signals ─▶ tp_decode ─▶ tp_telemetry                    panel = KOMBI slot 0x203
  Light, CheckControl, ...                                  │                                1920 x 720, over the gauges,
@@ -52,7 +52,7 @@
 | 38 text layers | text (SDF fonts) | mode, DEMO, km/h, mph, OFF, tyre block, engine block, odometer, BC block, bottom row | cluster-render lays the strings out; the unused block's layers hold empty strings |
 
 45 layers (of 64 per client), 6 assets (2 font atlases, 4 sheets, about 1.2 MB of cluster-render's 16 MB pixel
-memory), 5 distinct shaders (under the 16-shader burst). The speed and gear are drawn by Track+'s shader, not text
+memory), 5 distinct shaders (under the 16-shader burst). The speed and gear are drawn by M Track's shader, not text
 layers, so the watchdog value can fade them. An rpm change costs two uniform messages per bracket (its scale
 position and its pointer's place, about 100 bytes each).
 
@@ -65,7 +65,7 @@ and `tp_guard.blocker()` returns the first reason to stay off. Hiding is immedia
 
 ## Rendering budget
 
-The KOMBI renders the scene itself; Track+ sends uniforms when values change, at most at cluster-render's tick
+The KOMBI renders the scene itself; M Track sends uniforms when values change, at most at cluster-render's tick
 (30 a second). Motion is smoothed in the app (a critically damped spring at 30 updates a second), because the
 G01's KOMBI was seen not to play renderer animations. Shaders stay far under the marks seen on cars (bimmer-lab's
 shader budget: 32 texture reads, ~8k inlined tokens, ~22 uniform vectors with long loops on a G21).

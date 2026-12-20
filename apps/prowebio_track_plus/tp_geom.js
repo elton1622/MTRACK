@@ -1,6 +1,6 @@
 'use strict';
 /**
- * tp_geom.js - Track+'s geometry, the one source for the shaders' constants, the static art drawn on the CPU
+ * tp_geom.js - M Track's geometry, the one source for the shaders' constants, the static art drawn on the CPU
  * (tp_sheets.js), the centre-screen preview (tp_preview.js) and the emulator's overlays. Pure, Node 8.
  *
  * Panel pixels: (0, 0) top-left of the 1920 x 720 cluster panel, y down.
@@ -165,6 +165,31 @@ function gaugeDir(s, side) {
     return [(side > 0 ? -1 : 1) * Math.cos(a), Math.sin(a)];
 }
 
+/* ---- the theme's size on the panel (C.ZOOM) ---------------------------------------------------------------- */
+
+const ZM = C.ZOOM;
+/** The zoom a group of layers uses: { k, cx, cy } ('centre', 'left', 'right'), or null (drawn as designed). */
+function zoomOf(group) {
+    if (group === 'centre') return { k: ZM.k, cx: ZM.centre[0], cy: ZM.centre[1] };
+    if (group === 'left') return { k: ZM.k, cx: ZM.side[0], cy: ZM.side[1] };
+    if (group === 'right') return { k: ZM.k, cx: C.PANEL.w - ZM.side[0], cy: ZM.side[1] };
+    return null;
+}
+/** A design point on the panel, and back. */
+function toPanel(z, x, y) { return z ? [z.cx + (x - z.cx) * z.k, z.cy + (y - z.cy) * z.k] : [x, y]; }
+function toDesign(z, x, y) { return z ? [z.cx + (x - z.cx) / z.k, z.cy + (y - z.cy) / z.k] : [x, y]; }
+/** A design rect's place on the panel (whole pixels), and a panel rect in design coordinates. */
+function placeRect(z, r) {
+    if (!z) return { x: r.x, y: r.y, w: r.w, h: r.h };
+    const a = toPanel(z, r.x, r.y);
+    return { x: Math.round(a[0]), y: Math.round(a[1]), w: Math.round(r.w * z.k), h: Math.round(r.h * z.k) };
+}
+function designRect(z, r) {
+    if (!z) return { x: r.x, y: r.y, w: r.w, h: r.h };
+    const a = toDesign(z, r.x, r.y);
+    return { x: a[0], y: a[1], w: r.w / z.k, h: r.h / z.k };
+}
+
 /* ---- the wings ------------------------------------------------------------------------------------------- */
 
 const W = C.WING;
@@ -209,6 +234,6 @@ function visibleRect(r) {
 module.exports = {
     RAD, hoodY, mirrorX,
     bracketOuterX, bracketWidth, bracketInnerX, bracketU, bracketS, bracketY, bracketLen, bracketFit, fitS, scaleMarks,
-    wingEdgeX, wingDistance,
+    wingEdgeX, wingDistance, zoomOf, toPanel, toDesign, placeRect, designRect,
     gaugeCurve, gaugeAngle, gaugePoint, gaugeDir, shiftSegment, visibleRect,
 };

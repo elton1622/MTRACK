@@ -1,6 +1,6 @@
-# Research notes (Track+ 0.1.0)
+# Research notes (M Track 0.1.0)
 
-This is what Track+ is built on, and where each fact comes from. Each repository was read at the commit listed.
+This is what M Track is built on, and where each fact comes from. Each repository was read at the commit listed.
 "Car-verified" means the source reports seeing it on a real car. "Unverified" means nobody has reported it yet.
 
 | Repository | Commit | What it gave us |
@@ -31,7 +31,7 @@ No source code was copied from cluster_themes, adam_mtrack, adam_shiftlights or 
 - The binnacle hood hides the top corners. The first visible y is 273 at x 0, 138 at x 100, 85 at x 200, 57 at x 300, 36 at x 400, about 0–20 across the centre, 67 at x 1600, 128 at x 1800 and 240 at x 1920.
 - BMW draws its **seat-belt light over the panel** at x 587–626, y 663–700.
 - BMW's **bottom strip** is y 660–720. Its **gear letter** sits at about x 1380–1460. If a theme covers that letter, BMW draws a solid black box over the theme (bimmer-lab issue #5). With the letter left uncovered, the X3 draws no box, but M cars and the G22 still draw two.
-- **Unverified on a G21.** Track+ ships a calibration pattern (Diagnostics → Test pattern) so these numbers can be photographed and corrected on the car.
+- **Unverified on a G21.** M Track ships a calibration pattern (Diagnostics → Test pattern) so these numbers can be photographed and corrected on the car.
 
 ## Vehicle signals (raw SOME/IP, read-only subscriptions)
 
@@ -59,8 +59,8 @@ No source code was copied from cluster_themes, adam_mtrack, adam_shiftlights or 
 
 ## The M cluster's layout
 
-The layout Track+ follows (BMW's M cluster, "large bracket" view) was traced from public product photos of the
-real cluster on a G-series KOMBI; the measurements, the fitted curves and what Track+ does differently are in
+The layout M Track follows (BMW's M cluster, "large bracket" view) was traced from public product photos of the
+real cluster on a G-series KOMBI; the measurements, the fitted curves and what M Track does differently are in
 [DESIGN.md](DESIGN.md). BimmerPost threads were not reachable from the development machine (HTTP 403); BMW's own
 pages and press material describe the M view but give no measurements.
 
@@ -70,7 +70,7 @@ The KOMBI itself takes slot 0x200 off screen while the panel is shown. Our layer
 
 1. **Cut-out through our layers**: does not help. A cut-out shows what the KOMBI draws *under* the panel, and slot 0x200 is not drawn while the panel is shown. (Cut-outs do help with Check Control pop-ups, which are drawn under the panel.)
 2. **Another target**: `map` (0x100, 1088×480) leaves BMW's gauges and the 0x200 card alone, but it cannot hold a full cluster theme. `hud` is the windscreen display. So no other target gives a full theme with the BC card beside it.
-3. **Release the panel on a BC press (BC peek)**: works with the service as it is. Hiding every layer shows BMW's gauges at once, and the 0x200 card comes back when the panel goes off screen, after the 3 s linger. A layer with `preload` keeps the scene loaded, so Track+ comes back without a reload. Implemented as **BC mode: Native BC peek**.
-4. **Our own BC panel** fed from the KombiIF BC signals and cycled by the BC button, read-only, as Cockpit+ does on cars. Implemented as **BC mode: Track+ BC panel** (default).
+3. **Release the panel on a BC press (BC peek)**: works with the service as it is. Hiding every layer shows BMW's gauges at once, and the 0x200 card comes back when the panel goes off screen, after the 3 s linger. A layer with `preload` keeps the scene loaded, so M Track comes back without a reload. Implemented as **BC mode: Native BC peek**.
+4. **Our own BC panel** fed from the KombiIF BC signals and cycled by the BC button, read-only, as Cockpit+ does on cars. Implemented as **BC mode: M Track BC panel** (default).
 
-The factory BC button is never touched: Track+ only subscribes to the stalk and selection signals. It writes nothing, holds nothing back and sends nothing.
+The factory BC button is never touched: M Track only subscribes to the stalk and selection signals. It writes nothing, holds nothing back and sends nothing.

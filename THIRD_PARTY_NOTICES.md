@@ -1,6 +1,6 @@
 # Third-party notices and attribution
 
-Track+'s own code is MIT (`LICENSE`, Copyright (c) 2026 Prowebio). These third-party parts are included, each
+M Track's own code is MIT (`LICENSE`, Copyright (c) 2026 markwwd). These third-party parts are included, each
 under its own licence; the full texts are in `LICENSES/`.
 
 | Part | Where | Licence | Source |
@@ -16,7 +16,7 @@ The app package the head unit builds contains a `NOTICE` file with the MIT, MPL-
 
 ## Research credits (facts used, no code copied)
 
-Track+ is an independent implementation. These projects' documentation and code were studied, and the facts
+M Track is an independent implementation. These projects' documentation and code were studied, and the facts
 below came from them (details and commits in [docs/RESEARCH.md](docs/RESEARCH.md)):
 
 - **robertnisipeanu/idrive-apps** (GPL-3.0 service, MPL-2.0 client and protocol): cluster-render's protocol,
@@ -33,13 +33,13 @@ below came from them (details and commits in [docs/RESEARCH.md](docs/RESEARCH.md
   brake on the panel (`AUTO_HOLD_PARK`).
 - **cauliflowermossgrape/idrive7-apps** (MIT): the kit, the vehicle signals reference and scalings.
 
-BMW, iDrive and M are trademarks of BMW AG. Track+ is not made, approved or supported by BMW. It uses no BMW
+BMW, iDrive and M are trademarks of BMW AG. M Track is not made, approved or supported by BMW. It uses no BMW
 artwork, fonts or logos, and includes no BMW code (the head unit supplies its own SDK at install).
 
 ## Trademarks and BMW's design
 
-BMW, M and iDrive are trademarks of BMW AG. Track+ is not made, endorsed or supported by BMW. Its layout follows
+BMW, M and iDrive are trademarks of BMW AG. M Track is not made, endorsed or supported by BMW. Its layout follows
 the arrangement of BMW's own M cluster ("large bracket" view), traced from public product photos
 ([docs/DESIGN.md](docs/DESIGN.md)); it contains no BMW software, artwork, logos or typefaces (the badge above the gear is the car's own, drawn by the
-KOMBI and seen through a window Track+ leaves open): every shape is drawn by
-Track+'s own shaders and the figures use the open Saira typeface.
+KOMBI and seen through a window M Track leaves open): every shape is drawn by
+M Track's own shaders and the figures use the open Saira typeface.

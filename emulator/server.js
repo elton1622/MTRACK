@@ -1,6 +1,6 @@
 'use strict';
 /**
- * Track+ emulator: the instrument cluster on your Mac (or any computer with Node 18+ and Python 3).
+ * M Track emulator: the instrument cluster on your Mac (or any computer with Node 18+ and Python 3).
  *
  *   node emulator/server.js                    cluster at http://localhost:8090, centre screen at http://localhost:8077
  *   node emulator/server.js --no-centre        cluster only: the app runs in the kit's stub head unit (emulator/run_app.js)
@@ -122,6 +122,8 @@ function sendSlow() {
     const d = raw(), t = Car.sim.at(simNow());
     if (!Car.lost.temps) feed(IF.CDS, 'statusEngineTemperature', { temperatureEngineDrive: Math.round(d.coolant + 48), temperatureEngineOilDrive: Math.round(d.oil + 48) });
     if (!Car.lost.gear) feed(IF.VI, 'statusGearboxDrive', { statusActualGearDrive: d.gear > 0 ? 'G' + d.gear : 'N_OR_P', statusActualStageDrive: d.stage });
+    // DataPowerTrain2: the engaged gear, as the G21's gearbox reports it: N at a standstill in D (1 N, 2 R, 3 P, 5.. D1..)
+    if (!Car.lost.gear) feed(IF.VI, 'DataPowerTrain2', { statusGearSelectionDrive: d.stage === 'R' ? 2 : d.stage === 'P' ? 3 : d.stage === 'D' && d.gear > 0 ? 4 + d.gear : 1 });
     if (!Car.lost.mode) feed(IF.FES, 'statusFESVehicleDynamicSwitchHMI', { actualValueModeDrivingExperience: Car.mode });
     feed(IF.V2, 'statusVehiclePartType', { typeEngine: Car.engineType });
     if (!Car.lost.kombi) {
@@ -275,7 +277,7 @@ const server = http.createServer(async (req, res) => {
     fs.createReadStream(p).pipe(res);
 });
 server.listen(PORT, '127.0.0.1', () => {
-    log('Track+ emulator: cluster http://localhost:' + PORT + (NO_CENTRE ? '' : ', centre screen http://localhost:' + CENTRE_PORT));
+    log('M Track emulator: cluster http://localhost:' + PORT + (NO_CENTRE ? '' : ', centre screen http://localhost:' + CENTRE_PORT));
     startApp();
 });
 

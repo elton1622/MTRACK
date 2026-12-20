@@ -1,6 +1,6 @@
 'use strict';
 /**
- * tp_config.js - every tunable of Track+ in one place. Plain Node 8 (the car's 8.16.2): no optional chaining,
+ * tp_config.js - every tunable of M Track in one place. Plain Node 8 (the car's 8.16.2): no optional chaining,
  * no ??, no object spread, no optional catch binding.
  *
  * Safety bounds here are not settings: no saved value can widen them.
@@ -27,15 +27,16 @@ const CAR = {
      * KOMBI under the panel: left open so it shows through, as the gear letter does. From a photo of the G21's own
      * Sport display (Dec 2026); the test pattern outlines it in cyan, the settings move it.
      */
-    badgeWindow: { x: 900, y: 90, w: 168, h: 60 },
+    badgeWindow: { x: 886, y: 64, w: 144, h: 70, fade: 10 },
     /**
-     * BMW's Auto Hold (green AUTO H over a (P)) and parking brake indicators, drawn by the KOMBI at the top right: left
-     * open so they show through. Cockpit+'s measurement on a G30 (shared/visible.js AUTO_HOLD_PARK, x 1748-1916,
-     * y 144-265); on the G21 photos put the red (P) at x 1834-1895, y 220-260 and AUTO H at about x 1783-1895,
-     * y 188-216 (December 2026). The left edge is 12 px further right than Cockpit+'s, clear of BMW's rev-counter rim
-     * (about x 1749 at that height), the bottom 10 px lower, so the fading edge stays off the (P).
+     * BMW's Auto Hold (green AUTO H) and parking brake / hold (P) indicators, drawn by the KOMBI at the top right: left
+     * open so they show through, as two windows, because BMW's rev-counter rim runs under AUTO H and left of the (P)
+     * (G21 photos fitted to M Track's own elements, December 2026: AUTO H x 1777-1874, y 175-202; the (P) x 1840-1906,
+     * y 214-258; the rim x 1764-1819, y 205-269). The edges fade over 3 px only: AUTO H ends 3 px above the rim.
+     * After Cockpit+'s measurement on a G30 (shared/visible.js AUTO_HOLD_PARK).
      */
-    holdWindow: { x: 1760, y: 144, w: 156, h: 131 },
+    holdWindow: { x: 1768, y: 166, w: 116, h: 39, fade: 3 },
+    parkWindow: { x: 1833, y: 207, w: 80, h: 58, fade: 3 },
     /** BMW's seat-belt telltale, drawn over the panel */
     belt: [587, 663, 626, 700],
 };
@@ -56,12 +57,12 @@ const BRACKET = {
     tick: { major: 0.52, minor: 0.33 },          // tick lengths, in band widths, inward from the outer contour
     numeral: { cap: 27, gap: 12 },               // gap: from the inner contour to the numeral's near edge
     pointer: { h: 10 },                           // the red pointer bar's height
-    rect: { x: 500, y: 92, w: 300, h: 548 },     // the left bracket's layer (the right one is its mirror image)
+    rect: { x: 500, y: 92, w: 300, h: 540 },     // the left bracket's layer (the right one is its mirror image)
 };
 
 /** Shift lights across the top, between the brackets' tops: lit from the outside in, invisible while off. */
 const SHIFT = {
-    rect: { x: 590, y: 10, w: 740, h: 56 },
+    rect: { x: 590, y: 10, w: 740, h: 50 },
     perSide: 10, seg: 26, segGap: 8, centreGap: 36, h: 10, y: 34, sag: 8, slant: 5,
 };
 
@@ -99,7 +100,7 @@ const GAUGE = {
     // Centre x, y and half-width of the printed numbers in the left frame, low to high.
     labels: { fuel: [[249, 602, 11], [207, 548, 25], [173, 477, 7]], oil: [[241, 602, 23], [203, 550, 31], [181, 490, 31]] },
     numbers: { fuel: ['0', '1/2', '1'], oil: ['50', '100', '150'] },
-    rect: { x: 80, y: 430, w: 240, h: 286 },
+    rect: { x: 80, y: 430, w: 240, h: 232 },
     oil: { min: 50, max: 150, cold: 70, hot: 130, crit: 140 },
     fuel: { low: 0.15, reserveKm: 50 },
 };
@@ -111,6 +112,16 @@ const GAUGE = {
  */
 const WING = { edge: 169, k: 0.79, a2: 2250, midY: 360, top: 143, topK: 0.00075, topX: 598, bottom: 579, round: 42 };
 
+/**
+ * The theme's size on the panel: the layout drawn `k` times its designed size, in three groups that each grow about
+ * their own point, so nothing moves against anything else within a group: the centre (brackets, gear, speed) about
+ * `centre`; the left side (wing, tyre block, fuel dial) about `side`, the right side (wing, drive overview / BC,
+ * oil dial) about its mirror image. `side` keeps the dials' feet above BMW's bottom row and the side blocks clear of
+ * the brackets. The bottom row, the shift lights and the windows onto BMW's own drawing keep their panel places.
+ * k 1: as designed (the M3's proportions).
+ */
+const ZOOM = { k: 1.10, centre: [960, 380], side: [720, 620] };
+
 /** The side blocks and the bottom row. */
 const PANELS = {
     // left: tyre pressures (bar) over temperatures (degC), front over rear
@@ -121,8 +132,8 @@ const PANELS = {
     bc: { odo: { x: 1396, baseline: 294 }, rule: [1393, 1698, 312], title: { x: 1465, rows: [356, 396] }, labelX: 1465, valueX: 1520, rows: [450, 501],
         labelCap: 12, valueCap: 24, unitCap: 15, titleCap: 16 },
     // right, the drive overview: four rows of an icon, a line of text and slanted level bars, inside the right wing
-    setup: { x: 1462, iconX: 1421, top: 231, rowH: 60, barY: 54, pitch: 82, bar: 76, barH: 4.4, rows: [268, 328, 388, 448] },
-    strip: { baseline: 704, cap: 24, unitCap: 15, rangeX: 283, clockX: 429, tempX: 1490 },
+    setup: { x: 1474, iconX: 1433, top: 231, rowH: 60, barY: 54, pitch: 78, bar: 72, barH: 4.4, rows: [268, 328, 388, 448] },
+    strip: { baseline: 704, cap: 27, unitCap: 17, rangeX: 283, clockX: 429, tempX: 1490 },
     off: { x: 1190, baseline: 592, cap: 16 },
 };
 
@@ -152,14 +163,14 @@ const PROFILES = {
 const TIMING = {
     tickMs: 33,              // the render loop while shown: cluster-render flushes at most 30 times a second
     idleMs: 250,             // the supervisor while hidden
-    showHoldMs: 1000,        // every condition holds this long before Track+ shows
+    showHoldMs: 1000,        // every condition holds this long before M Track shows
     speedStaleMs: 1000,      // no valid speed for this long: released (bounds below)
     speedStaleMinMs: 500, speedStaleMaxMs: 3000,
     rpmStaleMs: 1500,
     pollAfterMs: 200,         // ask the car for speed / rpm when no notification came for this long
     tyrePollMs: 10000,        // and for the tyres this often
     pollBackoffMs: 2000,
-    ccHoldMs: 15000,         // a new Check Control message: Track+ gives way this long
+    ccHoldMs: 15000,         // a new Check Control message: M Track gives way this long
     heldBackoffMs: 10000,    // BMW took the panel: ask again after this
     flashMs: 125,            // shift flash half-period (app-switched: the KOMBI may not play animations)
     watchdogArmMs: 150, watchdogHoldMs: 450, watchdogFadeMs: 40,
@@ -182,4 +193,4 @@ const RENDERER = {
     app: 'prowebio_track_plus',
 };
 
-module.exports = { PANEL, CAR, BRACKET, SHIFT, CENTRE, GAUGE, WING, PANELS, PALETTES, PROFILES, TIMING, FILES, RENDERER };
+module.exports = { PANEL, CAR, BRACKET, SHIFT, CENTRE, GAUGE, WING, ZOOM, PANELS, PALETTES, PROFILES, TIMING, FILES, RENDERER };

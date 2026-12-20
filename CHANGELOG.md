@@ -1,5 +1,25 @@
 # Changelog
 
+## M Track 0.2.0 (2026-12-20)
+
+Track+ is now **M Track**, by markwwd (the app id stays `prowebio_track_plus`, so it updates in place and keeps its
+settings). From this version every update goes to the repository's `main` branch.
+
+- **Fixed: N in D.** At a standstill in D (Auto Hold holding) the centre showed N. The selector letter is
+  `statusGearboxDrive`'s stage; `DataPowerTrain2` (the engaged gear, N while the gearbox idles at a stop) overwrote it.
+  It now only fills in what `statusGearboxDrive` does not send. Both readings show in Diagnostics (`gearBox`,
+  `gearSel`); an emulator scenario and two integration tests keep it so.
+- **Bigger:** the whole layout is drawn 10 % larger (`ZOOM`): every layer placed larger about the centre while its
+  shader keeps its design coordinates, so nothing moves against anything else; the dials grow about the range's
+  pump; the bottom row keeps BMW's strip with larger text (27 px figures); the shift lights and the windows onto
+  BMW's drawing keep their places.
+- **AUTO H without BMW's rim:** two windows now, one for AUTO H and one for the (P), measured on the G21 (AUTO H x
+  1777-1874, y 175-202; the (P) x 1840-1906, y 214-258); BMW's rev-counter rim between them stays covered.
+- **The whole badge:** its window is x 886-1030, y 64-134 (the G21's M mark spans about x 912-1005, y 85-119), and
+  BMW's map frame under it stays covered.
+- **Icon:** in the manner of iDrive 7's own icons: the two rev brackets in chrome and graphite with red pointers and
+  the centre rule, on transparent (no BMW logo or M stripes).
+
 ## Track+ 0.1.4 (2026-12-20)
 
 First drive with the theme on the car (0.1.3 works on the G21: the car's own M badge shows through its window).

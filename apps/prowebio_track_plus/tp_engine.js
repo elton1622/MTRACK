@@ -1,10 +1,10 @@
 'use strict';
 /**
- * tp_engine.js - Track+'s core: the car's signals in, the supervisor's decision, the theme out. Node 8.
+ * tp_engine.js - M Track's core: the car's signals in, the supervisor's decision, the theme out. Node 8.
  *
  *   const eng = new Engine({ log, settings, signals, dataDir, now });
  *   eng.start(); eng.stop();
- *   eng.status()                         what the centre screen shows (why Track+ is or is not showing, ...)
+ *   eng.status()                         what the centre screen shows (why M Track is or is not showing, ...)
  *   eng.startDemo() / stopDemo()         parked only; marked DEMO on the cluster
  *   eng.restore() / resume()             BMW's display now, until resume or the next drive-mode change
  *   eng.testPattern(on)                  parked only: the calibration pattern
@@ -52,7 +52,7 @@ class Engine extends EventEmitter {
         this.lead = new Lead();
         this.sup = new Gd.Supervisor(T.showHoldMs);
         this.guard = Gd.createErrorGuard({ log: this.log, now: this.now });
-        this.guard.onTrip(() => { this.log.error('Track+ stopped after repeated errors'); this._tick(); });
+        this.guard.onTrip(() => { this.log.error('M Track stopped after repeated errors'); this._tick(); });
         this.out = null;
         this.sig = null;
         this.timer = null;
@@ -83,9 +83,9 @@ class Engine extends EventEmitter {
         this.killTimer = setInterval(this.guard.guard('kill file', () => {
             let k;
             try { k = fs.existsSync(this.killPath); } catch (e) { k = true; }   // a failed check counts as found: the safe side
-            if (k !== this.killed) { this.killed = k; this.log.warn(k ? 'kill file found: Track+ off' : 'kill file gone'); }
+            if (k !== this.killed) { this.killed = k; this.log.warn(k ? 'kill file found: M Track off' : 'kill file gone'); }
         }), T.killPollMs);
-        this.log.info('Track+ engine started (data ' + this.dataDir + ')');
+        this.log.info('M Track engine started (data ' + this.dataDir + ')');
         this._schedule(0);
     }
 
@@ -117,8 +117,24 @@ class Engine extends EventEmitter {
                 break;
             }
             case 'statusEngineTemperature': { const x = D.engineTemps(v); t.set('coolant', x.coolant); t.set('oil', x.oil); break; }
-            case 'statusGearboxDrive': { const g = D.gearbox(v); if (g.stage !== null) t.set('stage', g.stage); if (g.gear !== null) t.set('gear', g.gear); break; }
-            case 'DataPowerTrain2': { const g = D.gearSelection(v); if (g) { t.set('stage', g.stage); t.set('gear', g.gear); } break; }
+            // The selector letter BMW shows (P R N D) is statusGearboxDrive's stage. DataPowerTrain2 is the engaged gear:
+            // at a standstill in D (Auto Hold, the gearbox's neutral at a stop) it reads N, and it used to overwrite D
+            // (first drive on the G21). It now fills in only what statusGearboxDrive does not send: the letter on cars
+            // that never send that, the gear number when that has none. Both readings show in Diagnostics.
+            case 'statusGearboxDrive': {
+                const g = D.gearbox(v);
+                t.set('gearBox', (g.stage || '-') + '/' + (g.gear === null ? '-' : g.gear));
+                if (g.stage !== null) { this.boxStage = true; t.set('stage', g.stage); }
+                if (g.gear !== null) { this.boxGear = true; t.set('gear', g.gear); }
+                break;
+            }
+            case 'DataPowerTrain2': {
+                const g = D.gearSelection(v);
+                t.set('gearSel', g ? g.stage + '/' + g.gear : null);
+                if (g && !this.boxStage) t.set('stage', g.stage);
+                if (g && !this.boxGear) t.set('gear', g.gear);
+                break;
+            }
             case 'dataDisplayGearbox': t.set('program', D.program(v)); break;
             case 'statusFESVehicleDynamicSwitchHMI': t.set('mode', D.driveMode(v)); break;
             case 'statusVehiclePartType': { const e = D.engineType(v); if (e) t.set('engine', e); break; }
@@ -151,7 +167,7 @@ class Engine extends EventEmitter {
                 if (num(n)) this.ccPrev = n;
                 break;
             }
-            case 'newCCMessage': this.ccSeen = true; this.ccNewAt = now; this.log.info('new Check Control message: Track+ gives way'); break;
+            case 'newCCMessage': this.ccSeen = true; this.ccNewAt = now; this.log.info('new Check Control message: M Track gives way'); break;
             default: break;
         }
         // a new rpm or speed while showing: draw it in the next tick (already at 30 a second)
@@ -324,7 +340,7 @@ class Engine extends EventEmitter {
         };
     }
     restore() { this.restoreOn = true; this.log.info('BMW display restored by the user'); this._tick(); }
-    resume() { this.restoreOn = false; this.log.info('Track+ resumed by the user'); this._tick(); }
+    resume() { this.restoreOn = false; this.log.info('M Track resumed by the user'); this._tick(); }
     testPattern(on) {
         if (on && !this._parked()) return 'The test pattern shows only while the car is parked';
         this.test = !!on;
@@ -340,7 +356,7 @@ class Engine extends EventEmitter {
      */
     watchdogTest() {
         if (!this._parked()) return 'The watchdog test runs only while the car is parked';
-        if (!this.decision.show) return 'Show Track+ first (SPORT, or Play demo)';
+        if (!this.decision.show) return 'Show M Track first (SPORT, or Play demo)';
         if (this.get('watchdog') === false) return 'Turn the renderer watchdog on first';
         this.wdPauseUntil = this.now() + 4000;
         this.log.info('watchdog test: re-arming paused for 4 s');

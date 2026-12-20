@@ -2,7 +2,7 @@
 /**
  * fake_cluster_render.js - a stand-in for cluster-render (robertnisipeanu/idrive-apps, PROTOCOL.md v1) on a Unix
  * socket, for the emulator. Not the real service: it keeps what clients send and tells a viewer (the browser
- * page) what to draw. It models what Track+ depends on:
+ * page) what to draw. It models what M Track depends on:
  *
  *   - framing (u32 length LE | u8 type | body), ops: hello, asset + F frames, font, layer (effect, text), set,
  *     uniform (arrays too), bind, value, link, animate, stop, drop, status, cutout

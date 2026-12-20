@@ -1,8 +1,8 @@
 'use strict';
 /**
- * tp_guard.js - whether Track+ may cover BMW's cluster right now. Pure decisions, Node 8; every time is passed in.
+ * tp_guard.js - whether M Track may cover BMW's cluster right now. Pure decisions, Node 8; every time is passed in.
  *
- *   blocker(s, now)          the first reason Track+ must not show ('' when nothing blocks), in priority order
+ *   blocker(s, now)          the first reason M Track must not show ('' when nothing blocks), in priority order
  *   Supervisor               adds the show hold (every condition true for TIMING.showHoldMs) and remembers why
  *   createErrorGuard(o)      wraps callbacks: a throw is logged and counted, never rethrown (on the car an
  *                            uncaught exception exits the app, and the platform wipes or uninstalls it)
@@ -17,12 +17,12 @@ const num = (v) => typeof v === 'number' && isFinite(v);
 const REASONS = {
     '': 'Showing',
     hold: 'Showing in a moment',
-    off: 'Track+ is switched off',
+    off: 'M Track is switched off',
     kill: 'Off: the DISABLE file is in the app\'s data folder',
-    tripped: 'Stopped after repeated errors: switch Track+ off and on',
+    tripped: 'Stopped after repeated errors: switch M Track off and on',
     starting: 'Connecting to the cluster renderer',
     renderer: 'cluster-render is not available: install it from robertnisipeanu/idrive-apps (0.9.0 or newer)',
-    quarantine: 'The cluster renderer has paused Track+ until the next drive',
+    quarantine: 'The cluster renderer has paused M Track until the next drive',
     layerError: 'The cluster refused part of the theme',
     restore: 'BMW display restored (until you resume or change mode)',
     cc: 'A Check Control message: BMW\'s display has priority',

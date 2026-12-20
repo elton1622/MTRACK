@@ -1,6 +1,6 @@
 'use strict';
 /**
- * Track+ by Prowebio - an M Track-inspired cluster theme for BMW iDrive 7 (MGU + KOMBI4), drawn on the
+ * M Track by markwwd - a cluster theme for BMW iDrive 7 (MGU + KOMBI4) in the layout of the M cluster, drawn on the
  * instrument cluster's 1920 x 720 panel through cluster-render, with its settings on the centre screen.
  *
  * The platform starts the app with the car (app.json "autostart"): background() starts the engine without any
@@ -27,7 +27,7 @@ function startEngine(bg) {
         process.on('exit', () => { try { eng.stop(); } catch (e) { /* exiting anyway */ } });
         return eng;
     } catch (e) {
-        bg.log.error('Track+ failed to start: ' + (e && e.stack || e));
+        bg.log.error('M Track failed to start: ' + (e && e.stack || e));
         return null;
     }
 }
@@ -44,7 +44,7 @@ mgu.run({
             page.start();
             if (emuFeed && eng) emuFeed.attach({ engine: eng, settings: ctx.settings, page });
         } catch (e) {
-            ctx.log.error('Track+ page failed: ' + (e && e.stack || e));
+            ctx.log.error('M Track page failed: ' + (e && e.stack || e));
         }
     },
 });

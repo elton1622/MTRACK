@@ -1,6 +1,6 @@
 'use strict';
 /**
- * tp_shaders.js - Track+'s fragment shaders, GLSL ES 1.00 with cluster-render's own vertex shader
+ * tp_shaders.js - M Track's fragment shaders, GLSL ES 1.00 with cluster-render's own vertex shader
  * (v_uv: 0,0 at the layer's top-left). Node 8.
  *
  * Kept well inside what KOMBIs were seen to take (docs/RESEARCH.md): at most 2 texture reads a pixel, loops
@@ -34,13 +34,16 @@ const HEAD = [
  * and the tyre symbol of the side blocks (u_lines: x0, x1, y, alpha; u_ring: cx, cy, r, alpha).
  */
 function background() {
-    const W = C.WING, SU = C.PANELS.setup;
+    const W = C.WING, SU = C.PANELS.setup, ZL = G.zoomOf('left') || { k: 1, cx: 0, cy: 0 }, ZR = G.zoomOf('right') || ZL;
+    const PUMP = [C.PANELS.strip.rangeX - 28, C.PANELS.strip.baseline - 23];      // the range's pump, top left
     return HEAD + `
 uniform vec3 u_base;
 uniform vec3 u_line;
 uniform vec4 u_gearWin;
 uniform vec4 u_badgeWin;
 uniform vec4 u_holdWin;
+uniform vec4 u_parkWin;
+uniform vec4 u_fade;
 uniform float u_strip;
 uniform vec4 u_lines[3];
 uniform vec4 u_ring;
@@ -51,14 +54,19 @@ uniform sampler2D u_panel;
 float edge(float d) { return 1.0 - smoothstep(-0.55, 0.55, d); }
 float box(vec2 p, vec2 h) { return edge(max(abs(p.x) - h.x, abs(p.y) - h.y)); }
 // a window onto the KOMBI's own drawing under the panel (x, y, w, h; w 0: closed): 0 inside, 1 outside, the edge
-// fading over 10 px so Track+'s black level meets the car's black with no seam
-float win(vec2 p, vec4 r) {
+// fading over f px (0: a hard edge) so M Track's black level meets the car's black with no seam
+float win(vec2 p, vec4 r, float f) {
     if (r.z <= 0.0) return 1.0;
     vec2 q = max(r.xy - p, p - r.xy - r.zw);
-    return smoothstep(-10.0, 0.0, max(q.x, q.y));
+    float d = max(q.x, q.y);
+    return f > 0.0 ? smoothstep(-f, 0.0, d) : step(0.0, d);
 }
 void main() {
-    vec2 p = u_rect.xy + v_uv * u_rect.zw;
+    // pp: the panel; p: the design point the side blocks are drawn at (C.ZOOM: the left half grows about the left
+    // side's point, the right half about its mirror image); the windows and the bottom row stay panel places
+    vec2 pp = u_rect.xy + v_uv * u_rect.zw;
+    vec2 zc = pp.x < 960.0 ? vec2(${f(ZL.cx)}, ${f(ZL.cy)}) : vec2(${f(ZR.cx)}, ${f(ZR.cy)});
+    vec2 p = zc + (pp - zc) * ${f(1 / ZL.k)};
     vec3 col = u_base;
     // The wings curve in towards the instruments at the lower corners.
     float x = min(p.x, 1920.0 - p.x);
@@ -116,12 +124,16 @@ void main() {
             col = mix(col, u_line, l.w * box(p - vec2((l.x + l.y) * 0.5, l.z), vec2((l.y - l.x) * 0.5, 0.9)));
         }
     }
+    // the range's pump in the bottom row (a panel place: the atlas's pump, and an arrow), beside the range figures
+    vec2 rq = pp - vec2(${f(PUMP[0])}, ${f(PUMP[1])});
+    if (rq.x > -1.0 && rq.x < 24.0 && rq.y > -1.0 && rq.y < 27.0) { uv = rq * ${f(1.08 / 0.96)} + vec2(74.0, 223.0); paint = vec3(0.98); }
+    float arrow = edge(max(max(${f(PUMP[0] - 11)} - pp.x, pp.x - ${f(PUMP[0] - 3)}), abs(pp.y - ${f(PUMP[1] + 16)}) - (${f(PUMP[0] - 3)} - pp.x) * 0.625));
+    arrow = max(arrow, box(pp - vec2(${f(PUMP[0] - 12.5)}, ${f(PUMP[1] + 16)}), vec2(2.5, 1.5)));
+    col = mix(col, vec3(0.98), arrow);
     col = mix(col, paint, texture2D(u_panel, uv / vec2(192.0, 256.0)).r);
-    float a = 1.0;
-    if (u_gearWin.z > 0.0 && p.x >= u_gearWin.x && p.x < u_gearWin.x + u_gearWin.z && p.y >= u_gearWin.y && p.y < u_gearWin.y + u_gearWin.w) a = 0.0;
-    // the car's own badge, and BMW's Auto Hold and parking brake indicators, show through (Track+ draws none of them)
-    a *= win(p, u_badgeWin) * win(p, u_holdWin);
-    if (u_strip < 0.5 && p.y >= ${f(C.CAR.stripY)}) a = 0.0;
+    // BMW's gear letter, the car's own badge, BMW's AUTO H and (P) show through (M Track draws none of them)
+    float a = win(pp, u_gearWin, u_fade.x) * win(pp, u_badgeWin, u_fade.y) * win(pp, u_holdWin, u_fade.z) * win(pp, u_parkWin, u_fade.w);
+    if (u_strip < 0.5 && pp.y >= ${f(C.CAR.stripY)}) a = 0.0;
     gl_FragColor = vec4(col * u_bright, a * u_alive);
 }
 `;
@@ -345,6 +357,7 @@ void main() {
  * gauge into the fuel coordinate frame for all maths except the text.
  */
 function gauge() {
+    const stripY = G.toDesign(G.zoomOf('left'), 0, C.CAR.stripY)[1];   // BMW's bottom row, in the dials' design coordinates
     const gc = C.GAUGE;
     // Keep contrast behind the numbers when a red needle passes their baseline.
     const masks = gc.labels.fuel.map((v, i) => {
@@ -389,7 +402,7 @@ void main() {
     // The amber sweep is very small near empty. Keep the pump visible in reserve.
     if (u_zone.w > 0.5 && p.x < 148.0 && p.y > 588.0) printCol = u_warn;
 
-    if (u_value >= 0.0 && p.y < ${f(C.CAR.stripY)}) {
+    if (u_value >= 0.0 && p.y < ${f(stripY)}) {
         vec2 d = p - u_ptr.xy;
         float along = dot(d, u_ptr.zw);
         float side = dot(d, u_norm);
@@ -411,7 +424,7 @@ void main() {
         acc = over(acc, mix(crimson, vec3(1.0, 0.20, 0.34), 1.0 - smoothstep(0.0, h, dist)), blade);
     }
     acc *= ${masks.join(' * ')};
-    float visible = u_strip > 0.5 || p.y < ${f(C.CAR.stripY)} ? 1.0 : 0.0;
+    float visible = u_strip > 0.5 || p.y < ${f(stripY)} ? 1.0 : 0.0;
     acc = over(acc, printCol, ink * visible);
     gl_FragColor = vec4(acc.rgb / max(acc.a, 0.001) * u_bright, clamp(acc.a, 0.0, 1.0) * u_alive);
 }

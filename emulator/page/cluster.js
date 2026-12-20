@@ -260,14 +260,18 @@
         arcGauge(330, 360, 250, d.speed, 260, 'km/h', 'km/h', 13);
         arcGauge(1590, 360, 250, d.rpm, 6000, 'rpm', '1/min x1000', 6);
         // the car's own badge (a G21 with the M Sport cluster draws its M mark here): a neutral stand-in, not BMW's art
-        ctx.fillStyle = '#000'; ctx.fillRect(840, 60, 250, 110);      // black around it, as on the car
-        ctx.fillStyle = '#3a3f48'; ctx.fillRect(945, 106, 80, 26);
-        ctx.fillStyle = '#d6dae0'; ctx.font = '600 15px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('CAR BADGE', 985, 125);
+        // (at the place measured on the G21: x 912-1005, y 85-119)
+        ctx.fillStyle = '#000'; ctx.fillRect(840, 50, 250, 110);      // black around it, as on the car
+        ctx.fillStyle = '#3a3f48'; ctx.fillRect(912, 85, 93, 34);
+        ctx.fillStyle = '#d6dae0'; ctx.font = '600 15px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('CAR BADGE', 958, 108);
         // BMW's Auto Hold indicator (green AUTO H over a (P)) at the top right, on black, as on the G21
+        // (at the places measured on the G21: AUTO H x 1777-1874, y 175-202; the (P) x 1840-1906, y 214-258; between
+        // them BMW's rev-counter rim, x 1764-1819, y 205-269, which the windows must keep covered)
         ctx.fillStyle = '#000'; ctx.fillRect(1740, 130, 180, 160);
-        ctx.fillStyle = '#3ddc4a'; ctx.font = '700 26px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('AUTO H', 1839, 214);
-        ctx.strokeStyle = '#3ddc4a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(1864, 240, 17, 0, Math.PI * 2); ctx.stroke();
-        ctx.font = '700 22px sans-serif'; ctx.fillText('P', 1864, 248);
+        ctx.fillStyle = '#3ddc4a'; ctx.font = '700 30px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('AUTO H', 1825, 202);
+        ctx.strokeStyle = '#3ddc4a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(1873, 236, 20, 0, Math.PI * 2); ctx.stroke();
+        ctx.font = '700 26px sans-serif'; ctx.fillText('P', 1873, 246);
+        ctx.strokeStyle = '#d8dce4'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(1768, 207); ctx.lineTo(1815, 268); ctx.stroke();
         // the map area (slot 0x100), drawn by BMW
         ctx.fillStyle = '#0c1a2c'; ctx.fillRect(700, 170, 520, 360);
         ctx.fillStyle = '#284a6e'; ctx.font = '22px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('BMW map / assist view', 960, 360);
@@ -332,7 +336,7 @@
         ];
         el.innerHTML = items.map((i) => '<span class="chip ' + i[1] + '">' + i[0] + '</span>').join('');
         const why = document.getElementById('why');
-        why.textContent = app ? 'Track+: ' + app.text + (app.bc ? '  |  BC: ' + (app.bc.mode || '') + ' ' + (app.bc.page || '') + ' (' + app.bc.clicks + ' clicks)' : '') +
+        why.textContent = app ? 'M Track: ' + app.text + (app.bc ? '  |  BC: ' + (app.bc.mode || '') + ' ' + (app.bc.page || '') + ' (' + app.bc.clicks + ' clicks)' : '') +
             (app.renderer && app.renderer.layerError ? '  |  ' + app.renderer.layerError : '') : '';
     }
     let logText = '';

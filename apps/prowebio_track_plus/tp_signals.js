@@ -1,6 +1,6 @@
 'use strict';
 /**
- * tp_signals.js - Track+'s read-only subscriptions to the car (SOME/IP, through the MGU App Kit's signals.js).
+ * tp_signals.js - M Track's read-only subscriptions to the car (SOME/IP, through the MGU App Kit's signals.js).
  * Node 8.
  *
  * Nothing here writes to the car: every interface is subscribed (notifications) or read (getters). The BC

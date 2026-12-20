@@ -147,20 +147,48 @@ module.exports = {
         const n = v.uniforms.fuel.u_norm, e = Geo.gaugePoint(0, -1);
         assert.ok((e[0] - fp[0]) * n[0] + (e[1] - fp[1]) * n[1] > 0, 'the fill side is the empty side');
     },
-    'view: no badge of Track+\'s own; the car\'s badge shows through a window nothing else covers'() {
+    'view: no badge of M Track\'s own; the car\'s badge shows through a window nothing else covers'() {
         const bw = C.CAR.badgeWindow, v = build(T0);
-        assert.deepStrictEqual(v.uniforms.bg.u_badgeWin, [bw.x, bw.y, bw.w, bw.h]);
+        // panel places: the background works in panel coordinates and keeps the windows where BMW draws
+        const onPanel = (u) => u;
+        assert.deepStrictEqual(onPanel(v.uniforms.bg.u_badgeWin), [bw.x, bw.y, bw.w, bw.h]);
         assert.deepStrictEqual(build(T0, { carBadge: false }).uniforms.bg.u_badgeWin, [0, 0, 0, 0]);
-        assert.deepStrictEqual(build(T0, { badgeWindowX: 920, badgeWindowY: 120 }).uniforms.bg.u_badgeWin.slice(0, 2), [920, 120]);
+        assert.deepStrictEqual(onPanel(build(T0, { badgeWindowX: 920, badgeWindowY: 120 }).uniforms.bg.u_badgeWin).slice(0, 2), [920, 120]);
+        // the badge as the G21 shows it (photo of BMW's own display: x 912-1000, y 85-114; under M Track: x 918-1005,
+        // y 93-119) wholly inside the open part of the window, clear of its fading edge
+        const f = bw.fade;
+        assert.ok(bw.x + f <= 912 && bw.x + bw.w - f >= 1005 && bw.y + f <= 85 && bw.y + bw.h - f >= 119, 'the whole badge open');
+        assert.ok(bw.y + bw.h <= 136, 'BMW\'s map frame under the badge kept covered');
         const win = { x: bw.x, y: bw.y, w: bw.w, h: bw.h };
-        V.EFFECTS.forEach((e) => { if (e.name !== 'bg') assert.ok(!overlap(e.rect, win), e.name + ' covers the car\'s badge'); });
-        V.TEXTS.forEach((t) => assert.ok(!overlap({ x: t.rect.x, y: t.baseline - t.cap, w: t.rect.w, h: t.cap }, win), t.name + ' covers the car\'s badge'));
+        V.EFFECTS.forEach((e) => { if (e.name !== 'bg') assert.ok(!overlap(e.place, win), e.name + ' covers the car\'s badge'); });
+        V.TEXTS.forEach((t) => {
+            const z = Geo.zoomOf(t.zoom), k = z ? z.k : 1, top = Geo.toPanel(z, 0, t.baseline)[1] - t.cap * k;
+            assert.ok(!overlap({ x: t.place.x, y: top, w: t.place.w, h: t.cap * k }, win), t.name + ' covers the car\'s badge');
+        });
         // the art atlas carries no badge any more (its top left was the drawn M3)
         const panel = S.panelSheet();
         let ink = 0;
         for (let y = 0; y < 40; y++) for (let x = 0; x < 134; x++) ink += panel.data[y * panel.w + x];
         assert.strictEqual(ink, 0, 'no badge in the atlas');
         assert.ok(!/0\.17, 0\.74, 1\.0|vec3\(1\.0, 0\.10, 0\.14\)/.test(SH.background()), 'no stripe colours in the background');
+    },
+    'size: drawn larger (C.ZOOM), the side blocks keep clear of the brackets and the dials of BMW\'s bottom row'() {
+        const zc = Geo.zoomOf('centre'), zl = Geo.zoomOf('left'), zr = Geo.zoomOf('right');
+        const outerAt = (yPanel, side) => { const d = Geo.toDesign(zc, 0, yPanel)[1]; return Geo.toPanel(zc, Geo.mirrorX(Geo.bracketOuterX(d), side), d)[0]; };
+        // the overview's icon column (right) and the tyre block's right edge (left), at their rows, on the panel
+        const SU = C.PANELS.setup;
+        for (let y = SU.top + 17; y <= SU.top + 4 * SU.rowH; y += 4) {
+            const p = Geo.toPanel(zr, SU.iconX - 19, y);
+            assert.ok(p[0] - outerAt(p[1], 1) >= 10, 'overview icons ' + (p[0] - outerAt(p[1], 1)).toFixed(1) + ' px from the right bracket at y ' + p[1].toFixed(0));
+        }
+        V.TEXTS.filter((t) => t.zoom === 'left' && /^[pt](FL|FR|RL|RR)$/.test(t.name)).forEach((t) => {
+            const top = Geo.toPanel(zl, 0, t.baseline - t.cap)[1], bot = Geo.toPanel(zl, 0, t.baseline)[1];
+            const right = Geo.toPanel(zl, t.x + F.width(F[t.face], '2.6', t.cap, 0) / (t.align === 'center' ? 2 : 1), 0)[0];
+            [top, bot].forEach((y) => assert.ok(outerAt(y, -1) - right >= 10, t.name + ' clear of the left bracket'));
+        });
+        // the dials' feet stay above BMW's bottom row, drawn larger
+        const foot = Geo.toPanel(zl, C.GAUGE.foot.base[0], C.GAUGE.foot.base[1])[1];
+        assert.ok(foot <= C.CAR.stripY - 4, 'the dials\' feet at y ' + foot.toFixed(1));
     },
     'wings: every level bar of the drive overview sits inside the right wing, clear of its edge'() {
         const SU = C.PANELS.setup;
@@ -197,20 +225,27 @@ module.exports = {
         C.GAUGE.bottom.forEach((q, i) => { if (i) assert.ok(Math.abs(q[0] - C.GAUGE.bottom[i - 1][0]) > 2, 'no vertical step at ' + q); });
         assert.deepStrictEqual(C.GAUGE.bottom.slice(-2), [Ft.apex, Ft.base]);
     },
-    'view: BMW\'s Auto Hold and parking brake show through a window nothing of Track+\'s covers'() {
-        const hw = C.CAR.holdWindow, v = build(T0);
-        assert.deepStrictEqual(v.uniforms.bg.u_holdWin, [hw.x, hw.y, hw.w, hw.h]);
-        assert.deepStrictEqual(build(T0, { carHold: false }).uniforms.bg.u_holdWin, [0, 0, 0, 0]);
-        // the G21 photos: the red (P) at x 1834-1895, y 220-260, AUTO H at about x 1783-1895, y 188-216, fully open
-        // (10 px inside the fading edge); the rev-counter rim (about x 1749) kept covered
-        const open = (x, y) => x >= hw.x + 10 && x <= hw.x + hw.w - 10 && y >= hw.y + 10 && y <= hw.y + hw.h - 10;
-        [[1834, 220], [1895, 260], [1783, 188], [1895, 216]].forEach((q) => assert.ok(open(q[0], q[1]) || q[0] > 1906, 'open at ' + q));
-        assert.ok(hw.x > 1749, 'clear of BMW\'s rim');
-        const win = { x: hw.x, y: hw.y, w: hw.w, h: hw.h };
-        V.EFFECTS.forEach((e) => { if (e.name !== 'bg') assert.ok(!overlap(e.rect, win), e.name + ' covers BMW\'s Auto Hold'); });
-        V.TEXTS.forEach((t) => assert.ok(!overlap({ x: t.rect.x, y: t.baseline - t.cap, w: t.rect.w, h: t.cap }, win), t.name + ' covers BMW\'s Auto Hold'));
-        // outside the right wing
-        for (let y = hw.y; y <= hw.y + hw.h; y += 5) assert.ok(Geo.wingDistance(hw.x, y) > 0, 'window outside the wing at y ' + y);
+    'view: BMW\'s Auto Hold and parking brake show through a window nothing of M Track\'s covers'() {
+        const hw = C.CAR.holdWindow, pw = C.CAR.parkWindow, v = build(T0);
+        const onPanel = (u) => u;
+        assert.deepStrictEqual(onPanel(v.uniforms.bg.u_holdWin), [hw.x, hw.y, hw.w, hw.h]);
+        assert.deepStrictEqual(onPanel(v.uniforms.bg.u_parkWin), [pw.x, pw.y, pw.w, pw.h]);
+        const off = build(T0, { carHold: false }).uniforms.bg;
+        assert.deepStrictEqual([off.u_holdWin, off.u_parkWin], [[0, 0, 0, 0], [0, 0, 0, 0]]);
+        // the G21 photos, fitted to M Track's elements: AUTO H x 1777-1874, y 175-202 and the (P) x 1840-1906,
+        // y 214-258 wholly open (inside the fading edges); BMW's rev-counter rim x 1764-1819, y 205-269 in neither
+        const inOpen = (r, w) => r[0] >= w.x + w.fade && r[2] <= w.x + w.w - w.fade && r[1] >= w.y + w.fade && r[3] <= w.y + w.h - w.fade;
+        assert.ok(inOpen([1777, 175, 1874, 202], hw), 'AUTO H open');
+        assert.ok(inOpen([1840, 214, 1906, 258], pw), 'the (P) open');
+        const rim = { x: 1764, y: 205, w: 55, h: 64 };
+        [hw, pw].forEach((w) => assert.ok(!(rim.x < w.x + w.w && rim.x + rim.w > w.x && rim.y < w.y + w.h && rim.y + rim.h > w.y), 'BMW\'s rim covered'));
+        [hw, pw].forEach((w) => {
+            const win = { x: w.x, y: w.y, w: w.w, h: w.h };
+            V.EFFECTS.forEach((e) => { if (e.name !== 'bg') assert.ok(!overlap(e.place, win), e.name + ' covers BMW\'s Auto Hold'); });
+            V.TEXTS.forEach((t) => assert.ok(!overlap(t.place, win), t.name + ' covers BMW\'s Auto Hold'));
+            // outside the right wing as it is drawn on the panel (the right side's zoom)
+            for (let y = w.y; y <= w.y + w.h; y += 5) { const d = Geo.toDesign(Geo.zoomOf('right'), w.x, y); assert.ok(Geo.wingDistance(d[0], d[1]) > 0, 'window outside the wing at y ' + y); }
+        });
     },
     'view: BMW strip mode opens the strip and hides our row'() {
         const v = build(T0, { strip: 'bmw' });
@@ -231,20 +266,21 @@ module.exports = {
         assert.ok(n.texts.r1Value.color[0] < d.texts.r1Value.color[0]);
     },
     'layout: layers inside the panel, under the hood line, clear of BMW gear window and seat-belt light'() {
+        // where the layers land on the panel (C.ZOOM), not their design rects
         const gw = C.CAR.gearWindow, belt = { x: C.CAR.belt[0], y: C.CAR.belt[1], w: C.CAR.belt[2] - C.CAR.belt[0], h: C.CAR.belt[3] - C.CAR.belt[1] };
         V.EFFECTS.forEach((e) => {
-            assert.ok(inside(e.rect), e.name);
-            if (e.name !== 'bg') assert.ok(!overlap(e.rect, gw), e.name + ' covers BMW\'s gear letter');
+            assert.ok(inside(e.place), e.name + ' ' + JSON.stringify(e.place));
+            if (e.name !== 'bg') assert.ok(!overlap(e.place, gw), e.name + ' covers BMW\'s gear letter');
         });
         V.TEXTS.forEach((t) => {
-            assert.ok(inside(t.rect), t.name);
-            assert.ok(!overlap(t.rect, gw), t.name + ' covers BMW\'s gear letter');
-            // the glyphs themselves (cap height above the baseline) under the hood line
-            const glyphTop = t.baseline - t.cap - 4;
-            [t.rect.x, t.rect.x + t.rect.w].forEach((x) => assert.ok(glyphTop >= Geo.hoodY(Math.max(0, Math.min(1920, x))), t.name + ' under the hood at x ' + x));
+            assert.ok(inside(t.place), t.name + ' ' + JSON.stringify(t.place));
+            assert.ok(!overlap(t.place, gw), t.name + ' covers BMW\'s gear letter');
+            // the glyphs themselves (cap height above the baseline) under the hood line, on the panel
+            const z = Geo.zoomOf(t.zoom), k = z ? z.k : 1, glyphTop = Geo.toPanel(z, 0, t.baseline)[1] - t.cap * k - 4;
+            [t.place.x, t.place.x + t.place.w].forEach((x) => assert.ok(glyphTop >= Geo.hoodY(Math.max(0, Math.min(1920, x))), t.name + ' under the hood at x ' + x));
         });
         ['clock', 'temp', 'range'].forEach((n) => {
-            const t = V.TEXT[n], w = F.width(F.num, n === 'clock' ? '00:00' : n === 'range' ? '1000' : '+12.5', t.cap, t.spacing);
+            const t = V.TEXT[n], w = F.width(F[t.face], n === 'clock' ? '00:00' : n === 'range' ? '1000' : '+12.5', t.cap, t.spacing);
             assert.ok(!overlap({ x: t.x, y: t.baseline - t.cap, w, h: t.cap }, belt), n + ' under the seat-belt light');
             assert.ok(!overlap({ x: t.x, y: t.baseline - t.cap, w: w + 50, h: t.cap }, gw), n + ' over BMW\'s gear letter');
         });
@@ -326,14 +362,17 @@ module.exports = {
     'dials: both textures contain mirrored fill below the print without leaking into the range row'() {
         const left = S.gaugeSheet('fuel'), right = S.gaugeSheet('oil');
         const w = left.rect.w, h = left.rect.h, size = w * h;
-        const strip = (C.CAR.stripY - left.rect.y) * w;
+        // the dials end above BMW's bottom row (drawn larger, C.ZOOM, they still do); the range's pump is the
+        // background's, a panel place beside the range figures
+        const strip = Math.min(h, Math.ceil(Geo.toDesign(Geo.zoomOf('left'), 0, C.CAR.stripY)[1] - left.rect.y)) * w;
         [left, right].forEach((dial) => {
             assert.strictEqual(dial.sheet.h, 2 * h);
             assert.ok(dial.sheet.data.slice(size, size + strip).some((v) => v > 200));
             assert.ok(!dial.sheet.data.slice(size + strip).some(Boolean));
+            assert.ok(!dial.sheet.data.slice(strip, size).some(Boolean), 'no print in the bottom row');
         });
-        assert.ok(!right.sheet.data.slice(strip, size).some(Boolean));
-        assert.ok(left.sheet.data.slice(strip, size).some(Boolean), 'range pump');
+        const pump = [C.PANELS.strip.rangeX - 28, C.PANELS.strip.baseline - 23];
+        assert.ok(SH.background().indexOf('vec2(' + pump[0].toFixed(5) + ', ' + pump[1].toFixed(5) + ')') > 0, 'the background draws the range\'s pump');
         for (let y = size; y < 2 * size; y += w) for (let x = 0; x < w; x++) {
             assert.strictEqual(left.sheet.data[y + x], right.sheet.data[y + w - 1 - x]);
         }

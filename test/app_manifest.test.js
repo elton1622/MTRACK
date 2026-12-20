@@ -23,10 +23,10 @@ function jsFiles() { return fs.readdirSync(APP).filter((f) => /^(tp_.*|main)\.js
 module.exports = {
     'identity: id, version, logging id, vendor'() {
         assert.strictEqual(app.id, 'prowebio_track_plus');
-        assert.strictEqual(app.title, 'Track+');
-        assert.strictEqual(app.version, '0.1.4');
+        assert.strictEqual(app.title, 'M Track');
+        assert.strictEqual(app.version, '0.2.0');
         assert.ok(/^[A-Z0-9]{4}$/.test(app.loggingId));
-        assert.strictEqual(app.vendor, 'Prowebio');
+        assert.strictEqual(app.vendor, 'markwwd');
         assert.strictEqual(app.autostart, true);
     },
     'signals in app.json are exactly what tp_signals subscribes, with proven flags'() {
@@ -38,7 +38,7 @@ module.exports = {
         Object.keys(app.signals).forEach((i) => Object.keys(app.signals[i]).filter((f) => f[0] !== '_').forEach((f) => {
             assert.ok(PROVEN[f], 'no proven flag for ' + f);
             assert.strictEqual(app.signals[i][f], PROVEN[f], f);
-            assert.ok(app.signals[i][f].indexOf('w') < 0, 'Track+ never writes: ' + f);
+            assert.ok(app.signals[i][f].indexOf('w') < 0, 'M Track never writes: ' + f);
         }));
     },
     'settings: unique keys, defaults valid for their type'() {

@@ -1,8 +1,8 @@
-# Track+ (`prowebio_track_plus`) 0.1.4
+# M Track (`prowebio_track_plus`) 0.2.0
 
-<img src="icon.png" width="72" align="left" alt="Track+ icon">
+<img src="icon.png" width="72" align="left" alt="M Track icon">
 
-An M Track-inspired digital cluster for BMW iDrive 7 (MGU, KOMBI4) by Prowebio. It draws on the instrument
+A digital cluster for BMW iDrive 7 (MGU, KOMBI4) in the layout of the M cluster, by markwwd. It draws on the instrument
 cluster's whole 1920 × 720 panel through **cluster-render**, with its settings on the centre screen.
 
 **Not yet run on a car.** Do the parked test in [docs/VERIFICATION.md](../../docs/VERIFICATION.md) first.
@@ -11,19 +11,19 @@ cluster's whole 1920 × 720 panel through **cluster-render**, with its settings 
 
 - iDrive 7 (MGU) with the live-cockpit cluster; built for a G21 320d (diesel), works for petrol engines too.
 - cluster-render 0.9.0 or newer (Store source `robertnisipeanu/idrive-apps`).
-- The kit's GPU renderer `idrive7-renderd` (installed by the Store with Track+). Optional: the Controller gate
-  `mgu-inputgate` for the iDrive knob on Track+'s own pages.
+- The kit's GPU renderer `idrive7-renderd` (installed by the Store with M Track). Optional: the Controller gate
+  `mgu-inputgate` for the iDrive knob on M Track's own pages.
 
 ## Pages
 
 | Page | |
 |---|---|
-| Home | what the cluster shows now and why; Track+ ON/OFF; BMW display now / Resume; Play demo (parked); live preview |
+| Home | what the cluster shows now and why; M Track ON/OFF; BMW display now / Resume; Play demo (parked); live preview |
 | Theme preview | a larger live preview; demo; test pattern; BC page |
-| Appearance | colours (Track, Silver, Amber), brightness, night dimming, black level, rev bracket fill, scale numerals, driving mode at the top, mph line, speed calibration, bottom row (Track+ or BMW's), BMW gear letter position, 24-hour clock, tank size |
+| Appearance | colours (Track, Silver, Amber), brightness, night dimming, black level, rev bracket fill, scale numerals, driving mode at the top, mph line, speed calibration, bottom row (M Track or BMW's), BMW gear letter position, 24-hour clock, tank size |
 | RPM | engine (auto / diesel / petrol), scale maximum, redline, amber band, cold-engine indication, cold limit, warm temperature |
 | Shift lights | on/off, first light, shift point, flash, gear flash, colours, light-up lead |
-| BC widgets | BC button (Track+ panel / BMW's BC peek / off), peek time, pages, left block (tyres or two readouts), readouts; the BC signal's status |
+| BC widgets | BC button (M Track panel / BMW's BC peek / off), peek time, pages, left block (tyres or two readouts), readouts; the BC signal's status |
 | Driving modes | follow the driving mode; ECO PRO, COMFORT, SPORT, SPORT INDIVIDUAL, SPORT+, ADAPTIVE; no-signal fallback |
 | Diagnostics | the decision, the renderer, every signal, Check Control rule, speed timeout, watchdog, instant switching; test pattern, BMW display now, watchdog test |
 | About | version, safety, credits |

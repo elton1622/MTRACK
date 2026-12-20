@@ -1,6 +1,6 @@
 'use strict';
 /**
- * tp_bc.js - the BC (on-board computer) button and pages. Pure, Node 8, read-only by design: Track+ only
+ * tp_bc.js - the BC (on-board computer) button and pages. Pure, Node 8, read-only by design: M Track only
  * watches what the car reports about the button; the factory button keeps doing what it does.
  *
  * Two independent sources, either one is enough:
@@ -59,7 +59,7 @@ class BcButton {
     available() { return this.stalkSeen || this.selSeen; }
 }
 
-/** The Track+ BC panel's pages. */
+/** The M Track BC panel's pages. */
 const PAGES = {
     trip: { title: 'TRIP AVERAGE', sub: 'SINCE RESET', rows: ['consumption', 'avgSpeed'] },
     range: { title: 'RANGE', sub: 'TANK', rows: ['range', 'fuelL'] },
@@ -83,7 +83,7 @@ class BcPages {
     count() { return this.list.length; }
 }
 
-/** Native BC peek: Track+ steps aside for a while after each click, so BMW's own BC card shows. */
+/** Native BC peek: M Track steps aside for a while after each click, so BMW's own BC card shows. */
 class Peek {
     constructor() { this.until = 0; }
     press(now, ms) { this.until = now + ms; }

@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Bake Track+'s signed-distance-field glyph atlases.
+"""Bake M Track's signed-distance-field glyph atlases.
 
     python3 tools/bake_font.py            # writes apps/prowebio_track_plus/tp_font_num.js and tp_font_lbl.js
 
 The car never rasterises fonts. Here, at build time on the developer's machine, each glyph is drawn large,
 turned into a signed distance field (0.5 on the outline, `sdf` atlas px either side) and packed into one R8
 atlas per face. The table uses cluster-render's font format (PROTOCOL.md "Text"):
-`code -> [x, y, w, h, left, top, advance]` in atlas px, `line` the line height. Text layers and Track+'s own
+`code -> [x, y, w, h, left, top, advance]` in atlas px, `line` the line height. Text layers and M Track's own
 digit shader both read it.
 
 Source faces: Saira (variable, at weight 700 / width 125) and Saira Semi Condensed Regular, SIL Open Font

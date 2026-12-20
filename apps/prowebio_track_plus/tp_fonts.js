@@ -1,6 +1,6 @@
 'use strict';
 /**
- * tp_fonts.js - Track+'s two distance-field faces (tools/bake_font.py): measuring, layout, and the glyph table
+ * tp_fonts.js - M Track's two distance-field faces (tools/bake_font.py): measuring, layout, and the glyph table
  * in cluster-render's font format. Node 8.
  *
  *   const F = require('./tp_fonts');
@@ -23,7 +23,7 @@ function prepare(f) {
     };
     // cluster-render takes whole atlas pixels only (`code:x,y,w,h,left,top,advance`, `first,second:amount`, all
     // integers: anything else refuses the font, and with it every text layer). Round the baked metrics once, here, so
-    // the service and Track+'s own layout (widths, glyph cells, sheets) measure the same: under half an atlas pixel a
+    // the service and M Track's own layout (widths, glyph cells, sheets) measure the same: under half an atlas pixel a
     // glyph, a fraction of a screen pixel at the sizes the theme draws.
     Object.keys(f.glyphs).forEach((c) => { f.glyphs[c] = f.glyphs[c].map((v) => Math.round(v)); });
     f.kern = Object.create(null);

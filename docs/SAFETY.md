@@ -1,20 +1,20 @@
 # Safety
 
-Track+ draws over BMW's speedometer and tachometer. It is designed so that BMW's own display comes back whenever
+M Track draws over BMW's speedometer and tachometer. It is designed so that BMW's own display comes back whenever
 it should, and never shows numbers it does not have.
 
 ## What stays BMW's, always
 
-- **Warning lights (telltales)** are drawn by the KOMBI *above* the panel Track+ draws on (cluster-render.conf:
+- **Warning lights (telltales)** are drawn by the KOMBI *above* the panel M Track draws on (cluster-render.conf:
   "over the gauges and under the telltales (VERIFIED on the car)").
-- **Warnings and open doors:** the KOMBI locks the panel's slot and takes Track+ off screen by itself
+- **Warnings and open doors:** the KOMBI locks the panel's slot and takes M Track off screen by itself
   (cluster-render README, Arbitration).
-- **BMW's gear letter** in the bottom row is left uncovered (a window in Track+'s background), so the gear BMW
+- **BMW's gear letter** in the bottom row is left uncovered (a window in M Track's background), so the gear BMW
   shows is always visible.
 - **Nothing is written to the car.** Every signal is a read-only subscription or getter. There is no coding, no
   UDS (diagnostic) request, and no change to firmware or to other apps' configuration.
 
-## When Track+ releases the cluster
+## When M Track releases the cluster
 
 It checks every 33 ms while showing (4 times a second otherwise). The first condition below that fails hides
 every layer in the same tick: cluster-render flushes a target's changes together, so the theme goes whole. After
@@ -22,22 +22,22 @@ the conditions all hold again, it waits 1 s before showing.
 
 | Reason (as shown on Home / Diagnostics) | Condition | Can it be switched off? |
 |---|---|---|
-| Track+ is switched off | Home → Track+ OFF. The renderer connection closes and cluster-render drops every layer at once | it is the switch |
+| M Track is switched off | Home → M Track OFF. The renderer connection closes and cluster-render drops every layer at once | it is the switch |
 | Off: the DISABLE file is in the app's data folder | a file named `DISABLE` exists (checked every second; a failed check counts as found) | no |
-| Stopped after repeated errors | 5 errors in 10 s. Closed until Track+ is switched off and on | no |
-| The cluster renderer has paused Track+ | cluster-render's loss guard quarantined the app (its layers made the KOMBI restart) | no |
+| Stopped after repeated errors | 5 errors in 10 s. Closed until M Track is switched off and on | no |
+| The cluster renderer has paused M Track | cluster-render's loss guard quarantined the app (its layers made the KOMBI restart) | no |
 | cluster-render is not available | no service, or one without text layers (cluster-render < 0.9.0) | no |
 | The cluster refused part of the theme | an effect layer or asset in `error` (a shader the KOMBI did not compile, memory full) | no |
 | BMW display restored | Home → BMW display now, until Resume or the next driving-mode change | it is the switch |
 | A Check Control message | each new message (`newCCMessage`, or a new entry in `basicList`) gives way for 15 s; setting *While any is active* gives way as long as the list is not empty | strict option only |
-| The cluster is showing a warning / BMW is using the cluster panel | the panel is locked, or parked behind BMW's content; Track+ then waits 10 s before asking again | no |
+| The cluster is showing a warning / BMW is using the cluster panel | the panel is locked, or parked behind BMW's content; M Track then waits 10 s before asking again | no |
 | No current vehicle speed | no valid `statusCarSpeed2` for 1 s (0.5 to 3 s; no saved value can go outside these bounds) | the time only |
 | No current engine speed | no valid `statusEngineSpeed2` for 1.5 s | no |
 | An error | any error in a callback hides the theme for 2 s | no |
 | BMW's BC card (BC peek) | BC button setting "Show BMW's BC" after a press | setting |
 | BMW display in this driving mode | the mode is set to BMW cluster | settings |
 
-Speed and rpm are notified by the car only when they change. When no notification has come for 200 ms, Track+
+Speed and rpm are notified by the car only when they change. When no notification has come for 200 ms, M Track
 asks the car (the getter, one request at a time, backing off after failures). A speed that stops completely is
 therefore released, not frozen on screen.
 
@@ -45,7 +45,7 @@ therefore released, not frozen on screen.
 
 - **Crash or exit:** the socket to cluster-render closes and the service drops every layer at once.
 - **Hang (the Node process alive but stuck):** every effect layer's alpha (the rev brackets, dials, shift lights, gear
-  and speed) follows a shared value whose own value is 1. While showing, Track+ restarts an animation every
+  and speed) follows a shared value whose own value is 1. While showing, M Track restarts an animation every
   150 ms that holds it at 1 for 450 ms and then fades it to 0. Text layers cannot follow a shared value, so each
   one's colour gets a fade of its own, re-armed every second, holding for 2.5 s. If the app hangs, a KOMBI that
   plays renderer animations fades the speed, gear and rpm out within about half a second and the panels within
@@ -54,14 +54,14 @@ therefore released, not frozen on screen.
   keeps the theme drawn, so it never goes blank by mistake, and only a crash or exit removes it. Whether the
   G21's KOMBI plays them is a car check (VERIFICATION.md). Setting: Diagnostics → Renderer watchdog.
 - **cluster-render dies:** the KOMBI drops its content within about 10 s (its per-client watchdog), and the
-  service restarts. Track+ reconnects, rebuilds and checks every guard again before showing.
+  service restarts. M Track reconnects, rebuilds and checks every guard again before showing.
 
 ## Values
 
 - Every readout comes from a car signal. With no valid value it reads `--` (dashes), the dials and brackets show
   no pointer (no rpm is not shown as 0, and not as OFF). Nothing is estimated or invented.
 - The tyre pressures and temperatures are BMW's own TPMS values, read (never written) every 10 s; BMW's TPMS
-  telltale and its tyre page stay the authority. Track+ only colours a tyre amber when it is 0.3 bar under the
+  telltale and its tyre page stay the authority. M Track only colours a tyre amber when it is 0.3 bar under the
   car's own target pressure, and shows nothing it does not receive.
 - The speed is the car's `statusCarSpeed2` (the vehicle speed). BMW's speedometer usually reads a little high by
   design. **Speed calibration** (0 to +6 %, default 0) lets the number match BMW's; it never reads below the

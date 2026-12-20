@@ -4,7 +4,7 @@
  *
  * Slots (tp_decode.driveMode): ecopro, comfort, sport, sportind, sportplus, adaptive. Each has a setting whose
  * value is 'trackplus' or 'factory' (BMW's own cluster). Defaults (app.json): Eco Pro and Comfort factory,
- * Sport, Sport Individual and Sport+ Track+, Adaptive factory. With no drive mode from the car, modeFallback.
+ * Sport, Sport Individual and Sport+ M Track, Adaptive factory. With no drive mode from the car, modeFallback.
  */
 
 const SLOTS = ['ecopro', 'comfort', 'sport', 'sportind', 'sportplus', 'adaptive'];

@@ -1,6 +1,6 @@
 'use strict';
 /**
- * tp_page.js - Track+'s centre-screen app: Home, Preview, Appearance, RPM, Shift lights, BC widgets, Driving
+ * tp_page.js - M Track's centre-screen app: Home, Preview, Appearance, RPM, Shift lights, BC widgets, Driving
  * modes, Diagnostics, About. Drawn on the MGU App Kit's canvas screen (1600 x 520 logical px). With the kit's
  * GPU renderer every element registered with cv.target() takes a tap on the touchscreen and the iDrive
  * controller's turn and press, in drawing order (the rail first, then the page). Without it the same picture
@@ -13,7 +13,7 @@ const C = require('./tp_config');
 const M = require('./tp_modes');
 const Gd = require('./tp_guard');
 const Pv = require('./tp_preview');
-const pkg = { version: '0.1.4' };
+const pkg = { version: '0.2.0' };
 
 const W = 1600, H = 520;
 const COL = {
@@ -34,7 +34,7 @@ const BC_KEYS = ['bcMode', 'bcPeekSec', 'bcPage_setup', 'bcPage_trip', 'bcPage_r
 const MODE_KEYS = ['followMode', 'modeEcoPro', 'modeComfort', 'modeSport', 'modeSportInd', 'modeSportPlus', 'modeAdaptive', 'modeFallback', 'fixedTheme'];
 const SAFETY_KEYS = ['enabled', 'autoStart', 'ccGuard', 'speedTimeout', 'watchdog', 'preload'];
 
-// the kit's own chrome (header tabs, the settings list) in Track+'s amber
+// the kit's own chrome (header tabs, the settings list) in M Track's amber
 Object.assign(themes.THEMES.m_tricolour, { sel: COL.accent, selText: '#ffffff', accent2: COL.accentHi, bg: COL.bg });
 
 class Page {
@@ -71,7 +71,7 @@ class Page {
         const st = this.eng ? this.eng.status() : null;
         const badges = [];
         if (st && st.demo) badges.push({ text: 'DEMO', color: COL.accent });
-        badges.push(st && st.showing ? { text: 'TRACK+ ON THE CLUSTER', color: COL.green } : { text: 'BMW CLUSTER', color: COL.dim });
+        badges.push(st && st.showing ? { text: 'M TRACK ON THE CLUSTER', color: COL.green } : { text: 'BMW CLUSTER', color: COL.dim });
         G.frame(cv, ctx.theme(), [], -1, badges);
         const target = cv.target;
         if (this.picker) cv.target = function () { return this; };
@@ -187,20 +187,20 @@ class Page {
         this.card(cv, CX, 52, 610, 222);
         this.title(cv, CX + 24, 82, 'Instrument cluster');
         const on = st && st.showing;
-        cv.text(on ? 'Track+ is showing' : this.get('enabled') === false ? 'Track+ is off' : 'BMW cluster', CX + 24, 130, 34, on ? '#ffffff' : COL.text, { font: 'bold', literal: true });
+        cv.text(on ? 'M Track is showing' : this.get('enabled') === false ? 'M Track is off' : 'BMW cluster', CX + 24, 130, 34, on ? '#ffffff' : COL.text, { font: 'bold', literal: true });
         cv.text(st ? st.reasonText : 'The engine did not start: see Diagnostics', CX + 24, 166, 17, on ? COL.green : COL.dim, { literal: true });
         // which layer and the service's own words, so a photo of this page says what to fix
         if (st && st.reasonDetail) cv.text(String(st.reasonDetail).slice(0, 72), CX + 24, 186, 13, COL.accentHi, { literal: true });
         const mode = st && st.mode ? M.LABEL[st.mode] : 'No driving mode from the car';
-        const th = st ? (st.theme === 'trackplus' ? 'Track+' : 'BMW cluster') : '';
+        const th = st ? (st.theme === 'trackplus' ? 'M Track' : 'BMW cluster') : '';
         cv.text(mode + (st && st.mode ? '  \u00b7  ' + th : ''), CX + 24, 204, 19, COL.accentHi, { font: 'bold', literal: true });
         if (st && st.restore) cv.text('BMW display restored until you resume or change the mode', CX + 24, 238, 15, COL.dim, { literal: true });
         else cv.text('Each driving mode chooses its display (Driving modes)', CX + 24, 238, 15, COL.faint, { literal: true });
         // the main actions
         const by = 296, bh = 52;
         const enabled = this.get('enabled') !== false;
-        this.button(cv, CX, by, 196, bh, enabled ? 'Track+ ON' : 'Track+ OFF', () => this.set('enabled', !enabled), 'enabled', enabled ? 'primary' : '');
-        if (st && st.restore) this.button(cv, CX + 208, by, 196, bh, 'Resume Track+', () => eng.resume(), 'resume', 'primary');
+        this.button(cv, CX, by, 196, bh, enabled ? 'M Track ON' : 'M Track OFF', () => this.set('enabled', !enabled), 'enabled', enabled ? 'primary' : '');
+        if (st && st.restore) this.button(cv, CX + 208, by, 196, bh, 'Resume M Track', () => eng.resume(), 'resume', 'primary');
         else this.button(cv, CX + 208, by, 196, bh, 'BMW display now', () => eng && eng.restore(), 'restore', '');
         if (st && st.demo) this.button(cv, CX + 416, by, 194, bh, 'Stop demo', () => eng.stopDemo('stopped'), 'demo', 'warn');
         else this.button(cv, CX + 416, by, 194, bh, 'Play demo', () => { const r = eng && eng.startDemo(); if (r) this.flash(r); }, 'demo', '');
@@ -287,12 +287,12 @@ class Page {
         const ago = bc.lastAt ? Math.round((Date.now() - bc.lastAt) / 1000) + ' s ago' : 'not yet';
         const sig = bc.available ? 'BC button signal: seen (' + (bc.source || 'waiting for a press') + ')' : 'BC button signal: none from the car yet';
         cv.text(sig + ' \u00b7 ' + bc.clicks + ' presses \u00b7 last ' + ago + (bc.mode === 'trackplus' && bc.page ? ' \u00b7 page ' + bc.page : '') + (bc.peekLeft ? ' \u00b7 peek ' + Math.ceil(bc.peekLeft / 1000) + ' s' : ''), CX, bottom - 40, 15, COL.dim, { literal: true });
-        cv.text('Track+ only watches the BC button; BMW\'s own BC keeps working. BMW\'s BC card cannot show beside a full theme (docs/BC-MENU.md).', CX, bottom - 14, 14, COL.faint, { literal: true });
+        cv.text('M Track only watches the BC button; BMW\'s own BC keeps working. BMW\'s BC card cannot show beside a full theme (docs/BC-MENU.md).', CX, bottom - 14, 14, COL.faint, { literal: true });
     }
     modesTab(cv, bottom, st) {
         this.title(cv, CX, 74, 'Driving modes');
         this.rows(cv, MODE_KEYS, CX, 88, (CR - CX - 16) / 2, 2, bottom - 40);
-        cv.text('Now: ' + (st && st.mode ? M.LABEL[st.mode] : 'no driving mode from the car') + ' \u00b7 ' + (st ? (st.theme === 'trackplus' ? 'Track+' : 'BMW cluster') : ''), CX, bottom - 14, 16, COL.accentHi, { literal: true });
+        cv.text('Now: ' + (st && st.mode ? M.LABEL[st.mode] : 'no driving mode from the car') + ' \u00b7 ' + (st ? (st.theme === 'trackplus' ? 'M Track' : 'BMW cluster') : ''), CX, bottom - 14, 16, COL.accentHi, { literal: true });
     }
     diagTab(cv, bottom, st) {
         const eng = this.eng;
@@ -304,7 +304,7 @@ class Page {
             ['Renderer', (r.link || 'off') + ' \u00b7 panel ' + (r.target || '-') + (r.holder ? ' (' + r.holder + ')' : '') + ' \u00b7 ' + Object.keys(r.layers || {}).map((k) => r.layers[k] + ' ' + k).join(', ')],
             ['Features', r.features ? Object.keys(r.features).filter((k) => r.features[k] === true).join(', ') : '-'],
             ['Messages', st.msgRate + ' per second to cluster-render'],
-            ['Errors', st.errors + (st.tripped ? ' (stopped: switch Track+ off and on)' : '') + (r.layerError ? ' \u00b7 ' + r.layerError : '')],
+            ['Errors', st.errors + (st.tripped ? ' (stopped: switch M Track off and on)' : '') + (r.layerError ? ' \u00b7 ' + r.layerError : '')],
             ['Kill file', (st.killed ? 'FOUND' : 'absent') + ' \u00b7 ' + (st.killPath || '')],
             ['Centre screen', this.screenInfo()],
         ];
@@ -322,8 +322,8 @@ class Page {
             if (typeof x === 'object' && 'FL' in x) return ['FL', 'FR', 'RL', 'RR'].map((c) => (typeof x[c] === 'number' ? String(Math.round(x[c] * 10) / 10) : '-')).join(' ');
             return typeof x === 'object' ? JSON.stringify(x) : String(x);
         };
-        (st.telemetry || []).slice(0, 25).forEach((row, i) => {
-            const ok = row[1] === 'present', col = ok ? COL.green : row[1] === 'missing' ? COL.faint : COL.accent, y = 100 + i * 17;
+        (st.telemetry || []).slice(0, 28).forEach((row, i) => {
+            const ok = row[1] === 'present', col = ok ? COL.green : row[1] === 'missing' ? COL.faint : COL.accent, y = 98 + i * 15.5;
             cv.text(row[0], tx, y, 13, COL.dim, { literal: true });
             cv.text(row[1], tx + 110, y, 13, col, { literal: true });
             cv.text(fmt(row[2]).slice(0, 24), tx + 190, y, 13, COL.text, { literal: true });
@@ -345,18 +345,18 @@ class Page {
     }
     aboutTab(cv, bottom) {
         this.title(cv, CX, 74, 'About');
-        cv.text('Track+', CX, 124, 40, '#ffffff', { font: 'bold', literal: true });
-        cv.text('by Prowebio \u00b7 version ' + pkg.version, CX + 150, 122, 18, COL.accentHi, { literal: true });
+        cv.text('M Track', CX, 124, 40, '#ffffff', { font: 'bold', literal: true });
+        cv.text('by markwwd \u00b7 version ' + pkg.version, CX + 150, 122, 18, COL.accentHi, { literal: true });
         const lines = [
-            'An M Track-inspired cluster theme for BMW iDrive 7 (MGU, KOMBI4), drawn through cluster-render.',
-            'Read-only: Track+ never writes to the car, codes nothing and changes no firmware.',
-            'BMW\'s warning lights stay above the theme; Track+ steps aside for Check Control messages, warnings,',
+            'A cluster theme for BMW iDrive 7 (MGU, KOMBI4) in the layout of the M cluster, drawn through cluster-render.',
+            'Read-only: M Track never writes to the car, codes nothing and changes no firmware.',
+            'BMW\'s warning lights stay above the theme; M Track steps aside for Check Control messages, warnings,',
             'missing speed or rpm, renderer errors, and whenever you choose the BMW display.',
             'Unofficial. Not made, approved or supported by BMW. Use at your own risk; set it up parked.',
             '',
             'Built on: MGU App Kit (MIT, cauliflowermossgrape/idrive7-apps) \u00b7 cluster-render client (MPL-2.0,',
-            'robertnisipeanu/idrive-apps) \u00b7 Saira Semi Condensed typeface (SIL OFL 1.1). Research credits: README.',
-            'Remove: switch Track+ off (BMW cluster at once), or remove the app in the MGU Store.',
+            'robertnisipeanu/idrive-apps) \u00b7 Saira and Saira Semi Condensed typefaces (SIL OFL 1.1). Research credits: README.',
+            'Remove: switch M Track off (BMW cluster at once), or remove the app in the MGU Store.',
         ];
         lines.forEach((l, i) => cv.text(l, CX, 166 + i * 28, 16, i === 4 ? COL.accentHi : COL.text, { literal: true }));
     }
