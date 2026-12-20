@@ -94,7 +94,7 @@ function gaugeSweep(sh, r, side) {
         const start = 2 * Math.floor(x0 / 2) - 2 + q % 2;
         for (let x = start; x < C.GAUGE.rect.x + r.w; x += 2) {
             const y = (q - x) / 2;
-            if (y < r.y) break; // keep the sweep out of the print and bottom row
+            if (y < r.y) break; // stop at the rect's top (the shader keeps the bottom row clear)
             const d = (x + 0.5 - x0) / norm;
             const t = clamp(d / C.GAUGE.fill);
             const sheen = (1 - t * t * (3 - 2 * t)) * (0.79 + 0.21 * clamp(d / 10));

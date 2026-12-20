@@ -57,6 +57,17 @@ npm test                                  # the unit and integration tests (abou
 ~/node-v8.16.2-darwin-x64/bin/node test/run.js   # the same on the car's Node
 ```
 
+## How close the stand-in is
+
+It checks what the app sends as cluster-render 0.9.x does: refs, field ranges, the limits (layers, assets, fonts,
+uniforms, animations, pixel memory), frames, a bind or link to a name the shader lacks, a refused glyph write (the
+text is hidden), a quarantine (the client is ignored until the next ignition cycle) and the panel's states. Text is
+drawn with the service's premultiplied colour, so a text fade looks as it would on the car. The signals come as the
+car sends them: speed and rpm only when they change (the app's getter answers in between), the tyres only through
+the getter, `basicList` as `{ ccmId, activeState }` entries. One thing differs: a shader is compiled only once the
+page draws it (the real service compiles it when the layer is made), so a broken shader shows only with the page
+open and the panel shown.
+
 ## What the emulator cannot show
 
 The KOMBI's GPU (shader compile, frame rate, colours on the real LCD), the real visible area and BMW's own

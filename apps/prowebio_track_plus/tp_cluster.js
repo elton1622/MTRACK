@@ -34,12 +34,17 @@ const sameNums = (a, b) => {
     for (let i = 0; i < a.length; i++) if (Math.abs(a[i] - b[i]) > EPS) return false;
     return true;
 };
-/** Uniform type for an array uniform (u_dst / u_src are vec4[6]). */
-/** Text layer names: their errors are not critical (see the 'layer' event). */
-const TEXT_NAMES = {};
-V.TEXTS.forEach((t) => { TEXT_NAMES[t.name] = true; });
+/**
+ * Layers whose errors do not stop the theme: the text layers (a refused glyph write hides one label until its
+ * string changes) and the parked test pattern (it is not the theme).
+ */
+const MINOR = { test: true };
+V.TEXTS.forEach((t) => { MINOR[t.name] = true; });
 
+/** Uniform type for an array uniform (u_dst, u_src, u_lines: vec4 arrays). */
 const ARRAY_TYPE = { u_dst: 'vec4', u_src: 'vec4', u_lines: 'vec4' };
+/** The background's windows onto BMW's drawing: the test pattern outlines them where they are. */
+const WINDOWS = ['u_gearWin', 'u_badgeWin', 'u_holdWin', 'u_parkWin'];
 
 class ClusterOut extends EventEmitter {
     constructor(o) {
@@ -71,6 +76,10 @@ class ClusterOut extends EventEmitter {
         this.enabled = {};       // layer name -> allowed (shift lights off, strip, ...)
         this.aliveAnim = 0;
         this.connectAt = 0;
+        this.sheetKey = '';      // the scale the bracket sheets hold (a new connection's sheets are empty)
+        this.gaugeDone = false;
+        this.textAnims = {};
+        this.textArmAt = 0;
     }
 
     start() {
@@ -107,7 +116,7 @@ class ClusterOut extends EventEmitter {
                 if (!was || was.state !== 'error' || was.reason !== (reason || '')) this._err('layer ' + name, reason || 'refused by the renderer');
                 // a text layer in error is hidden by the service until its string or style changes (a refused glyph
                 // write): a missing label, never a reason to give up the theme. An effect layer in error is.
-                if (!TEXT_NAMES[name]) this.effectErrors[name] = reason || 'error';
+                if (!MINOR[name]) this.effectErrors[name] = reason || 'error';
             } else if (this.effectErrors[name]) {
                 delete this.effectErrors[name];
                 this.log.info('cluster-render: layer ' + name + ' recovered (' + state + ')');
@@ -127,7 +136,7 @@ class ClusterOut extends EventEmitter {
             this._err(op + (name ? ' ' + name : ''), reason);
             if (/not supported on this car/.test(reason || '')) this.link = 'unsupported';
             // an effect layer, its sheet or a font the service would not make: the theme would be incomplete
-            if ((op === 'layer' || op === 'bind' || op === 'asset' || op === 'uniform' || op === 'font') && name && !TEXT_NAMES[name]) {
+            if ((op === 'layer' || op === 'bind' || op === 'asset' || op === 'uniform' || op === 'font') && name && !MINOR[name]) {
                 this.refusal = name + ': ' + (reason || op + ' refused');
                 this._layerError();
             }
@@ -209,7 +218,6 @@ class ClusterOut extends EventEmitter {
         if (!this.cr) return;
         const key = JSON.stringify([scale.max, scale.redline, opts && opts.numerals]);
         if (key === this.sheetKey) return;
-        this.sheetKey = key;
         const t0 = Date.now();
         const l = S.bracketSheet(-1, scale, opts), r = S.bracketSheet(1, scale, opts);
         this.cr.pixels(this.refs['sheet:revL'], null, l.sheet.data);
@@ -219,6 +227,7 @@ class ClusterOut extends EventEmitter {
             this.cr.pixels(this.refs['sheet:oil'], null, S.gaugeSheet('oil').sheet.data);
             this.gaugeDone = true;
         }
+        this.sheetKey = key;     // only once sent: a draw that throws is tried again next time
         this.log.info('static art drawn in ' + (Date.now() - t0) + ' ms (max ' + scale.max + ', numerals ' + ((opts && opts.numerals) || 'both') + ')');
     }
 
@@ -240,6 +249,8 @@ class ClusterOut extends EventEmitter {
                 n++;
             });
         });
+        // the test pattern's boxes follow the windows
+        if (this.refs.test && U.bg) n += this._testWindows(U.bg);
         const T = view.texts;
         V.TEXTS.forEach((spec) => {
             const want = T[spec.name];
@@ -251,7 +262,7 @@ class ClusterOut extends EventEmitter {
             if (!sameNums(sent.color, want.color)) {
                 this.cr.textStyle(ref, { color: want.color.map((c) => Math.round(c * 1000) / 1000) });
                 sent.color = want.color.slice(); n++;
-                if (this.textAnims && this.textAnims[spec.name]) { this._armText(spec.name); n++; }   // the fade carries the colour
+                if (this.textAnims[spec.name]) { this._armText(spec.name); n++; }   // the fade carries the colour
             }
             if (typeof want.x === 'number' && sent.x !== want.x) {
                 // want.x is a design x: through the text's zoom onto the panel, against its placed width
@@ -321,18 +332,24 @@ class ClusterOut extends EventEmitter {
             }
         } else {
             if (this.aliveAnim) { this.cr.stop(this.alive, this.aliveAnim); this.aliveAnim = 0; }
-            Object.keys(this.textAnims || {}).forEach((name) => { if (this.textAnims[name]) this.cr.stop(this.refs[name], this.textAnims[name]); });
+            Object.keys(this.textAnims).forEach((name) => { if (this.textAnims[name]) this.cr.stop(this.refs[name], this.textAnims[name]); });
             this.textAnims = {};
             this.textArmAt = 0;
         }
     }
-    /** One text layer's fade: its colour held for textHoldMs, then to transparent (the KOMBI plays it, if it plays any). */
+    /**
+     * One text layer's fade: its colour held for textHoldMs, then to transparent (the KOMBI plays it, if it plays
+     * any). The keys go into the text shader's u_color as they are, and that colour is premultiplied (the service
+     * premultiplies only a text message's colour): so the keys are premultiplied, and transparent is 0,0,0,0 (a
+     * colour with alpha 0 alone would be drawn added on top, at full strength). Every text layer is armed, empty
+     * or hidden ones too, so a string that appears or a layer shown again is never left on an ended fade.
+     */
     _armText(name) {
         const ref = this.refs[name], sent = this.sent[name];
-        if (!ref || !sent || !sent.color || !sent.text || this.enabled[name] === false) return;
-        const T = C.TIMING, c = sent.color.map((x) => Math.round(x * 1000) / 1000);
-        const on = c.join(','), off = [c[0], c[1], c[2], 0].join(',');
-        this.textAnims = this.textAnims || {};
+        if (!ref || !sent || !sent.color) return;
+        const T = C.TIMING, a = sent.color[3];
+        const on = [sent.color[0] * a, sent.color[1] * a, sent.color[2] * a, a].map((x) => Math.round(x * 1000) / 1000).join(',');
+        const off = '0,0,0,0';
         this.textAnims[name] = this.cr.animate(ref, { property: 'uniform', name: 'u_color', anim: this.textAnims[name] || undefined,
             keys: '0:' + on + ' ' + T.textHoldMs + ':' + on + ' ' + (T.textHoldMs + T.watchdogFadeMs) + ':' + off });
     }
@@ -346,9 +363,24 @@ class ClusterOut extends EventEmitter {
             this.cr.uniform(ref, 'u_rect', [0, 0, C.PANEL.w, C.PANEL.h]);
             this.cr.uniform(ref, 'u_alive', [1]);
             this.cr.uniform(ref, 'u_bright', [1]);
+            WINDOWS.forEach((w) => this.cr.uniform(ref, w, [0, 0, 0, 0]));
+            this.sent.test = {};
+            if (this.sent.bg) this._testWindows(this.sent.bg);
         }
         this.test = !!on;
         this._visibility();
+    }
+    /** The background's windows (as sent to it) onto the test pattern. */
+    _testWindows(bg) {
+        const ref = this.refs.test, sent = this.sent.test || (this.sent.test = {});
+        let n = 0;
+        WINDOWS.forEach((w) => {
+            if (!bg[w] || sameNums(sent[w], bg[w])) return;
+            sent[w] = bg[w].slice();
+            this.cr.uniform(ref, w, bg[w]);
+            n++;
+        });
+        return n;
     }
 
     state() {

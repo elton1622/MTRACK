@@ -8,7 +8,7 @@
  *   eng.startDemo() / stopDemo()         parked only; marked DEMO on the cluster
  *   eng.restore() / resume()             BMW's display now, until resume or the next drive-mode change
  *   eng.testPattern(on)                  parked only: the calibration pattern
- *   eng.on('status', fn)                 when status() changes (at most 4 times a second)
+ *   eng.on('status', fn)                 when the decision, the link or a mode changes, and once a second
  *
  * Every callback runs inside the error guard: on the car an uncaught exception would end the app, and the
  * platform wipes an app's data after a crash and uninstalls it after a second one.
@@ -26,7 +26,8 @@ const { BcButton, BcPages, Peek, PAGE_ORDER } = require('./tp_bc');
 const { Telemetry } = require('./tp_telemetry');
 const { Spring, Lead } = require('./tp_smooth');
 const { DieselSim } = require('./tp_sim');
-const { Signals } = require('./tp_signals');
+const Sg = require('./tp_signals');
+const { Signals } = Sg;
 const { ClusterOut } = require('./tp_cluster');
 
 const num = (v) => typeof v === 'number' && isFinite(v);
@@ -52,7 +53,10 @@ class Engine extends EventEmitter {
         this.lead = new Lead();
         this.sup = new Gd.Supervisor(T.showHoldMs);
         this.guard = Gd.createErrorGuard({ log: this.log, now: this.now });
-        this.guard.onTrip(() => { this.log.error('M Track stopped after repeated errors'); this._tick(); });
+        this.guard.onTrip(() => { if (this.stopped) return; this.log.error('M Track stopped after repeated errors'); this._tick(); });
+        // any error: the theme goes at once (the 'error' hold keeps BMW's display for a moment after)
+        this.guard.onError(() => { if (this.out) { try { this.out.setShown(false); this.out.testPattern(false); } catch (e) { /* hiding anyway */ } } });
+        this.tickGuarded = this.guard.guard('tick', () => this._tick());
         this.out = null;
         this.sig = null;
         this.timer = null;
@@ -63,6 +67,8 @@ class Engine extends EventEmitter {
         this.ccNewAt = null;
         this.ccPrev = null;
         this.ccSeen = false;
+        this.ccIds = null;         // ccmId -> true while active (null until the first list)
+        this.ccMsgKey = undefined; // the last newCCMessage value (a re-read of the same one is not new)
         this.heldUntil = null;
         this.lastMode = undefined;
         this.started = 0;
@@ -71,25 +77,36 @@ class Engine extends EventEmitter {
         this.decision = { show: false, reason: 'starting', close: false };
         this.msgs = 0; this.msgWindow = []; this.ticks = 0;
         this.statusKey = '';
+        this.stopped = false;
     }
 
     start() {
+        this.stopped = false;
         this.started = this.now();
+        this.ccSubAt = undefined;
         this.pages.set(this._pageList());
         this.sig = new Signals({ source: this.source, log: this.log, guard: this.guard.guard, onSignal: (i, f, v, polled) => this._signal(i, f, v, polled) });
         this.sig.start().catch((e) => this.log.error('signals: ' + e));
         if (this.settings.onChange) this.settings.onChange(this.guard.guard('settings', (k) => this._setting(k)));
         this.killPath = path.join(this.dataDir, C.FILES.kill);
-        this.killTimer = setInterval(this.guard.guard('kill file', () => {
-            let k;
-            try { k = fs.existsSync(this.killPath); } catch (e) { k = true; }   // a failed check counts as found: the safe side
-            if (k !== this.killed) { this.killed = k; this.log.warn(k ? 'kill file found: M Track off' : 'kill file gone'); }
-        }), T.killPollMs);
+        this.killTimer = setInterval(this.guard.guard('kill file', () => this._checkKill()), T.killPollMs);
         this.log.info('M Track engine started (data ' + this.dataDir + ')');
         this._schedule(0);
     }
 
+    /** The kill file. Only "no such file" counts as absent: a check that fails any other way counts as found. */
+    _checkKill() {
+        let k;
+        try { fs.statSync(this.killPath); k = true; } catch (e) { k = !(e && e.code === 'ENOENT'); }
+        if (k !== this.killed) {
+            this.killed = k;
+            this.log.warn(k ? 'kill file found (or the data folder cannot be read): M Track off' : 'kill file gone');
+            if (!this.stopped) this._tick();
+        }
+    }
+
     stop() {
+        this.stopped = true;
         if (this.timer) clearTimeout(this.timer);
         if (this.killTimer) clearInterval(this.killTimer);
         this.timer = this.killTimer = null;
@@ -98,9 +115,13 @@ class Engine extends EventEmitter {
         this.out = null;
     }
 
+    /** The supervisor's loop. It always goes on: a tick that throws is counted by the guard and the next one runs. */
     _schedule(ms) {
         if (this.timer) clearTimeout(this.timer);
-        this.timer = setTimeout(this.guard.guard('tick', () => { this.timer = null; this._tick(); this._schedule(this._nextMs()); }), ms);
+        this.timer = setTimeout(() => {
+            this.timer = null;
+            try { this.tickGuarded(); } finally { if (!this.stopped) this._schedule(this._nextMs()); }
+        }, ms);
     }
     /** 30 a second while the theme shows or is about to; 4 a second otherwise. */
     _nextMs() { return this.decision.show || this.decision.reason === 'hold' || this.demo || this.test ? T.tickMs : T.idleMs; }
@@ -121,32 +142,46 @@ class Engine extends EventEmitter {
             // at a standstill in D (Auto Hold, the gearbox's neutral at a stop) it reads N, and it used to overwrite D
             // (first drive on the G21). It now fills in only what statusGearboxDrive does not send: the letter on cars
             // that never send that, the gear number when that has none. Both readings show in Diagnostics.
+            // When statusGearboxDrive marks its stage or gear invalid, DataPowerTrain2's reading (or nothing) takes over
+            // until it is valid again: an old letter never stays.
             case 'statusGearboxDrive': {
                 const g = D.gearbox(v);
                 t.set('gearBox', (g.stage || '-') + '/' + (g.gear === null ? '-' : g.gear));
-                if (g.stage !== null) { this.boxStage = true; t.set('stage', g.stage); }
-                if (g.gear !== null) { this.boxGear = true; t.set('gear', g.gear); }
+                this.boxStage = g.stage !== null;
+                this.boxGear = g.gear !== null;
+                t.set('stage', g.stage !== null ? g.stage : this.selStage);
+                t.set('gear', g.gear !== null ? g.gear : this.selGear);
                 break;
             }
             case 'DataPowerTrain2': {
                 const g = D.gearSelection(v);
                 t.set('gearSel', g ? g.stage + '/' + g.gear : null);
-                if (g && !this.boxStage) t.set('stage', g.stage);
-                if (g && !this.boxGear) t.set('gear', g.gear);
+                this.selStage = g ? g.stage : null;
+                this.selGear = g ? g.gear : null;
+                if (!this.boxStage) t.set('stage', this.selStage);
+                if (!this.boxGear) t.set('gear', this.selGear);
                 break;
             }
             case 'dataDisplayGearbox': t.set('program', D.program(v)); break;
             case 'statusFESVehicleDynamicSwitchHMI': t.set('mode', D.driveMode(v)); break;
             case 'statusVehiclePartType': { const e = D.engineType(v); if (e) t.set('engine', e); break; }
             case 'statusRangeTankStatus': { const x = D.tank(v); t.set('fuelL', x.fuelL); t.set('rangeKm', x.rangeKm); if (x.odoKm !== null) t.set('odoKm', x.odoKm); break; }
-            case 'statusTyrePressure': { const x = D.tyrePressures(v, 'actualValuePressureTyre'); if (x.psi) this.tyrePsi = true; t.set('tyreP', D.anyCorner(x) ? x : null); break; }
-            case 'statusTargetTyrePressure': { const x = D.tyrePressures(v, 'targetPressureTyre'); t.set('tyreTarget', D.anyCorner(x) ? x : null); break; }
-            case 'statusTyreTemperature': { const x = D.tyreTemps(v, !!this.tyrePsi); t.set('tyreT', D.anyCorner(x) ? x : null); break; }
+            // the pressure unit, once a value says it for sure, holds for the session: a flat tyre then reads as one
+            case 'statusTyrePressure':
+            case 'statusTargetTyrePressure': {
+                const x = D.tyrePressures(v, field === 'statusTyrePressure' ? 'actualValuePressureTyre' : 'targetPressureTyre', this.tyreUnit);
+                if (x.unit && !this.tyreUnit) { this.tyreUnit = x.unit; this.log.info('tyre pressures in ' + x.unit); }
+                t.set(field === 'statusTyrePressure' ? 'tyreP' : 'tyreTarget', D.anyCorner(x) ? x : null);
+                break;
+            }
+            case 'statusTyreTemperature': { const x = D.tyreTemps(v, this.tyreUnit === 'psi'); t.set('tyreT', D.anyCorner(x) ? x : null); break; }
             case 'ExteriorTemperature': t.set('outside', D.ambient(v)); break;
             case 'statusBordcomputerAverage': { const x = D.bcAverage(v); t.set('consumption', x.consumption); t.set('avgSpeed', x.avgSpeed); break; }
             case 'statusBordcomputerTravelData': { const x = D.bcTravel(v); t.set('tripKm', x.tripKm); t.set('tripMin', x.tripMin); break; }
-            case 'statusShowTimeDate': t.set('clock', D.clock(v)); break;
-            case 'statusDayNightChangeOver': t.set('dayNight', D.dayNight(v)); break;
+            // the cluster's time and when it came: the readout runs on from it (the car may not send every minute)
+            case 'statusShowTimeDate': { const x = D.clock(v); t.set('clock', x ? { h: x.h, m: x.m, s: x.s, at: now } : null); break; }
+            // "no change" and invalid keep the last day or night
+            case 'statusDayNightChangeOver': { const x = D.dayNight(v); if (x) t.set('dayNight', x); break; }
             case 'IndicatorSteeringColumn': {
                 const raw = D.stalk(v);
                 t.set('stalk', raw);
@@ -159,15 +194,39 @@ class Engine extends EventEmitter {
                 if (this.bc.feedSelection(id, now)) this._bcClick();
                 break;
             }
+            // The list's entries are { ccmId, activeState }: an id is active from AKTIV until INAKTIV (as BMW's own
+            // apps keep it). The first list is the baseline; after it, an id that becomes active is a new message.
             case 'basicList': {
-                const n = D.ccCount(v);
                 this.ccSeen = true;
+                const e = D.ccEntries(v);
+                let n;
+                if (e) {
+                    const first = this.ccIds === null;
+                    if (first || !e.length) this.ccIds = {};
+                    e.forEach((x) => {
+                        if (!x.active) { delete this.ccIds[x.id]; return; }
+                        if (!first && !this.ccIds[x.id]) this.ccNewAt = now;
+                        this.ccIds[x.id] = true;
+                    });
+                    n = Object.keys(this.ccIds).length;
+                } else {
+                    // a list of another shape: its length, a rise is a new message
+                    n = D.ccCount(v);
+                    if (num(n) && num(this.ccPrev) && n > this.ccPrev) this.ccNewAt = now;
+                }
                 t.set('ccCount', n);
-                if (num(n) && num(this.ccPrev) && n > this.ccPrev) this.ccNewAt = now;
                 if (num(n)) this.ccPrev = n;
                 break;
             }
-            case 'newCCMessage': this.ccSeen = true; this.ccNewAt = now; this.log.info('new Check Control message: M Track gives way'); break;
+            // the kit reads the field again whenever its provider comes back: the same message read again is not new
+            case 'newCCMessage': {
+                this.ccSeen = true;
+                let key;
+                try { key = JSON.stringify(v === undefined ? null : v); } catch (x) { key = String(v); }
+                if (key !== this.ccMsgKey) { this.ccNewAt = now; this.log.info('new Check Control message: M Track gives way'); }
+                this.ccMsgKey = key;
+                break;
+            }
             default: break;
         }
         // a new rpm or speed while showing: draw it in the next tick (already at 30 a second)
@@ -188,9 +247,12 @@ class Engine extends EventEmitter {
     _pageList() { return PAGE_ORDER.filter((p) => this.get('bcPage_' + p) !== false); }
 
     _setting(key) {
+        if (this.stopped) return;
         if (/^bcPage_/.test(key)) this.pages.set(this._pageList());
         if (key === 'bcMode') this.peek.cancel();
         if (key === 'enabled' && this.get('enabled') !== false) { this.guard.reset(); }
+        // the watchdog off: the fade already armed must not play out
+        if (key === 'watchdog' && this.get('watchdog') === false && this.out) { this.out.watchdog(false); this.lastArm = 0; }
         this._tick();
     }
 
@@ -198,13 +260,14 @@ class Engine extends EventEmitter {
     _parked() {
         const sp = this.tele.get('speed'), stage = this.tele.get('stage');
         const fresh = this.tele.status('speed', 1500) === 'present';
-        return fresh && num(sp) && sp <= T.parkedKmh && (stage === null || stage === 'P' || stage === 'N');
+        return fresh && num(sp) && sp <= T.parkedKmh && (stage === 'P' || stage === 'N');
     }
 
     _state(now) {
         const t = this.tele, get = this.get;
         const mode = t.get('mode');
-        if (mode !== this.lastMode) {
+        // "BMW display now" lasts until the driver picks another mode: a mode missing for a moment is no change
+        if (mode !== null && mode !== this.lastMode) {
             if (this.lastMode !== undefined && this.restoreOn) { this.restoreOn = false; this.log.info('drive mode changed: BMW display restore ends'); }
             this.lastMode = mode;
         }
@@ -214,9 +277,16 @@ class Engine extends EventEmitter {
         const ccActive = ccRecent || (ccRule === 'active' && num(t.get('ccCount')) && t.get('ccCount') > 0);
         const o = this.out ? this.out.state() : { link: 'off', target: 'idle' };
         if ((o.target === 'waiting' || o.target === 'parked') && this.out && this.out.shown) this.heldUntil = now + T.heldBackoffMs;
+        // the Check Control list is awaited until it comes, or a moment after its interface subscribed, or ccWaitMs
+        if (this.ccSubAt === undefined && this.sig) {
+            const st = this.sig.status()[Sg.CC_IFACE];
+            if (st && st !== 'waiting') this.ccSubAt = now;
+        }
+        const ccWaiting = !this.ccSeen && now - this.started >= 0 && now - this.started < T.ccWaitMs
+            && !(num(this.ccSubAt) && (now - this.ccSubAt > T.ccReadMs || now < this.ccSubAt));
         const parked = this._parked();
         if (this.demo && (!parked || now - this.demo.start > T.demoMaxMs)) this.stopDemo(parked ? 'finished' : 'the car moved');
-        if (this.test && !parked) { this.testPattern(false); this.log.warn('test pattern stopped: the car moved'); }
+        if (this.test && !parked) { this.test = false; this.log.warn('test pattern stopped: the car moved'); }
         return {
             enabled: get('enabled') !== false,
             killed: this.killed,
@@ -226,11 +296,12 @@ class Engine extends EventEmitter {
             layerError: !!o.layerError,
             restore: this.restoreOn,
             ccActive,
-            ccWaiting: !this.ccSeen && now - this.started < 3000,
+            ccWaiting,
             target: o.target,
             heldUntil: this.heldUntil,
-            speedAt: t.validAt('speed'),
-            rpmAt: t.validAt('rpm'),
+            // a value the car marks invalid releases at once (not after the staleness timeout)
+            speedAt: t.get('speed') === null ? null : t.validAt('speed'),
+            rpmAt: t.get('rpm') === null ? null : t.validAt('rpm'),
             speedStaleMs: get('speedTimeout'),
             lastErrorAt: this.guard.lastErrorAt(),
             demo: !!(this.demo || this.test),
@@ -246,6 +317,7 @@ class Engine extends EventEmitter {
         const prof = R.profileOf(this.get('engineProfile'), this.tele.get('engine'));
         return R.resolveScale(this.get, prof);
     }
+    _coldOpts() { return { enabled: this.get('coldEngine') !== false, limit: this.get('coldLimit'), fullC: this.get('coldWarmC') }; }
 
     _tick() {
         const now = this.now();
@@ -268,7 +340,6 @@ class Engine extends EventEmitter {
             if (this.out) { this.out.stop(); this.out = null; this.log.info('renderer connection closed: ' + d.reason); }
         } else if (!this.out) {
             this.out = new this.OutClass({ log: this.log, now: this.now, socket: this.socketPath || undefined });
-            this.out.on('change', () => {});
             this.out.start();
         }
         if (this.out) {
@@ -280,24 +351,37 @@ class Engine extends EventEmitter {
                 const view = this._view(now, dt, sc, s);
                 this._count(this.out.apply(view), now);
             }
-            if (this.test) this.out.testPattern(true);
+            // the test pattern follows the same decision as the theme: every release reason takes it away too
+            const test = this.test && d.show;
+            if (test) this.out.testPattern(true);
             else if (this.out.test) this.out.testPattern(false);
             this.out.setShown(d.show && !this.test);
-            const paused = this.wdPauseUntil && now < this.wdPauseUntil;
+            const paused = this.wdPauseUntil && now < this.wdPauseUntil && this.wdPauseUntil - now <= 4000;
             if (d.show && !paused && this.get('watchdog') !== false && now - this.lastArm >= T.watchdogArmMs) { this.out.watchdog(true); this.lastArm = now; this._count(1, now); }
         }
         this._status(now, s);
     }
 
+    /** The car's values now; the clock run on from when the cluster last sent it. */
+    _snap(now) {
+        const t = this.tele.snapshot(), c = t.clock;
+        if (c && num(c.at)) {
+            const ms = ((c.h * 60 + c.m) * 60 + (c.s || 0)) * 1000 + Math.max(0, now - c.at);
+            const min = Math.floor(ms / 60000) % 1440;
+            t.clock = { h: Math.floor(min / 60), m: min % 60 };
+        }
+        return t;
+    }
+
     _view(now, dt, sc, s) {
         let t;
         if (this.demo) t = this._demoSnap(now);
-        else t = this.tele.snapshot();
+        else t = this._snap(now);
         const rpmIn = num(t.rpm) ? t.rpm : null;
         const leadMs = Number(this.get('shiftLead')) || 0;
         const rpmLead = this.demo ? rpmIn : (num(rpmIn) ? this.lead.feed(rpmIn, now, leadMs, 300) : null);
         const rpmShown = num(rpmIn) ? this.spring.step(rpmIn, dt) : null;
-        const cold = R.coldLimit(t.oil, sc, { enabled: this.get('coldEngine') !== false, limit: this.get('coldLimit'), fullC: this.get('coldWarmC') });
+        const cold = R.coldLimit(t.oil, sc, this._coldOpts());
         const shift = this.lights.update(rpmLead, sc, cold, now, this.get('shiftFlash') !== false);
         const dn = this.get('nightDim') || 'auto';
         const night = dn === 'on' || (dn === 'auto' && t.dayNight === 'night');
@@ -312,7 +396,7 @@ class Engine extends EventEmitter {
     _count(n, now) {
         this.msgs += n;
         this.msgWindow.push([now, n]);
-        while (this.msgWindow.length && now - this.msgWindow[0][0] > 5000) this.msgWindow.shift();
+        while (this.msgWindow.length && (now - this.msgWindow[0][0] > 5000 || now < this.msgWindow[0][0])) this.msgWindow.shift();
     }
 
     /* ---------------- demo, restore, test ---------------- */
@@ -331,7 +415,7 @@ class Engine extends EventEmitter {
     }
     _demoSnap(now) {
         const d = this.demo.sim.at((now - this.demo.start) / 1000);
-        const live = this.tele.snapshot();
+        const live = this._snap(now);
         return {
             speed: d.speed, rpm: d.rpm, coolant: d.coolant, oil: d.oil, stage: d.stage, gear: d.gear, program: null,
             mode: live.mode, engine: 'diesel', fuelL: d.fuelL, rangeKm: d.rangeKm, outside: num(live.outside) ? live.outside : d.outside,
@@ -366,9 +450,9 @@ class Engine extends EventEmitter {
     /** What the centre screen's live preview draws: the same view the cluster gets, built on demand. */
     previewModel() {
         const now = this.now();
-        const t = this.demo ? this._demoSnap(now) : this.tele.snapshot();
+        const t = this.demo ? this._demoSnap(now) : this._snap(now);
         const sc = this._scale();
-        const cold = R.coldLimit(t.oil, sc, { enabled: this.get('coldEngine') !== false, limit: this.get('coldLimit'), fullC: this.get('coldWarmC') });
+        const cold = R.coldLimit(t.oil, sc, this._coldOpts());
         if (!this.prevLights) this.prevLights = new R.ShiftLights(C.SHIFT.perSide);
         const shift = this.prevLights.update(t.rpm, sc, cold, now, this.get('shiftFlash') !== false);
         const mode = this.demo ? (t.mode || 'sport') : t.mode;
@@ -380,6 +464,9 @@ class Engine extends EventEmitter {
     /* ---------------- status ---------------- */
     status() {
         const now = this.now(), d = this.decision, o = this.out ? this.out.state() : null;
+        // the scale and the cold limit as the settings and the car say now (also while no view is built: M Track off)
+        const sc = this._scale();
+        const cold = this.demo ? this.lastCold : R.coldLimit(this.tele.get('oil'), sc, this._coldOpts());
         const rate = this.msgWindow.reduce((a, m) => a + m[1], 0) / 5;
         const sigs = this.sig ? this.sig.status() : {};
         return {
@@ -388,8 +475,9 @@ class Engine extends EventEmitter {
             mode: this.tele.get('mode'), theme: M.themeFor(this.tele.get('mode'), this.get).theme,
             demo: !!this.demo, test: this.test, restore: this.restoreOn, parked: this._parked(),
             renderer: o, signals: sigs,
-            telemetry: this.tele.table({ speed: 1000, rpm: 1500 }),
-            scale: this.lastScale || this._scale(), cold: this.lastCold, shift: this.lastShift,
+            // fresh as each is meant to be: speed and rpm by their guard timeouts, the tyres by their 10 s reads
+            telemetry: this.tele.table({ speed: 1000, rpm: 1500, tyreP: 2.5 * T.tyrePollMs, tyreT: 2.5 * T.tyrePollMs, tyreTarget: 2.5 * T.tyrePollMs }),
+            scale: sc, cold, shift: this.out ? this.lastShift : null,
             bc: { mode: this.get('bcMode'), page: this.pages.current(), clicks: this.bc.clicks, source: this.bc.lastSource,
                 available: this.bc.available(), lastAt: this.lastBc || null, peekLeft: this.peek.left(now) },
             errors: this.guard.count(), tripped: this.guard.tripped(), killed: this.killed, killPath: this.killPath,

@@ -111,9 +111,9 @@ Update, remove and recovery are covered in [docs/INSTALL.md](docs/INSTALL.md).
 
 ```sh
 npm install && npx playwright install chromium   # Playwright, for screenshots only
-npm test                                         # 62 unit and integration tests (also on Node 8.16.2)
+npm test                                         # 93 unit and integration tests (also on Node 8.16.2)
 npm run emu                                      # cluster http://localhost:8090, centre screen http://localhost:8077
-npm run shots                                    # 31 scenarios with expected decisions, screenshots/
+npm run shots                                    # 33 scenarios with expected decisions, screenshots/
 npm run build                                    # the Store's build, locally (inspection only: a placeholder SDK)
 ```
 
@@ -137,4 +137,4 @@ atlases rendered from Saira and Saira Semi Condensed (SIL OFL 1.1). It is built 
 (cluster-render, MGU Store), cauliflowermossgrape (MGU App Kit), bimmer-lab, pinguinooo and Hyperionism:
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-M Track is unofficial and has no affiliation with BMW AG. BMW, iDrive, M and M3 are BMW trademarks. The M3 graphic is drawn in code. Always follow the car's own warnings and set up the app while parked.
+M Track is unofficial and has no affiliation with BMW AG. BMW, iDrive, M and M3 are BMW trademarks. M Track draws no badge: the one above the gear is the car's own, seen through a window. Always follow the car's own warnings and set up the app while parked.

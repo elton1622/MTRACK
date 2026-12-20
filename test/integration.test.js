@@ -57,7 +57,10 @@ function rig(over) {
         stopSpeed: () => { speed = false; }, startSpeed: () => { speed = true; },
         visible: () => { const c = ours(); let n = 0; if (c) c.layers.forEach((l) => { if (l.visible) n++; }); return n; },
         layers: () => { const c = ours(); return c ? c.layers.size : 0; },
-        done: () => { clearInterval(timer); eng.stop(); cr.close(); },
+        done: () => {
+            clearInterval(timer); eng.stop(); cr.close();
+            try { fs.readdirSync(dir).forEach((f) => fs.unlinkSync(path.join(dir, f))); fs.rmdirSync(dir); } catch (e) { /* left for the OS */ }
+        },
     };
 }
 

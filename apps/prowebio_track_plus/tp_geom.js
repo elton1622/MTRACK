@@ -178,16 +178,11 @@ function zoomOf(group) {
 /** A design point on the panel, and back. */
 function toPanel(z, x, y) { return z ? [z.cx + (x - z.cx) * z.k, z.cy + (y - z.cy) * z.k] : [x, y]; }
 function toDesign(z, x, y) { return z ? [z.cx + (x - z.cx) / z.k, z.cy + (y - z.cy) / z.k] : [x, y]; }
-/** A design rect's place on the panel (whole pixels), and a panel rect in design coordinates. */
+/** A design rect's place on the panel (whole pixels). */
 function placeRect(z, r) {
     if (!z) return { x: r.x, y: r.y, w: r.w, h: r.h };
     const a = toPanel(z, r.x, r.y);
     return { x: Math.round(a[0]), y: Math.round(a[1]), w: Math.round(r.w * z.k), h: Math.round(r.h * z.k) };
-}
-function designRect(z, r) {
-    if (!z) return { x: r.x, y: r.y, w: r.w, h: r.h };
-    const a = toDesign(z, r.x, r.y);
-    return { x: a[0], y: a[1], w: r.w / z.k, h: r.h / z.k };
 }
 
 /* ---- the wings ------------------------------------------------------------------------------------------- */
@@ -214,8 +209,8 @@ function shiftSegment(i, side) {
     const x1 = inner, x0 = inner - S.seg;
     const yc = (x) => S.y + S.sag * Math.pow((C.PANEL.cx - x) / (S.perSide * pitch), 2);
     const t0 = yc(x0), t1 = yc(x1);
-    // the top leans toward the middle
-    const pts = [[x0 + S.slant, t0 - S.h / 2], [x1 + S.slant, t1 - S.h / 2], [x1 - S.slant * 0, t1 + S.h / 2], [x0, t0 + S.h / 2]];
+    // sheared as the shader shears it: the top slant toward the middle, the bottom slant away from it
+    const pts = [[x0 + S.slant, t0 - S.h / 2], [x1 + S.slant, t1 - S.h / 2], [x1 - S.slant, t1 + S.h / 2], [x0 - S.slant, t0 + S.h / 2]];
     return pts.map((p) => [mirrorX(p[0], side), p[1]]);
 }
 
@@ -234,6 +229,6 @@ function visibleRect(r) {
 module.exports = {
     RAD, hoodY, mirrorX,
     bracketOuterX, bracketWidth, bracketInnerX, bracketU, bracketS, bracketY, bracketLen, bracketFit, fitS, scaleMarks,
-    wingEdgeX, wingDistance, zoomOf, toPanel, toDesign, placeRect, designRect,
+    wingEdgeX, wingDistance, zoomOf, toPanel, toDesign, placeRect,
     gaugeCurve, gaugeAngle, gaugePoint, gaugeDir, shiftSegment, visibleRect,
 };

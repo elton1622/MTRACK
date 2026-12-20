@@ -37,22 +37,30 @@
 | `tp_fonts.js`, `tp_font_*.js` | the two distance-field faces (baked by `tools/bake_font.py`) |
 | `tp_engine.js` | ties it together; demo, restore, test pattern, watchdog test, status |
 | `tp_page.js`, `tp_preview.js` | the centre-screen app and its live miniature |
+| `tp_smooth.js` | the blades' spring and the shift lights' optional look-ahead |
+| `tp_format.js`, `tp_readouts.js` | how each readout is written (speed, clock, units) and the BC / side-block readouts |
 | `tp_sim.js` | the deterministic diesel model (demo and emulator) |
 | `tp_emufeed.js` | emulator only, loaded only when `TRACKPLUS_EMU_FEED` is set |
+| `cluster_render_client.js` | cluster-render's own Node client (vendored, unmodified, MPL-2.0) |
 
 ## On the cluster (target `panel`)
 
 | Layer | Kind | Rect | What |
 |---|---|---|---|
-| bg | effect | whole panel | black (the black level), the side blocks' hairlines and tyre symbol, **a window over BMW's gear letter** |
-| fuel, oil | effect + R8 sheet | 196 × 280 in the lower corners | BMW-style dials: silver arc, red pointer toward the dial's focus, grey sweep, cold and hot zones; labels, ticks, icons from the sheet |
-| revL, revR | effect + R8 sheet | 300 × 548 each | the mirrored rev brackets: per cross-section the outer contour, band width and scale position (a cubic per half, `tp_geom.bracketFit`), zones, trail, red pointer, contours, cold-limit hatching; ticks and numerals from the sheet |
-| centre | effect + num atlas | 448 × 248 | the gear, its shifter letter and the km/h speed as distance-field glyph cells, the three setup bars, the rule |
-| shift | effect | 740 × 56 | 2 × 10 slanted shift lights, dark until lit |
-| 38 text layers | text (SDF fonts) | mode, DEMO, km/h, mph, OFF, tyre block, engine block, odometer, BC block, bottom row | cluster-render lays the strings out; the unused block's layers hold empty strings |
+Each layer's rect is its design size; the side and centre groups are placed 10 % larger (`C.ZOOM`, the placed size
+in brackets).
 
-45 layers (of 64 per client), 6 assets (2 font atlases, 4 sheets, about 1.2 MB of cluster-render's 16 MB pixel
-memory), 5 distinct shaders (under the 16-shader burst). The speed and gear are drawn by M Track's shader, not text
+| Layer | Kind | Rect | What |
+|---|---|---|---|
+| bg | effect + R8 panel art | whole panel | black (the black level), the wings, the side blocks' hairlines and tyre symbol, the range pump; **windows over BMW's gear letter, the car's badge, AUTO H and the (P) parking-brake light** |
+| fuel, oil | effect + R8 sheet | 240 × 232 in the lower corners (264 × 255) | BMW-style dials: silver arc, red pointer toward the dial's focus, grey sweep (amber in reserve; on the oil dial blue while cold, amber from hot, red from critical); labels, ticks, icons from the sheet |
+| revL, revR | effect + R8 sheet | 300 × 540 each (330 × 594) | the mirrored rev brackets: per cross-section the outer contour, band width and scale position (a cubic per half, `tp_geom.bracketFit`), zones, trail, red pointer, contours, cold-limit hatching; ticks and numerals from the sheet |
+| centre | effect + num atlas | 448 × 256 (493 × 282) | the gear, its shifter letter and the km/h speed as distance-field glyph cells, the three setup bars, the rule |
+| shift | effect | 740 × 50 | 2 × 10 slanted shift lights, dark until lit |
+| 44 text layers | text (SDF fonts) | mode, DEMO, km/h, mph, OFF, tyre block, engine block, odometer, BC block, drive overview, bottom row | cluster-render lays the strings out; the unused block's layers hold empty strings |
+
+51 layers (of 64 per client; 52 with the parked test pattern), 7 assets (2 font atlases, the 192 × 256 panel art,
+4 sheets: about 1.35 MB of cluster-render's 16 MB pixel memory), 5 distinct shaders (under the 16-shader burst). The speed and gear are drawn by M Track's shader, not text
 layers, so the watchdog value can fade them. An rpm change costs two uniform messages per bracket (its scale
 position and its pointer's place, about 100 bytes each).
 

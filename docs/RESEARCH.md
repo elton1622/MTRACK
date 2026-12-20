@@ -70,7 +70,7 @@ The KOMBI itself takes slot 0x200 off screen while the panel is shown. Our layer
 
 1. **Cut-out through our layers**: does not help. A cut-out shows what the KOMBI draws *under* the panel, and slot 0x200 is not drawn while the panel is shown. (Cut-outs do help with Check Control pop-ups, which are drawn under the panel.)
 2. **Another target**: `map` (0x100, 1088×480) leaves BMW's gauges and the 0x200 card alone, but it cannot hold a full cluster theme. `hud` is the windscreen display. So no other target gives a full theme with the BC card beside it.
-3. **Release the panel on a BC press (BC peek)**: works with the service as it is. Hiding every layer shows BMW's gauges at once, and the 0x200 card comes back when the panel goes off screen, after the 3 s linger. A layer with `preload` keeps the scene loaded, so M Track comes back without a reload. Implemented as **BC mode: Native BC peek**.
+3. **Release the panel on a BC press (BC peek)**: works with the service as it is. Hiding every layer shows BMW's gauges at once, and the 0x200 card comes back when the panel goes off screen, after the 3 s linger. A layer with `preload` keeps the scene loaded, so M Track comes back without a reload. Implemented as **BC button: Show BMW's BC (peek)**.
 4. **Our own BC panel** fed from the KombiIF BC signals and cycled by the BC button, read-only, as Cockpit+ does on cars. Implemented as **BC mode: M Track BC panel** (default).
 
 The factory BC button is never touched: M Track only subscribes to the stalk and selection signals. It writes nothing, holds nothing back and sends nothing.

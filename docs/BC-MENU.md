@@ -7,7 +7,7 @@ never touches the BC button:
 
 | BC button setting | What a BC press does | Default |
 |---|---|---|
-| **M Track BC panel** | M Track's own BC panel on the right moves to its next page: trip average (consumption, average speed), range and fuel, distance and drive time, temperatures. Pick the pages you want on the BC widgets page | yes |
+| **M Track BC panel** | M Track's own BC panel on the right moves to its next page: the drive overview (driving mode, gearbox, oil temperature, fuel: the first page), trip average (consumption, average speed), range and fuel, distance and drive time, temperatures. Pick the pages you want on the BC widgets page | yes |
 | **Show BMW's BC (peek)** | M Track steps aside for a set time (5 to 30 s; 10 s by default). The BMW cluster comes back with its own BC card, and further presses page through BMW's BC as usual. M Track returns when the time is up | |
 | **Off** | M Track ignores the button. The right panel shows the two readouts you pick | |
 

@@ -32,11 +32,10 @@ const CE = C.CENTRE, P = C.PANELS;
 
 /**
  * The effect layers, bottom to top. `rect`: the design rect the shader works in (its u_rect); `place`: where the layer
- * sits on the panel (C.ZOOM: the design rect drawn larger about its group's point). The background stays over the
- * whole panel; its design rect is the panel seen through the zoom, so its drawing grows with the rest.
+ * sits on the panel (C.ZOOM: the design rect drawn larger about its group's point). The background is the exception:
+ * its rect is the plain panel (no zoom group), and its shader zooms the side blocks itself, keeping the windows onto
+ * BMW's drawing and the bottom row in panel coordinates.
  */
-// the background stays over the whole panel in panel coordinates: its shader draws the side blocks through the side
-// groups' zoom itself, and keeps the windows onto BMW's drawing and the bottom row where they are
 const EFFECTS = [
     { name: 'bg', shader: 'background', rect: Object.assign({}, PANEL_RECT), zoom: null, z: 0 },
     { name: 'fuel', shader: 'gauge', rect: S.gaugeRect(-1), zoom: 'left', z: 10, sheet: 'fuel' },
@@ -129,7 +128,7 @@ TEXTS.forEach((t) => { TEXT[t.name] = t; });
 function palette(get) { return C.PALETTES[get('palette')] || C.PALETTES.track; }
 const rgba = (c, k) => [clamp(c[0] * k, 0, 1), clamp(c[1] * k, 0, 1), clamp(c[2] * k, 0, 1), 1];
 
-/** The glyph cells (dst panel px, src atlas uv) of a string centred on x, capitals cap tall on baseline. */
+/** The glyph cells (dst in the centre layer's design coordinates, src atlas uv) of a string centred on x, capitals cap tall on baseline. */
 function cells(str, cap, baseline, xCentre, align) {
     const face = /^[0-9]+$/.test(str) ? F.track : F.num, k = cap / face.capHeight;
     const cs = F.codes(str);
@@ -198,7 +197,8 @@ function build(input) {
         u_badgeWin: dwin(get('carBadge') !== false, { x: num(get('badgeWindowX')) ? get('badgeWindowX') : bw.x,
             y: num(get('badgeWindowY')) ? get('badgeWindowY') : bw.y, w: bw.w, h: bw.h }),
         u_holdWin: dwin(get('carHold') !== false, hw),
-        u_parkWin: dwin(get('carHold') !== false, pw),
+        // BMW's red (P) parking-brake light is a warning light: its window is always open
+        u_parkWin: dwin(true, pw),
         u_fade: [0, bw.fade, hw.fade, pw.fade],
         u_lines: [TY.divider[0], TY.divider[1], TY.divider[2], tyres ? 0.82 : 0,
             r[0], r[1] - 52, r[2], 0.42, r[1] - 44, r[1], r[2], 0.85],
@@ -270,8 +270,10 @@ function build(input) {
         u_zone: [-1, 2, 0, lowFuel ? 1 : 0] }, dial(fuelV), dialCommon);
     const om = Gc.oil, oilV = num(t.oil) ? clamp((t.oil - om.min) / (om.max - om.min), 0, 1) : -1;
     const ro = S.gaugeRect(1);
+    const oz = (c) => Math.round((c - om.min) / (om.max - om.min) * 1000) / 1000;
+    // the oil fill: blue while cold, amber from hot, red from critical (the shader's oil zones)
     U.oil = Object.assign({ u_rect: [ro.x, ro.y, ro.w, ro.h], u_side: [1], u_value: [Math.round(oilV * 1000) / 1000],
-        u_zone: [(om.cold - om.min) / (om.max - om.min), (om.hot - om.min) / (om.max - om.min), 0, 0] }, dial(oilV), dialCommon);
+        u_zone: [oz(om.cold), oz(om.hot), oz(om.crit), 0] }, dial(oilV), dialCommon);
 
     // text
     const label = rgba(pal.label, bright), value = rgba(pal.value, bright), unit = rgba(pal.label, bright * 0.95);

@@ -6,12 +6,14 @@
  *
  * From the emulator, line-delimited JSON:
  *   { "iface": "...", "field": "...", "value": {...} }   a notification
+ *   { "iface": "...", "field": "...", "value": {...}, "notify": false }   a value only the getter answers (TPMS)
  *   { "iface": "...", "field": "...", "available": false }   a lost signal: its getter fails until it is notified again
  *   { "iface": "...", "available": false }               the whole provider is gone
  *   { "ui": { "do": "demo" | "stopDemo" | "restore" | "resume" | "test" | "untest" | "bc" | "set", key, value } }
  *                                                        what the centre screen's buttons do (scripted runs)
  * To the emulator: { "status": {...} } once a second and when the engine's status changes.
- * watch() keeps the last value of each field for getValue(), as the car's getters answer.
+ * watch() keeps the last value of each field for getValue(), as the car's getters answer, and, as the kit's
+ * signals.js does, reads every field it has once when an interface becomes available.
  */
 const net = require('net');
 
@@ -30,11 +32,21 @@ function create(path, log) {
             if (m.field) lost[m.iface + '.' + m.field] = true; else avail[m.iface] = false;
             return;
         }
+        const was = avail[m.iface];
         avail[m.iface] = true;
+        if (was !== true) setImmediate(() => fetchAll(m.iface));
         if (!m.field) return;
         lost[m.iface + '.' + m.field] = false;
         last[m.iface + '.' + m.field] = m.value;
+        if (m.notify === false) return;
         (handlers[m.iface] || []).forEach((h) => { if (h[m.field]) h[m.field](m.value); });
+    }
+    /** The kit's fetchAll: each watched field's getter value, once (a provider that comes back is read again). */
+    function fetchAll(iface) {
+        (handlers[iface] || []).forEach((h) => Object.keys(h).forEach((f) => {
+            const k = iface + '.' + f;
+            if (avail[iface] !== false && !lost[k] && k in last) h[f](last[k]);
+        }));
     }
     function ui(u) {
         const e = attached && attached.engine, s = attached && attached.settings;
@@ -49,6 +61,7 @@ function create(path, log) {
     function send(obj) { if (sock) { try { sock.write(JSON.stringify(obj) + '\n'); } catch (e) { /* gone */ } } }
     function connect() {
         sock = net.connect(path);
+        buf = '';                      // a line cut short by the old connection is not glued to the new one
         sock.setEncoding('utf8');
         sock.on('data', (d) => {
             buf += d;

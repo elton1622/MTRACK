@@ -26,7 +26,7 @@ async function main() {
                 pass++;
             } catch (e) {
                 fail++;
-                failures.push(f + ' > ' + name + '\n    ' + (e && e.stack || e).split('\n').slice(0, 4).join('\n    '));
+                failures.push(f + ' > ' + name + '\n    ' + String(e && e.stack || e).split('\n').slice(0, 4).join('\n    '));
             }
         }
     }

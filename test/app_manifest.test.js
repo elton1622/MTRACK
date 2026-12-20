@@ -24,7 +24,7 @@ module.exports = {
     'identity: id, version, logging id, vendor'() {
         assert.strictEqual(app.id, 'prowebio_track_plus');
         assert.strictEqual(app.title, 'M Track');
-        assert.strictEqual(app.version, '0.2.0');
+        assert.strictEqual(app.version, '0.2.1');
         assert.ok(/^[A-Z0-9]{4}$/.test(app.loggingId));
         assert.strictEqual(app.vendor, 'markwwd');
         assert.strictEqual(app.autostart, true);
@@ -94,13 +94,16 @@ module.exports = {
         assert.strictEqual(b.readUInt32BE(20), 140);
         assert.ok(b.length < 128 * 1024);
     },
-    'app code is Node 8 syntax (no ?., ??, optional catch, object spread)'() {
+    'app code is Node 8 syntax: every file compiles on this Node (run on 8.16.2: the car), and no ?., ?? or optional catch'() {
+        const vm = require('vm');
         jsFiles().forEach((f) => {
-            const src = fs.readFileSync(path.join(APP, f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '').replace(/'(?:[^'\\\n]|\\.)*'/g, "''");
+            const raw = fs.readFileSync(path.join(APP, f), 'utf8');
+            // compiled, not run: also the files the tests never load (main.js, tp_page.js, tp_preview.js, tp_emufeed.js)
+            assert.doesNotThrow(() => new vm.Script('(function (exports, require, module, __filename, __dirname) {' + raw + '\n})', { filename: f }), f);
+            const src = raw.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '').replace(/'(?:[^'\\\n]|\\.)*'/g, "''");
             assert.ok(!/\?\.[a-zA-Z_(\[]/.test(src), f + ': optional chaining');
             assert.ok(!/\?\?/.test(src), f + ': nullish coalescing');
             assert.ok(!/catch\s*\{/.test(src), f + ': optional catch binding');
-            assert.ok(!/\{\s*\.\.\.[a-zA-Z_]/.test(src), f + ': object spread');
         });
     },
     'the emulator feed is only loaded behind its environment variable'() {

@@ -9,5 +9,5 @@ This folder is the MGU App Kit by cauliflowermossgrape
   Store on the head unit) and runs it on a computer (`hu-stub.js`, `emu.js`); `emu/` is the centre-screen
   emulator's page; `platform/` the OAP permissions.
 - bimmer-lab's one change from upstream, kept: `tools/build.py` copies an app.json `"shared"` list of files (marked
-  "bimmer-lab addition"). Track+ does not use it.
-- Track+ makes **no changes** to this folder. Update it by copying a newer kit over it and running the tests.
+  "bimmer-lab addition"). M Track does not use it.
+- M Track makes **no changes** to this folder. Update it by copying a newer kit over it and running the tests.

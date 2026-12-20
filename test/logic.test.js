@@ -36,6 +36,8 @@ module.exports = {
         assert.deepStrictEqual(D.gearbox({ statusActualGearDrive: 'SIGNAL_UNGUELTIG' }), { stage: null, gear: null });
         assert.deepStrictEqual(D.gearSelection({ statusGearSelectionDrive: 7 }), { stage: 'D', gear: 3 });
         assert.strictEqual(D.gearSelection({ statusGearSelectionDrive: 0 }), null);
+        assert.deepStrictEqual(D.gearSelection({ statusGearSelectionDrive: '_4' }), { stage: 'D', gear: 4 });   // D4 by name
+        assert.deepStrictEqual(D.gearSelection({ statusGearSelectionDrive: 'P' }), { stage: 'P', gear: 0 });
     },
     'drive modes to slots'() {
         const m = (v) => D.driveMode({ actualValueModeDrivingExperience: v });
@@ -58,16 +60,27 @@ module.exports = {
     'engine type, tank, BC'() {
         assert.strictEqual(D.engineType({ typeEngine: 'DIESEL_B47' }), 'diesel');
         assert.strictEqual(D.engineType({ typeEngine: 6 }), 'diesel');
-        assert.strictEqual(D.engineType({ typeEngine: 2 }), 'petrol');
+        assert.strictEqual(D.engineType({ typeEngine: 4 }), 'petrol');
+        assert.strictEqual(D.engineType({ typeEngine: 'OTTO_B48' }), 'petrol');
+        assert.strictEqual(D.engineType({ typeEngine: 'HYBRIDMOTOR' }), 'petrol');
+        assert.strictEqual(D.engineType({ typeEngine: 2 }), null);     // not a known type: the profile stays
+        assert.strictEqual(D.engineType({ typeEngine: 15 }), null);    // invalid
+        assert.strictEqual(D.engineType({ typeEngine: 0 }), null);     // no information
         assert.strictEqual(D.engineType({}), null);
         assert.deepStrictEqual(D.tank({ fluidLevelFuelTank: 38, range: 4095 }), { fuelL: 38, rangeKm: null, odoKm: null });
         assert.strictEqual(D.tank({ fluidLevelFuelTank: 38, range: 600, mileageKilometre: 58577 }).odoKm, 58577);
         assert.strictEqual(D.tank({ mileageKilometre: 16777215 }).odoKm, null);
-        // TPMS: x0.1 in the car's unit (bar, psi or kPa by range), temperatures + 40, invalid -> null
+        // TPMS: x0.1 in the car's unit (an inflated tyre says which: bar, psi or kPa), temperatures + 40, invalid -> null
         const tp = D.tyrePressures({ actualValuePressureTyreFLH: 26, actualValuePressureTyreFRH: 12, actualValuePressureTyreRLH: 65535, actualValuePressureTyreRRH: 2500 }, 'actualValuePressureTyre');
-        assert.deepStrictEqual([tp.FL, tp.FR, tp.RL, tp.RR, tp.psi], [2.6, 1.2, null, 2.5, false]);
+        assert.deepStrictEqual([tp.FL, tp.FR, tp.RL, tp.RR, tp.psi, tp.unit], [2.6, 1.2, null, null, false, 'bar']);
         const ps = D.tyrePressures({ actualValuePressureTyreFLH: 330 }, 'actualValuePressureTyre');
-        assert.ok(ps.psi && Math.abs(ps.FL - 2.275) < 0.01 && ps.FR === null);
+        assert.ok(ps.psi && ps.unit === 'psi' && Math.abs(ps.FL - 2.275) < 0.01 && ps.FR === null);
+        const kp = D.tyrePressures({ actualValuePressureTyreFLH: 2500, actualValuePressureTyreFRH: 500 }, 'actualValuePressureTyre');
+        assert.deepStrictEqual([kp.FL, kp.FR, kp.unit], [2.5, 0.5, 'kpa']);      // a low tyre reads once the unit is known
+        // a low value alone does not say its unit: nothing until one does, then the unit holds (a flat tyre reads as one)
+        assert.strictEqual(D.tyrePressures({ actualValuePressureTyreFLH: 8 }, 'actualValuePressureTyre').FL, null);
+        assert.strictEqual(D.tyrePressures({ actualValuePressureTyreFLH: 8 }, 'actualValuePressureTyre', 'bar').FL, 0.8);
+        assert.ok(Math.abs(D.tyrePressures({ actualValuePressureTyreFLH: 80 }, 'actualValuePressureTyre', 'psi').FL - 0.552) < 0.01);
         assert.deepStrictEqual(D.tyreTemps({ actualValueTemperatureTyreFLH: 67, actualValueTemperatureTyreFRH: 65535 }, false), { FL: 27, FR: null, RL: null, RR: null });
         assert.ok(Math.abs(D.tyreTemps({ actualValueTemperatureTyreFLH: 120 }, true).FL - 26.67) < 0.01);   // 80 F
         assert.strictEqual(D.anyCorner(D.tyreTemps({}, false)), false);
@@ -75,8 +88,12 @@ module.exports = {
         assert.ok(Math.abs(bc.consumption - 5.9) < 1e-9 && Math.abs(bc.avgSpeed - 47) < 1e-9);
         assert.strictEqual(D.bcAverage({ consumptionAverage1BC1: 59, statusUnitOfMeasurementConsumptionBC: 7 }).consumption, null);
         assert.ok(Math.abs(D.toL100(40, 3) - 5.88) < 0.01);                                  // 40 mpg US
+        assert.ok(Math.abs(D.bcAverage({ speedAverage1BC1: 300, statusUnitOfMeasurementSpeedBC: 2 }).avgSpeed - 48.28) < 0.01);       // mph by number
+        assert.ok(Math.abs(D.bcAverage({ speedAverage1BC1: 300, statusUnitOfMeasurementSpeedBC: 'MPH__MLS' }).avgSpeed - 48.28) < 0.01);
         assert.deepStrictEqual(D.bcTravel({ wayPassed: 23, rideDurationHours: 1, rideDurationMinutes: 5 }), { tripKm: 23, tripMin: 65 });
-        assert.deepStrictEqual(D.clock({ displayHour: 7, displayMinute: 5 }), { h: 7, m: 5 });
+        assert.deepStrictEqual(D.clock({ displayHour: 7, displayMinute: 5 }), { h: 7, m: 5, s: 0 });
+        assert.deepStrictEqual(D.clock({ displayHour: 7, displayMinute: 5, displaySecond: 30, statusDisplayClockTimeDate: 1 }), { h: 7, m: 5, s: 30 });
+        assert.strictEqual(D.clock({ displayHour: 7, displayMinute: 5, statusDisplayClockTimeDate: 2 }), null);   // the cluster shows --:--
         assert.strictEqual(D.clock({ displayHour: 7, displayMinute: 5, statusDisplayClockTimeDate: 15 }), null);
         assert.strictEqual(D.clock({ displayHour: 25, displayMinute: 5 }), null);
     },
@@ -85,8 +102,17 @@ module.exports = {
         assert.strictEqual(D.ccCount([{ id: 1 }, { id: 2 }]), 2);
         assert.strictEqual(D.ccCount({ list: [{ id: 3 }] }), 1);
         assert.strictEqual(D.ccCount('x'), null);
+        // entries as BMW's apps read them: { ccmId, activeState }, wherever they sit
+        assert.deepStrictEqual(D.ccEntries([{ ccmId: 7, activeState: 'AKTIV' }, { ccmId: 9, activeState: 'INAKTIV' }]), [{ id: '7', active: true }, { id: '9', active: false }]);
+        assert.deepStrictEqual(D.ccEntries({ list: [{ ccmId: 3, activeState: 0 }] }), [{ id: '3', active: true }]);
+        assert.deepStrictEqual(D.ccEntries([]), []);
+        assert.deepStrictEqual(D.ccEntries({ list: [] }), []);
+        assert.strictEqual(D.ccEntries([{ id: 1 }]), null);           // another shape: counted by ccCount
         assert.strictEqual(D.dayNight({ dayNightChangeOver: 'NACHT' }), 'night');
         assert.strictEqual(D.dayNight({ dayNightChangeOver: 'TAG' }), 'day');
+        assert.strictEqual(D.dayNight({ dayNightChangeOver: 2 }), 'night');
+        assert.strictEqual(D.dayNight({ dayNightChangeOver: 1 }), 'day');
+        assert.strictEqual(D.dayNight({ dayNightChangeOver: 'KEINE_AENDERUNG' }), null);   // no change: kept by the engine
         assert.strictEqual(D.dayNight({}), null);
     },
     'scale: diesel defaults are consistent'() {

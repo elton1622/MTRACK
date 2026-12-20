@@ -6,11 +6,17 @@
  *
  *   - framing (u32 length LE | u8 type | body), ops: hello, asset + F frames, font, layer (effect, text), set,
  *     uniform (arrays too), bind, value, link, animate, stop, drop, status, cutout
- *   - limits: 64 layers a client and 96 in all, 16 assets a client, 16 MiB pixel memory (assets twice)
+ *   - limits: 64 layers a client and 96 in all, 16 assets a client and 32 in all, 8 fonts a client, 16 MiB pixel
+ *     memory (assets twice), 32 uniforms a layer, 16 animations a layer; the real service's field ranges and refs
+ *   - frames checked as the service checks them (a malformed header, a rectangle outside the asset, the byte count)
  *   - the panel target: acquiring -> shown while a visible layer has content, lingering 3 s after the last one,
  *     then idle; 'preload' keeps it loaded
  *   - layer states: waiting / shown / hidden / error (a shader the page cannot compile is refused as on the car)
  *   - faults: BMW holding the panel (parked behind stock), a warning lock, the service restarting, a quarantine
+ *     (the client is parked: everything it sends is dropped until the fault ends, which closes it: an ignition cycle)
+ *
+ * Not modelled: a shader compiles only once the page draws it (the real service compiles when the layer is made),
+ * so a broken shader shows up only with the page open and the panel shown.
  *
  *   const cr = new FakeClusterRender(socketPath, { log });
  *   cr.on('scene', fn)     a client's state changed (the page redraws)
@@ -24,14 +30,17 @@ const fs = require('fs');
 const EventEmitter = require('events');
 
 const JSON_T = 0x4a, FRAME_T = 0x46;
-const LIMITS = { layersPerClient: 64, layers: 96, assetsPerClient: 16, pixelMemory: 16 << 20 };
+const LIMITS = { layersPerClient: 64, layers: 96, assetsPerClient: 16, assets: 32, fontsPerClient: 8, pixelMemory: 16 << 20,
+    uniformsPerLayer: 32, floatsPerLayer: 4096, animsPerLayer: 16 };
+const CLASSES = { ambient: true, content: true, overlay: true, alert: true };
+/** The real service's ranges for a layer's settable fields (server.cpp layer_params). */
+const RANGES = { z: [-1000, 1000], x: [-4096, 4096], y: [-4096, 4096], w: [1, 4096], h: [1, 4096], opacity: [0, 1] };
 const TARGETS = { panel: [1920, 720], map: [1088, 480], hud: [800, 480] };
 const LINGER_MS = 3000, ACQUIRE_MS = 350;
+// only what this stand-in does: a client that asks for more (canvas, meshes, shared-memory frames) is told "no"
 const HELLO = {
     ev: 'hello', proto: 1, backend: 'id7', targets: 'map:1088x480,panel:1920x720,hud:800x480',
-    repeat: 1, always_packed: 1, host_edge: 1, preload: 1, others_fps: 1, render_state: 1, samplers: 1,
-    host_layers: 1, host_hide: 1, fresh_ms: 1, canvas: 1, curves: 1, nodes: 1, draw: 1, instances: 1, cube: 1,
-    values: 1, text: 1, shm_frames: 0, scene_anim: 1, over_order: 1, cutout: 1,
+    preload: 1, samplers: 1, values: 1, text: 1, cutout: 1,
 };
 
 let nextCid = 1;
@@ -99,7 +108,7 @@ class FakeClusterRender extends EventEmitter {
     _accept(sock) {
         if (this.faults.down) { sock.destroy(); return; }
         const c = { id: nextCid++, sock, app: '', buf: Buffer.alloc(0), layers: new Map(), assets: new Map(), fonts: new Map(),
-            values: new Map(), order: 0, hello: false, errors: [], cutouts: {} };
+            values: new Map(), order: 0, hello: false, parked: false, errors: [], cutouts: {} };
         this.clients.set(c.id, c);
         sock.on('data', (d) => this._data(c, d));
         sock.on('error', () => {});
@@ -125,12 +134,14 @@ class FakeClusterRender extends EventEmitter {
             const type = c.buf[off + 4], body = c.buf.slice(off + 5, off + 4 + len);
             off += 4 + len;
             this.msgs++; this.bytes += 4 + len; this.window.push([Date.now(), 4 + len]);
+            if (c.parked) continue;            // quarantined: the service drops everything the client sends
             if (type === JSON_T) {
                 let m;
                 try { m = JSON.parse(body.toString('utf8')); } catch (e) { this._send(c, { ev: 'error', op: '?', reason: 'malformed' }); continue; }
                 try { this._op(c, m); } catch (e) { this._send(c, { ev: 'error', op: m.op, ref: m.ref, reason: 'emulator: ' + e.message }); }
-            } else if (type === FRAME_T) this._frame(c, body);
-            else this._send(c, { ev: 'error', op: 'frame', reason: 'unknown message type ' + type });
+            } else if (type === FRAME_T) {
+                try { this._frame(c, body); } catch (e) { this._send(c, { ev: 'error', op: 'frame', ref: 0, reason: 'malformed frame' }); }
+            } else this._send(c, { ev: 'error', op: 'frame', reason: 'unknown message type ' + type });
         }
         c.buf = c.buf.slice(off);
     }
@@ -147,18 +158,38 @@ class FakeClusterRender extends EventEmitter {
         return n;
     }
     _layerCount() { let n = 0; this.clients.forEach((c) => { n += c.layers.size; }); return n; }
+    _assetCount() { let n = 0; this.clients.forEach((c) => { n += c.assets.size; }); return n; }
+    /** Whether a ref is taken by anything of the client's (layers, assets, fonts and values share one space). */
+    _refUsed(c, ref) { return c.layers.has(ref) || c.assets.has(ref) || c.fonts.has(ref) || c.values.has(ref); }
+    /** The real service's checks of a layer's settable fields: '' or the reason. */
+    _params(m) {
+        if (m.class !== undefined && !CLASSES[m.class]) return 'class must be ambient, content, overlay or alert';
+        const keys = Object.keys(RANGES);
+        for (let i = 0; i < keys.length; i++) {
+            const k = keys[i];
+            if (m[k] === undefined) continue;
+            const v = Number(m[k]);
+            if (m[k] === '' || !(v >= RANGES[k][0] && v <= RANGES[k][1])) return k + ' must be a number from ' + RANGES[k][0] + ' to ' + RANGES[k][1];
+        }
+        return '';
+    }
 
     _op(c, m) {
         switch (m.op) {
             case 'hello':
                 c.app = String(m.app || '');
-                if (this.faults.quarantine) { this._send(c, { ev: 'quarantine', reason: 'emulator: the loss guard quarantined this app' }); return; }
+                if (this.faults.quarantine) {
+                    c.parked = true;
+                    this._send(c, { ev: 'quarantine', reason: 'emulator: the loss guard quarantined this app' });
+                    return;
+                }
                 c.hello = true;
                 this._send(c, HELLO);
                 this._send(c, { ev: 'target', target: 'panel', state: this.panel.state, holder: this.panel.holder, reason: this.panel.reason, rendering: 'none', guide_disabled: 0, disabled: 0 });
                 break;
             case 'asset': {
-                if (c.assets.size >= LIMITS.assetsPerClient && !c.assets.has(m.ref)) return this._refuse(c, m, 'too many assets');
+                if (this._refUsed(c, m.ref)) return this._refuse(c, m, 'ref in use');
+                if (c.assets.size >= LIMITS.assetsPerClient || this._assetCount() >= LIMITS.assets) return this._refuse(c, m, 'too many assets');
                 const bpp = m.format === 'r8' ? 1 : m.format === 'rgba8' || !m.format ? 4 : 0;
                 if (!bpp) return this._refuse(c, m, 'emulator: format ' + m.format + ' not drawn here');
                 if (!(m.w >= 1 && m.w <= 2048 && m.h >= 1 && m.h <= 2048)) return this._refuse(c, m, 'w and h are 1-2048');
@@ -169,6 +200,8 @@ class FakeClusterRender extends EventEmitter {
                 break;
             }
             case 'font': {
+                if (this._refUsed(c, m.ref)) return this._refuse(c, m, 'ref in use');
+                if (c.fonts.size >= LIMITS.fontsPerClient) return this._refuse(c, m, 'at most ' + LIMITS.fontsPerClient + ' fonts a client');
                 const a = c.assets.get(m.asset);
                 if (!a || a.format !== 'r8') return this._refuse(c, m, "a font's atlas is an r8 asset");
                 const f = parseFont(m, a);
@@ -177,9 +210,12 @@ class FakeClusterRender extends EventEmitter {
                 break;
             }
             case 'layer': {
-                if (!c.layers.has(m.ref) && c.layers.size >= LIMITS.layersPerClient) return this._refuse(c, m, 'too many layers');
-                if (!c.layers.has(m.ref) && this._layerCount() >= LIMITS.layers) return this._refuse(c, m, 'too many layers');
+                if (this._refUsed(c, m.ref)) return this._refuse(c, m, 'ref in use');
+                if (c.layers.size >= LIMITS.layersPerClient) return this._refuse(c, m, 'too many layers');
+                if (this._layerCount() >= LIMITS.layers) return this._refuse(c, m, 'too many layers');
                 if (!TARGETS[m.target]) return this._refuse(c, m, 'no such target ' + m.target);
+                const bad = this._params(m);
+                if (bad) return this._refuse(c, m, bad);
                 if (m.kind !== 'effect' && m.kind !== 'text') return this._refuse(c, m, 'emulator: kind ' + m.kind + ' not drawn here');
                 if (m.kind === 'effect' && (!m.fs || m.fs.length > 65536)) return this._refuse(c, m, 'a shader is at most 65536 bytes');
                 if (m.kind === 'text' && !c.fonts.has(m.font)) return this._refuse(c, m, 'no such font');
@@ -195,15 +231,22 @@ class FakeClusterRender extends EventEmitter {
             case 'set': {
                 const l = c.layers.get(m.ref);
                 if (!l) return this._refuse(c, m, 'no such layer');
+                const bad = this._params(m);
+                if (bad) return this._refuse(c, m, bad);
                 ['x', 'y', 'w', 'h', 'z', 'visible', 'preload', 'opacity'].forEach((k) => { if (m[k] !== undefined) l[k] = m[k]; });
                 if (m.class) l.klass = m.class;
                 break;
             }
             case 'uniform': {
                 const l = c.layers.get(m.ref);
-                if (!l || l.kind !== 'effect') return this._refuse(c, m, 'no such layer');
-                const v = String(m.v).split(' ').map(Number);
-                if (!v.every((x) => isFinite(x))) return this._refuse(c, m, 'v is numbers');
+                if (!l) return this._refuse(c, m, 'no such layer');
+                if (l.kind !== 'effect') return this._refuse(c, m, 'uniforms are for effect layers and mesh parts');
+                const v = String(m.v).split(' ').filter(Boolean).map(Number);
+                if (!v.length || !v.every((x) => isFinite(x))) return this._refuse(c, m, 'a uniform needs a name and 1 to 4 finite numbers in v');
+                if (!l.uniforms[m.name] && Object.keys(l.uniforms).length >= LIMITS.uniformsPerLayer) return this._refuse(c, m, 'at most ' + LIMITS.uniformsPerLayer + ' uniforms a layer');
+                let floats = v.length;
+                Object.keys(l.uniforms).forEach((k) => { if (k !== m.name) floats += l.uniforms[k].v.length; });
+                if (floats > LIMITS.floatsPerLayer) return this._refuse(c, m, 'at most ' + LIMITS.floatsPerLayer + ' values a quad or part');
                 l.uniforms[m.name] = { v, type: m.type || null };
                 break;
             }
@@ -216,6 +259,7 @@ class FakeClusterRender extends EventEmitter {
             }
             case 'value':
                 if (c.values.has(m.ref) && m.target === undefined) { c.values.get(m.ref).v = String(m.v).split(' ').map(Number); break; }
+                if (this._refUsed(c, m.ref)) return this._refuse(c, m, 'ref in use');
                 c.values.set(m.ref, { ref: m.ref, target: m.target, type: m.type || 'float', v: String(m.v === undefined ? '0' : m.v).split(' ').map(Number), anim: null });
                 break;
             case 'link': {
@@ -231,25 +275,26 @@ class FakeClusterRender extends EventEmitter {
                 if (val) { val.anim = { id: m.anim, keys, loop: !!m.loop, start: Date.now() }; break; }
                 const l = c.layers.get(m.ref);
                 if (!l) return this._refuse(c, m, 'no such layer');
+                if (!l.anims[m.anim] && Object.keys(l.anims).length >= LIMITS.animsPerLayer) return this._refuse(c, m, 'at most ' + LIMITS.animsPerLayer + ' animations a layer');
                 l.anims[m.anim] = { property: m.property, name: m.name, keys, loop: !!m.loop, start: Date.now() };
                 break;
             }
             case 'stop': {
-                const val = c.values.get(m.ref);
-                if (val && val.anim && val.anim.id === m.anim) val.anim = null;
-                const l = c.layers.get(m.ref);
-                if (l) delete l.anims[m.anim];
-                break;
+                const val = c.values.get(m.ref), l = c.layers.get(m.ref);
+                if (val && val.anim && val.anim.id === m.anim) { val.anim = null; break; }
+                if (l && l.anims[m.anim]) { delete l.anims[m.anim]; break; }
+                if (!val && !l) return this._refuse(c, m, 'no such layer');
+                return this._refuse(c, m, 'no such animation');
             }
             case 'text': {
                 const l = c.layers.get(m.ref);
-                if (!l || l.kind !== 'text') return this._refuse(c, m, 'no such text layer');
+                if (!l) return this._refuse(c, m, 'no such layer');
+                if (l.kind !== 'text') return this._refuse(c, m, 'only a text layer takes text');
                 if (m.text !== undefined) {
                     if (Buffer.byteLength(String(m.text), 'utf8') > 1024) return this._refuse(c, m, 'text is at most 1024 bytes of UTF-8');
-                    if (String(m.text) !== l.text) delete l.glyphError;    // a new string is written again
                     l.text = String(m.text);
                 }
-                if (m.color !== undefined || m.size !== undefined) delete l.glyphError;
+                delete l.glyphError;    // any text message writes the layer again (the service's set_style always runs)
                 ['align', 'spacing', 'size'].forEach((k) => { if (m[k] !== undefined) l[k] = m[k]; });
                 if (m.color !== undefined) l.color = String(m.color).split(' ').map(Number);
                 break;
@@ -263,7 +308,13 @@ class FakeClusterRender extends EventEmitter {
                     if (used) return this._refuse(c, m, 'asset in use');
                     c.assets.delete(m.ref); break;
                 }
-                if (c.fonts.delete(m.ref) || c.values.delete(m.ref)) break;
+                if (c.fonts.has(m.ref)) {
+                    let used = false;
+                    c.layers.forEach((l) => { if (l.kind === 'text' && l.font === m.ref) used = true; });
+                    if (used) return this._refuse(c, m, 'font in use');
+                    c.fonts.delete(m.ref); break;
+                }
+                if (c.values.delete(m.ref)) break;
                 return this._refuse(c, m, 'no such layer');
             case 'cutout':
                 c.cutouts[m.id || 0] = m.w && m.h ? { x: m.x, y: m.y, w: m.w, h: m.h } : null;
@@ -278,20 +329,31 @@ class FakeClusterRender extends EventEmitter {
     }
 
     _frame(c, b) {
+        if (b.length < 14) return this._send(c, { ev: 'error', op: 'frame', ref: 0, reason: 'malformed frame' });
         const ref = b.readUInt32LE(0), n = b.readUInt16LE(12);
+        if (b.length < 14 + n * 8) return this._send(c, { ev: 'error', op: 'frame', ref: 0, reason: 'malformed frame' });
         const a = c.assets.get(ref);
-        if (!a) return this._send(c, { ev: 'error', op: 'frame', ref, reason: 'no such asset' });
-        let off = 14 + n * 8;
+        if (!a) return this._send(c, { ev: 'error', op: 'frame', ref, reason: 'no such layer' });
+        const off = 14 + n * 8;
         const px = b.slice(off);
         if (!n) {
             if (px.length !== a.bytes) return this._send(c, { ev: 'error', op: 'frame', ref, reason: 'a whole asset is ' + a.bytes + ' bytes' });
             px.copy(a.px);
         } else {
-            let p = 0;
+            // checked as the service checks them, before anything is written
+            const rects = [];
+            let need = 0;
             for (let i = 0; i < n; i++) {
                 const x = b.readUInt16LE(14 + i * 8), y = b.readUInt16LE(16 + i * 8), w = b.readUInt16LE(18 + i * 8), h = b.readUInt16LE(20 + i * 8);
-                for (let r = 0; r < h; r++) { px.copy(a.px, ((y + r) * a.w + x) * a.bpp, p, p + w * a.bpp); p += w * a.bpp; }
+                if (!w || !h || x + w > a.w || y + h > a.h) return this._send(c, { ev: 'error', op: 'frame', ref, reason: 'rectangle outside the asset' });
+                rects.push([x, y, w, h]);
+                need += w * h * a.bpp;
             }
+            if (px.length !== need) return this._send(c, { ev: 'error', op: 'frame', ref, reason: 'rectangles need ' + need + ' bytes' });
+            let p = 0;
+            rects.forEach((r) => {
+                for (let row = 0; row < r[3]; row++) { px.copy(a.px, ((r[1] + row) * a.w + r[0]) * a.bpp, p, p + r[2] * a.bpp); p += r[2] * a.bpp; }
+            });
         }
         a.have = true; a.version++;
         this._scene();
@@ -302,6 +364,15 @@ class FakeClusterRender extends EventEmitter {
         if (!l || l.error) return;
         l.error = String(reason).slice(0, 400);
         this._refuse(c, { op: 'layer', ref }, 'the shader did not compile: ' + l.error);
+        this._scene();
+    }
+
+    /** A bind or link the page found the shader cannot take: refused, and the layer in error (it samples nothing). */
+    pageRefusal(cid, ref, op, reason) {
+        const c = this.clients.get(cid), l = c && c.layers.get(ref);
+        if (!l || l.error) return;
+        l.error = String(reason).slice(0, 400);
+        this._refuse(c, { op, ref }, l.error);
         this._scene();
     }
 
@@ -317,7 +388,9 @@ class FakeClusterRender extends EventEmitter {
                 if (l.kind === 'text' && l.text) l.glyphError = 'the renderer refused ' + Array.from(l.text).length + ' glyphs';
             }));
         } else this.faults[name] = !!on;
+        // on: every client reconnects and is parked at its hello. Off: as an ignition cycle, the parked ones are closed
         if (name === 'quarantine' && on) this.clients.forEach((c) => c.sock.destroy());
+        if (name === 'quarantine' && !on) this.clients.forEach((c) => { if (c.parked) c.sock.destroy(); });
         this._scene();
     }
 
@@ -331,8 +404,10 @@ class FakeClusterRender extends EventEmitter {
             if (l.visible && !l.error && this._ready(c, l)) wants = true;
         }));
         const p = this.panel, prev = p.state + p.holder;
-        if (this.faults.lock && (p.state === 'shown' || p.state === 'acquiring' || p.state === 'lingering')) { p.state = 'waiting'; p.holder = 'stock'; p.reason = 'locked by a warning'; }
-        else if (this.faults.stock && wants && p.state !== 'parked') { p.state = 'parked'; p.holder = 'stock'; p.reason = 'parked behind stock'; }
+        // parked or waiting and nothing wants the panel: released, no linger (slots.cpp)
+        if (!wants && (p.state === 'parked' || p.state === 'waiting')) { p.state = preload ? 'loaded' : 'idle'; p.holder = ''; p.reason = ''; p.since = now; }
+        else if (this.faults.lock && wants && p.state !== 'waiting') { p.state = 'waiting'; p.holder = ''; p.reason = 'slot locked'; p.since = now; }
+        else if (this.faults.stock && !this.faults.lock && wants && p.state !== 'parked') { p.state = 'parked'; p.holder = 'stock'; p.reason = 'parked behind stock'; }
         else if (!this.faults.stock && !this.faults.lock && (p.state === 'parked' || p.state === 'waiting')) { p.state = wants ? 'acquiring' : 'idle'; p.holder = ''; p.reason = ''; p.since = now; }
         else if (wants && (p.state === 'idle' || p.state === 'loaded')) { p.state = 'acquiring'; p.since = now; }
         else if (wants && p.state === 'acquiring' && now - p.since >= ACQUIRE_MS) { p.state = 'shown'; p.since = now; }
@@ -349,9 +424,9 @@ class FakeClusterRender extends EventEmitter {
             if (l.error) st = 'error';
             else if (l.glyphError) { st = 'error'; why = l.glyphError; }
             else if (!l.visible) st = 'hidden';
-            else if (!this._ready(c, l)) { st = 'stalled'; why = 'an asset it samples is not written yet'; }
+            else if (!this._ready(c, l)) st = 'stalled';
             else if (p.state === 'shown' || p.state === 'lingering') st = 'shown';
-            else { st = 'waiting'; why = 'target ' + p.state; }
+            else { st = 'waiting'; why = 'target ' + p.state + (p.reason ? ': ' + p.reason : ''); }
             if (st !== l.state || why !== l.reason) {
                 l.state = st; l.reason = why;
                 if (c.hello) this._send(c, { ev: 'layer', ref: l.ref, state: st, reason: why || (st === 'error' ? l.error : '') });
@@ -382,9 +457,13 @@ class FakeClusterRender extends EventEmitter {
                 values[v.ref] = cur;
             });
             const layers = [];
+            // a text layer's u_color as the service holds it: the text message's colour premultiplied; an animation's
+            // keys as they come (so a fade to r,g,b,0 draws added on top, as on the car)
+            const premul = (c) => [c[0] * c[3], c[1] * c[3], c[2] * c[3], c[3]];
             const animColor = (l) => {
-                if (this.playAnims === false || l.kind !== 'text') return l.color;
-                let col = l.color;
+                if (l.kind !== 'text') return l.color;
+                if (this.playAnims === false) return premul(l.color);
+                let col = premul(l.color);
                 Object.keys(l.anims).forEach((k) => {
                     const a = l.anims[k];
                     if (a.property !== 'uniform' || a.name !== 'u_color') return;
@@ -396,7 +475,7 @@ class FakeClusterRender extends EventEmitter {
             };
             c.layers.forEach((l) => layers.push({
                 ref: l.ref, kind: l.kind, target: l.target, klass: l.klass, z: l.z, order: l.order, x: l.x, y: l.y, w: l.w, h: l.h,
-                visible: l.visible, state: l.state, error: l.error, uniforms: l.uniforms, binds: l.binds,
+                visible: l.visible, state: l.state, error: l.error || l.glyphError || '', uniforms: l.uniforms, binds: l.binds,
                 links: Object.keys(l.links).reduce((o, k) => { o[k] = values[l.links[k]]; return o; }, {}),
                 fsHash: l.fs ? hash(l.fs) : null, font: l.font, max: l.max, text: l.text, align: l.align, spacing: l.spacing, size: l.size, color: animColor(l), opacity: l.opacity,
             }));

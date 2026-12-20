@@ -21,7 +21,7 @@ const D = require('./tp_decode');
 class BcButton {
     constructor(opts) {
         this.maxPress = (opts && opts.maxPressMs) || C.TIMING.bcPressMaxMs;
-        this.debounce = (opts && opts.debounceMs) || 800;
+        this.debounce = (opts && opts.debounceMs) || C.TIMING.bcDebounceMs;
         this.down = null;          // when the BC bit went down (stalk)
         this.stalkSeen = false;    // the stalk source has reported at least once
         this.selBase = null;       // the last BC page id
@@ -86,10 +86,11 @@ class BcPages {
 /** Native BC peek: M Track steps aside for a while after each click, so BMW's own BC card shows. */
 class Peek {
     constructor() { this.until = 0; }
-    press(now, ms) { this.until = now + ms; }
-    active(now) { return now < this.until; }
+    press(now, ms) { this.until = now + ms; this.from = now; }
+    /** A clock that went back before the press ends the peek (it never lasts longer than asked). */
+    active(now) { return now < this.until && now >= (this.from || 0); }
     cancel() { this.until = 0; }
-    left(now) { return Math.max(0, this.until - now); }
+    left(now) { return this.active(now) ? this.until - now : 0; }
 }
 
 module.exports = { BcButton, BcPages, Peek, PAGES, PAGE_ORDER };

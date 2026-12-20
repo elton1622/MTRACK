@@ -62,7 +62,7 @@
         'precision mediump float; varying vec2 v_t; uniform sampler2D u_atlas; uniform vec4 u_color; uniform float u_sdf; uniform float u_aa;\n' +
         'void main() { float v = texture2D(u_atlas, v_t).r; float a;\n' +
         ' if (u_sdf > 0.0) { float w = ' + (deriv ? 'max(fwidth(v) * 0.75, 0.002)' : 'u_aa') + '; a = smoothstep(0.5 - w, 0.5 + w, v); } else a = v;\n' +
-        ' a *= u_color.a; gl_FragColor = vec4(u_color.rgb * a, a); }';
+        ' gl_FragColor = u_color * a; }';   // u_color premultiplied, as the service's text shader takes it
     const TEXT_VS = 'attribute vec2 a_position; attribute vec2 a_t; varying vec2 v_t; void main() { v_t = a_t; gl_Position = vec4(a_position.x / 960.0 - 1.0, 1.0 - a_position.y / 360.0, 0.0, 1.0); }';
     let textProg = null;
     function textProgram() {
@@ -110,8 +110,21 @@
                 window.__emu.errors.push('layer ' + l.ref + ': ' + e.message);
                 fetch('/shader-error', { method: 'POST', body: JSON.stringify({ c: cid, r: l.ref, reason: String(e.message || e) }) });
             }
-        });
+        }).catch((e) => { programs[key] = { error: 'the shader could not be fetched: ' + e }; });
         return programs[key];
+    }
+    /** As the service refuses them: a bind to a sampler the shader lacks, a link to a uniform it lacks (once a layer). */
+    const checked = {};
+    function checkNames(cid, l, pr) {
+        const key = cid + ':' + l.ref + ':' + l.fsHash + ':' + Object.keys(l.binds).join(',') + ':' + Object.keys(l.links).join(',');
+        if (checked[key]) return;
+        checked[key] = true;
+        const refuse = (op, reason) => {
+            window.__emu.errors.push('layer ' + l.ref + ': ' + reason);
+            fetch('/refusal', { method: 'POST', body: JSON.stringify({ c: cid, r: l.ref, op, reason }) });
+        };
+        Object.keys(l.binds).forEach((s) => { if (!pr.u[s] || pr.u[s].type !== gl.SAMPLER_2D) refuse('bind', 'the shader has no sampler ' + s); });
+        Object.keys(l.links).forEach((n) => { if (!pr.u[n]) refuse('link', 'the shader has no uniform ' + n); });
     }
     function setUniform(u, v) {
         const T = gl;
@@ -129,6 +142,7 @@
     function drawEffect(cid, client, l) {
         const pr = effectProgram(cid, l);
         if (!pr || !pr.p) return;
+        checkNames(cid, l, pr);
         gl.useProgram(pr.p);
         gl.bindBuffer(gl.ARRAY_BUFFER, quad);
         gl.enableVertexAttribArray(0);
@@ -216,7 +230,8 @@
         if (st !== 'shown' && st !== 'lingering') return;
         gl.enable(gl.BLEND);
         const all = [];
-        scene.clients.forEach((c) => c.layers.forEach((l) => { if (l.target === 'panel' && l.visible && !l.error) all.push({ c, l }); }));
+        // a layer in error is not drawn (a refused shader, a text whose glyphs the renderer refused)
+        scene.clients.forEach((c) => c.layers.forEach((l) => { if (l.target === 'panel' && l.visible && !l.error && l.state !== 'error') all.push({ c, l }); }));
         all.sort((a, b) => (CLASS[a.l.klass] - CLASS[b.l.klass]) || (a.l.z - b.l.z) || (a.c.id - b.c.id) || (a.l.order - b.l.order));
         all.forEach((it) => {
             if (it.l.kind === 'effect') {
@@ -351,6 +366,10 @@
         }
         document.querySelectorAll('[data-f]').forEach((b) => b.classList.toggle('on', !!scene.faults[b.dataset.f]));
         document.querySelectorAll('[data-l]').forEach((b) => b.classList.toggle('on', !!(car.lost && car.lost[b.dataset.l])));
+        // the toggles follow the emulator's state (a reload or a scripted run changes it too)
+        const state = { night: car.dayNight === 'NACHT', cold: !!car.cold, tyreLow: !!car.tyreLow, kill: !!car.kill };
+        document.querySelectorAll('[data-t]').forEach((b) => { toggles[b.dataset.t] = !!state[b.dataset.t]; b.classList.toggle('on', toggles[b.dataset.t]); });
+        if (car.anims !== undefined) document.getElementById('anims').checked = !!car.anims;
         window.__emu.scene = scene; window.__emu.app = app; window.__emu.ready = true;
     };
     function frame() {

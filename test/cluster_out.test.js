@@ -97,8 +97,11 @@ module.exports = {
         c.sent = [];
         out.watchdog(true);
         const textAnims = c.sent.filter((x) => x[0] === 'animate' && x[2].property === 'uniform' && x[2].name === 'u_color');
-        assert.ok(textAnims.length >= 15, 'every text layer with a string: ' + textAnims.length);
-        textAnims.forEach((a) => assert.ok(/^0:[\d.]+,[\d.]+,[\d.]+,1 2500:[\d.]+,[\d.]+,[\d.]+,1 2540:[\d.]+,[\d.]+,[\d.]+,0$/.test(a[2].keys), a[2].keys));
+        assert.strictEqual(textAnims.length, V.TEXTS.length, 'every text layer, empty or hidden ones too');
+        // the text shader's u_color is premultiplied: the keys are, and the end is all zeros (alpha 0 alone would add)
+        textAnims.forEach((a) => assert.ok(/^0:([\d.]+,[\d.]+,[\d.]+,[\d.]+) 2500:\1 2540:0,0,0,0$/.test(a[2].keys), a[2].keys));
+        const dim = textAnims.map((a) => a[2].keys.split(' ')[0].slice(2).split(',').map(Number)).filter((c) => c[3] < 1);
+        dim.forEach((c) => assert.ok(c[0] <= c[3] + 1e-9 && c[1] <= c[3] + 1e-9 && c[2] <= c[3] + 1e-9, 'premultiplied ' + c));
         c.sent = [];
         t += 150; out.watchdog(true);
         assert.strictEqual(c.sent.filter((x) => x[0] === 'animate').length, 1, 'within the second: only the shared value');
@@ -107,6 +110,32 @@ module.exports = {
         c.sent = [];
         out.setShown(false);
         assert.ok(c.sent.filter((x) => x[0] === 'stop').length > 15, 'hidden: every fade stopped');
+    },
+    'a stopped output started again sends its sheets again (a new connection\'s sheets are empty)'() {
+        const out = new ClusterOut({ log: quiet, now: () => 0, Client: MockClient });
+        const sc = R.resolveScale(() => undefined, 'diesel');
+        out.start(); out.sheets(sc, {});
+        out.stop(); out.start();
+        const c = MockClient.last;
+        out.sheets(sc, {});
+        assert.strictEqual(c.sent.filter((x) => x[0] === 'pixels').length, 2 + 1 + 2 + 2, 'two font atlases, the panel art, both brackets and both dials');
+    },
+    'the test pattern: an error of its own does not stop the theme; its boxes follow the windows'() {
+        const out = new ClusterOut({ log: quiet, now: () => 0, Client: MockClient });
+        out.start();
+        const c = MockClient.last;
+        c.texts = true; c.values = true; c.emit('ready');
+        const get = (k) => ({ badgeWindowX: 906 })[k], sc = R.resolveScale(() => undefined, 'diesel');
+        const view = V.build({ t: { speed: 0, rpm: 800, stage: 'P', gear: 0, mode: 'sport' }, sc, cold: null, rpm: 800,
+            shift: { lit: 0, flash: false, on: true }, mode: 'sport', bc: { page: 'trip', index: 0, count: 4 }, demo: false, night: false, get });
+        out.apply(view);
+        out.testPattern(true);
+        const ref = out.refs.test;
+        const badge = c.sent.filter((x) => x[0] === 'uniform' && x[1] === ref && x[2] === 'u_badgeWin').pop();
+        assert.deepStrictEqual(badge[3], view.uniforms.bg.u_badgeWin);
+        assert.strictEqual(badge[3][0], 906);
+        c.emit('layer', ref, 'error', 'effect did not compile');
+        assert.strictEqual(out.state().layerError, '');
     },
     'both fonts pass cluster-render\'s own font parser (whole numbers: the first car test refused them)'() {
         const { parseFont } = require('../emulator/fake_cluster_render');

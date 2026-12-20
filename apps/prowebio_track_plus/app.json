@@ -2,7 +2,7 @@
   "id": "prowebio_track_plus",
   "title": "M Track",
   "description": "A digital cluster for iDrive 7 in the layout of BMW's M cluster: rev brackets, a large gear with km/h and optional mph, tyre pressures, fuel and oil dials, shift lights and a BC panel, per driving mode. By markwwd.",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "vendor": "markwwd",
   "loggingId": "OATP",
   "autostart": true,
@@ -10,7 +10,7 @@
   "texts": {
     "de": {
       "title": "M Track",
-      "description": "Ein vom M Track inspiriertes Kombiinstrument für iDrive 7: symmetrische Drehzahlbänder, große Gang- und Geschwindigkeitsanzeige, Schaltblitze, Tank- und Öltemperaturanzeige und ein BC-Feld, je Fahrmodus. Von markwwd."
+      "description": "Ein digitales Kombiinstrument für iDrive 7 im Layout von BMWs M-Kombiinstrument: Drehzahlklammern, großer Gang mit km/h und optional mph, Reifendrücke, Tank- und Öltemperaturanzeige, Schaltblitze und ein BC-Feld, je Fahrmodus. Von markwwd."
     }
   },
   "signals": {
@@ -458,36 +458,38 @@
       "key": "badgeWindowX",
       "label": "Badge window position (x)",
       "type": "number",
-      "default": 900,
+      "default": 886,
+      "reset": 1,
       "steps": [
-        860,
-        880,
-        900,
-        920,
-        940
+        846,
+        866,
+        886,
+        906,
+        926
       ]
     },
     {
       "key": "badgeWindowY",
       "label": "Badge window position (y)",
       "type": "number",
-      "default": 90,
+      "default": 64,
+      "reset": 1,
       "steps": [
-        60,
-        70,
-        80,
-        90,
-        100,
-        110,
-        120,
-        140,
-        160,
-        180
+        44,
+        54,
+        64,
+        74,
+        84,
+        94,
+        104,
+        124,
+        144,
+        164
       ]
     },
     {
       "key": "carHold",
-      "label": "BMW's AUTO H and parking brake (shown through)",
+      "label": "BMW's AUTO H (shown through; the parking brake light always is)",
       "type": "bool",
       "default": true
     },
@@ -900,7 +902,7 @@
     },
     {
       "key": "rightTop",
-      "label": "Right panel, top (BC off)",
+      "label": "Right panel, top (BC panel not in use)",
       "type": "choice",
       "default": "consumption",
       "options": [
@@ -948,7 +950,7 @@
     },
     {
       "key": "rightBottom",
-      "label": "Right panel, bottom (BC off)",
+      "label": "Right panel, bottom (BC panel not in use)",
       "type": "choice",
       "default": "avgSpeed",
       "options": [

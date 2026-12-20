@@ -1,5 +1,56 @@
 # Changelog
 
+## M Track 0.2.1 (2026-12-20)
+
+A review of all the code. What it fixed, most important first:
+
+- **Safety: a hung app's text now fades.** The watchdog's text fade ended on the colour with alpha 0, but
+  cluster-render's text colour is premultiplied, so a KOMBI playing it would have drawn every label added on top at
+  full strength instead of hiding it. It now ends on 0,0,0,0, and every text layer is armed (an empty or hidden one
+  too, so a string that appears later is never left on an ended fade). The emulator now draws text as the service
+  does, so it would show this.
+- **Safety: one error no longer stops the supervisor.** A tick that threw ended the loop for good: the theme stayed
+  up with frozen values and no guard ran again. The loop always goes on now, and any error hides the theme at once.
+- **Safety: the test pattern gives way like the theme.** It ignored Check Control, *BMW display now* and the other
+  release reasons and covered the panel (where the KOMBI draws Check Control pop-ups). It now follows the same decision.
+- **Safety: speed or rpm marked invalid release at once**, not after the 1 s / 1.5 s timeout.
+- **Safety: the parking-brake light's window is always open.** *BMW's AUTO H* (setting) now closes only AUTO H's.
+- **The badge window was not where 0.2.0 said.** The settings' defaults were still 900 / 90, and they win: the window
+  sat at x 900-1044, y 90-160, so the top of the M mark was cut. Defaults 886 / 64 now, reset once on update.
+- **Check Control** read as BMW's own apps read it: `basicList` entries `{ ccmId, activeState }`, active from AKTIV
+  until INAKTIV (an inactive entry no longer blocks *While any is active*; a replaced or re-activated message counts
+  as new); the same `newCCMessage` read again when its provider comes back is no longer a new message; at start M
+  Track waits for the list until it comes (at most 10 s) rather than 3 s.
+- **Kill file:** a data folder that cannot be checked counts as the file found, as SAFETY.md always said (it read as
+  absent).
+- **Engine type:** an invalid or unknown `typeEngine` (15, 0, 1-3 ...) no longer selects the petrol scale on the
+  diesel; the kit's table is used.
+- **Tyres:** the pressure unit is taken from an inflated tyre and then held, so a flat tyre reads as one (it read
+  `--`, or in kPa cars as a high value), and one stray value no longer turns every temperature to Fahrenheit.
+- **Night dimming** keeps night through the car's "no change" value, and takes the numeric values too.
+- **Watchdog switched off while shown** stops the fade already armed (the theme faded away on KOMBIs that play it).
+- **Clock:** the cluster's --:-- is kept, and the time runs on from the cluster's last value (it froze when the car
+  did not send every minute).
+- **The oil dial** shows its zones: blue fill while cold (under 70 °C), amber from 130 °C, red from 140 °C.
+- **Smaller:** an invalid gearbox stage hands over to `DataPowerTrain2` (no old letter stays); the demo and the test
+  pattern need P or N (no gear known is not parked); D1-D9 by name (`_4`); mph by number in the BC average speed;
+  *BMW display now* survives a mode missing for a moment; a backward clock step no longer stretches a BC peek, the
+  watchdog test or the shift-light look-ahead's history; the scale on the pages is the current one while M Track is
+  off; the cluster output can restart cleanly and an error of the test pattern no longer stops the theme.
+- **Centre screen:** tapping a picker option now chooses it (the backdrop took every tap); a page whose tab throws
+  keeps its touch targets; Appearance's last row and Diagnostics' *Start with the car* fit on screens without
+  room below the page; the engine line says "(set)" when the engine is chosen by hand; the preview and the Shift
+  lights strip follow *Shift lights* off and the mono colour; the version comes from app.json.
+- **Test pattern** outlines all four windows where the theme has them (it now also shows the (P) and follows the
+  badge-position settings).
+- **Emulator** closer to the real cluster-render: a quarantined client is ignored until the next ignition cycle, an
+  unwanted parked or waiting panel is released, refs, field ranges, frames and the limits are checked as the service
+  checks them, a glyph refusal hides the text, binds and links to names the shader lacks are refused, speed and rpm
+  are sent only when they change and the tyres only through the getter (as the car), `basicList` in the car's shape.
+  Scenario runs wait for M Track to show before each scenario and never leave the emulator running.
+- **Docs** brought in line with the code (layer counts, sizes, the zoom points, the badge window, the German Store
+  text, the old name in a few places).
+
 ## M Track 0.2.0 (2026-12-20)
 
 Track+ is now **M Track**, by markwwd (the app id stays `prowebio_track_plus`, so it updates in place and keeps its
@@ -10,8 +61,8 @@ settings). From this version every update goes to the repository's `main` branch
   It now only fills in what `statusGearboxDrive` does not send. Both readings show in Diagnostics (`gearBox`,
   `gearSel`); an emulator scenario and two integration tests keep it so.
 - **Bigger:** the whole layout is drawn 10 % larger (`ZOOM`): every layer placed larger about the centre while its
-  shader keeps its design coordinates, so nothing moves against anything else; the dials grow about the range's
-  pump; the bottom row keeps BMW's strip with larger text (27 px figures); the shift lights and the windows onto
+  shader keeps its design coordinates, so nothing moves against anything else; the side blocks grow about (720, 620)
+  and its mirror, the range's pump stays in the background's bottom row; the bottom row keeps BMW's strip with larger text (27 px figures); the shift lights and the windows onto
   BMW's drawing keep their places.
 - **AUTO H without BMW's rim:** two windows now, one for AUTO H and one for the (P), measured on the G21 (AUTO H x
   1777-1874, y 175-202; the (P) x 1840-1906, y 214-258); BMW's rev-counter rim between them stays covered.

@@ -13,7 +13,6 @@ const C = require('./tp_config');
 const M = require('./tp_modes');
 const Gd = require('./tp_guard');
 const Pv = require('./tp_preview');
-const pkg = { version: '0.2.0' };
 
 const W = 1600, H = 520;
 const COL = {
@@ -61,6 +60,8 @@ class Page {
     flash(msg) { this.note = msg; this.noteAt = Date.now(); this.kick(); }
     item(k) { return this.ctx.settings.item ? this.ctx.settings.item(k) : null; }
     display(k) { return this.ctx.settings.display ? this.ctx.settings.display(k) : String(this.get(k)); }
+    /** The version in app.json (the kit hands the manifest over as ctx.spec). */
+    version() { return (this.ctx.spec && this.ctx.spec.version) || ''; }
 
     /* ---------------- drawing ---------------- */
     render() {
@@ -73,12 +74,16 @@ class Page {
         if (st && st.demo) badges.push({ text: 'DEMO', color: COL.accent });
         badges.push(st && st.showing ? { text: 'M TRACK ON THE CLUSTER', color: COL.green } : { text: 'BMW CLUSTER', color: COL.dim });
         G.frame(cv, ctx.theme(), [], -1, badges);
-        const target = cv.target;
+        // under an open picker the page takes no taps: its targets are not registered (restored even if a tab throws)
+        const target = cv.target, own = Object.prototype.hasOwnProperty.call(cv, 'target');
         if (this.picker) cv.target = function () { return this; };
-        this.rail(cv, bottom, st);
-        const body = this[this.tab + 'Tab'];
-        if (body) body.call(this, cv, bottom, st);
-        cv.target = target;
+        try {
+            this.rail(cv, bottom, st);
+            const body = this[this.tab + 'Tab'];
+            if (body) body.call(this, cv, bottom, st);
+        } finally {
+            if (own) cv.target = target; else delete cv.target;
+        }
         if (this.picker) this.drawPicker(cv, bottom);
         if (this.note && Date.now() - this.noteAt < 3500) {
             const w = cv.textWidth(this.note, 17, { literal: true }) + 48;
@@ -111,7 +116,7 @@ class Page {
         if (id === 'bc') return { trackplus: 'Panel', peek: 'Peek', off: 'Off' }[this.get('bcMode')] || '';
         if (id === 'modes') return st.mode ? M.LABEL[st.mode] : 'no signal';
         if (id === 'diag') return st.errors ? st.errors + ' err' : (st.renderer && st.renderer.link === 'ready' ? 'OK' : '');
-        if (id === 'about') return pkg.version;
+        if (id === 'about') return this.version();
         return '';
     }
 
@@ -129,32 +134,35 @@ class Page {
         cv.target(x, y, w, h, this.g('button ' + key, () => { run(); this.kick(); }), 'btn:' + key, h / 2);
     }
 
-    /** One setting: its label, and a toggle (bool) or its value with a chevron (opens the picker). */
-    row(cv, x, y, w, key) {
+    /** One setting (h px tall): its label, and a toggle (bool) or its value with a chevron (opens the picker). */
+    row(cv, x, y, w, key, h) {
         const it = this.item(key);
         if (!it) return;
-        const h = 48;
+        h = h || 48;
+        const base = y + Math.round(h / 2) + 6;
         cv.roundRect(x, y, w, h, 10, '#ffffff06');
-        cv.text(it.label, x + 18, y + 30, 17, COL.text, { literal: true });
+        cv.text(it.label, x + 18, base, 17, COL.text, { literal: true });
         if (it.type === 'bool') {
             const on = this.get(key) === true;
-            const sx = x + w - 70, sy = y + 12;
+            const sx = x + w - 70, sy = y + Math.round((h - 24) / 2);
             cv.roundRect(sx, sy, 52, 24, 12, on ? COL.accent : '#2a2d35');
             cv.circle(on ? sx + 40 : sx + 12, sy + 12, 9, on ? '#1a1206' : '#9aa0aa');
             cv.target(x, y, w, h, this.g('toggle ' + key, () => this.set(key, !on)), 'set:' + key, 10);
         } else {
             const v = this.display(key);
-            cv.text(v, x + w - 40, y + 30, 16, COL.accentHi, { align: 'right', literal: true });
-            cv.text('>', x + w - 22, y + 30, 18, COL.dim, { align: 'center', literal: true });
+            cv.text(v, x + w - 40, base, 16, COL.accentHi, { align: 'right', literal: true });
+            cv.text('>', x + w - 22, base, 18, COL.dim, { align: 'center', literal: true });
             cv.target(x, y, w, h, this.g('pick ' + key, () => { this.picker = { key }; this.kick(); }), 'set:' + key, 10);
         }
     }
+    /** Settings in columns; the rows close up (to 40 px) where the screen has no room below the page. */
     rows(cv, keys, x, y, colW, cols, bottom) {
         const per = Math.ceil(keys.length / cols);
+        const pitch = Math.max(44, Math.min(52, Math.floor((bottom - y + 4) / per))), h = pitch - 4;
         keys.forEach((k, i) => {
             const c = Math.floor(i / per), r = i % per;
-            const yy = y + r * 52;
-            if (yy + 48 <= bottom) this.row(cv, x + c * (colW + 16), yy, colW, k);
+            const yy = y + r * pitch;
+            if (yy + h <= bottom) this.row(cv, x + c * (colW + 16), yy, colW, k, h);
         });
     }
 
@@ -164,7 +172,6 @@ class Page {
         const opts = it.type === 'choice' ? it.options.map((o) => [o[0], o[1]])
             : (it.steps || []).map((s) => [s, (it.labels && it.labels[String(s)] !== undefined) ? it.labels[String(s)] : s + (it.unit ? ' ' + it.unit : '')]);
         cv.fillRect(0, 36, W, bottom - 36 + 8, '#000000b0');
-        cv.target(0, 36, W, bottom, () => { this.picker = null; this.kick(); }, 'pick:close');
         const cols = opts.length > 7 ? 2 : 1, per = Math.ceil(opts.length / cols);
         const rowH = 42, w = cols * 360 + (cols - 1) * 12 + 40, h = per * rowH + 92;
         const x = (W - w) / 2, y = Math.max(44, (bottom - h) / 2 + 10);
@@ -179,6 +186,8 @@ class Page {
             if (sel) cv.circle(ox + 340, oy + 18, 6, COL.accent);
             cv.target(ox, oy, 360, rowH - 6, this.g('choose', () => { this.set(this.picker.key, o[0]); this.picker = null; this.kick(); }), 'opt:' + i, 8);
         });
+        // the backdrop closes the picker: registered after the options (a tap goes to the first target under it)
+        cv.target(0, 36, W, bottom, () => { this.picker = null; this.kick(); }, 'pick:close');
     }
 
     /* ---------------- tabs ---------------- */
@@ -206,7 +215,8 @@ class Page {
         else this.button(cv, CX + 416, by, 194, bh, 'Play demo', () => { const r = eng && eng.startDemo(); if (r) this.flash(r); }, 'demo', '');
         cv.text(st && !st.parked ? 'The demo and the test pattern play only while parked' : 'Demo: about a minute of simulated diesel driving, marked DEMO', CX, by + 82, 15, COL.faint, { literal: true });
         const sc = st && st.scale;
-        if (sc) cv.text((sc.profile === 'petrol' ? 'Petrol' : 'Diesel') + (st.engine ? ' (from the car)' : '') + ' \u00b7 scale ' + sc.max + ' \u00b7 redline ' + sc.redline + ' \u00b7 shift ' + sc.shiftPoint + ' rpm' + (st.cold ? ' \u00b7 cold limit ' + st.cold : ''), CX, by + 112, 15, COL.dim, { literal: true });
+        const auto = (this.get('engineProfile') || 'auto') === 'auto';
+        if (sc) cv.text((sc.profile === 'petrol' ? 'Petrol' : 'Diesel') + (auto && st.engine ? ' (from the car)' : auto ? '' : ' (set)') + ' \u00b7 scale ' + sc.max + ' \u00b7 redline ' + sc.redline + ' \u00b7 shift ' + sc.shiftPoint + ' rpm' + (st.cold ? ' \u00b7 cold limit ' + st.cold : ''), CX, by + 112, 15, COL.dim, { literal: true });
         // live preview
         const k = 0.34, px = CR - 1920 * k, py = 66;
         if (eng) Pv.draw(cv, px, py, k, eng.previewModel());
@@ -270,10 +280,11 @@ class Page {
         if (st.cold) cv.text('Cold engine: the shift point follows the cold limit', x + 22, 180, 15, COL.accentHi, { literal: true });
         // a strip of the lights as they are now
         const n = C.SHIFT.perSide, lit = st.shift ? st.shift.lit : 0, sw = (w - 80) / (2 * n);
+        const flash = !!(st.shift && st.shift.flash), mono = this.get('shiftStyle') === 'mono', off = this.get('shiftLights') === false;
         for (let side = 0; side < 2; side++) for (let i = 0; i < n; i++) {
-            const idx = side ? n - 1 - i : i, on = st.shift && st.shift.flash ? st.shift.on : idx < lit;
+            const idx = side ? n - 1 - i : i, on = !off && (flash ? st.shift.on : idx < lit);
             const t = idx / (n - 1);
-            const col = st.shift && st.shift.flash ? COL.red : on ? (t < 0.5 ? COL.accent : t < 0.8 ? '#ff6a1a' : COL.red) : '#2a2d35';
+            const col = !on ? '#2a2d35' : flash ? COL.red : mono ? '#f2f2f2' : (t < 0.5 ? COL.accent : t < 0.8 ? '#ff6a1a' : COL.red);
             const xx = x + 40 + (side * n + i) * sw + (side ? 12 : 0);
             cv.roundRect(xx, 220, sw - 6, 16, 3, col);
         }
@@ -320,6 +331,7 @@ class Page {
             if (x === null || x === undefined) return '';
             if (typeof x === 'number') return String(Math.round(x * 10) / 10);
             if (typeof x === 'object' && 'FL' in x) return ['FL', 'FR', 'RL', 'RR'].map((c) => (typeof x[c] === 'number' ? String(Math.round(x[c] * 10) / 10) : '-')).join(' ');
+            if (typeof x === 'object' && typeof x.h === 'number' && typeof x.m === 'number') return x.h + ':' + (x.m < 10 ? '0' : '') + x.m;
             return typeof x === 'object' ? JSON.stringify(x) : String(x);
         };
         (st.telemetry || []).slice(0, 28).forEach((row, i) => {
@@ -334,7 +346,7 @@ class Page {
         else this.button(cv, CX, by, 190, 44, 'Test pattern', () => { const m = eng.testPattern(true); if (m) this.flash(m); }, 'dtest', '');
         this.button(cv, CX + 202, by, 200, 44, 'BMW display now', () => eng.restore(), 'drestore', '');
         this.button(cv, CX + 414, by, 190, 44, 'Watchdog test', () => { const m = eng.watchdogTest(); if (m) this.flash(m); }, 'dwd', '');
-        this.rows(cv, SAFETY_KEYS.slice(2), CX, by + 58, 396, 2, bottom);
+        this.rows(cv, SAFETY_KEYS.slice(1), CX, by + 58, 396, 2, bottom);
     }
     /** What the centre screen can do here: the kit's GPU renderer (touch on these pages) and the controller gate (the knob). */
     screenInfo() {
@@ -346,7 +358,7 @@ class Page {
     aboutTab(cv, bottom) {
         this.title(cv, CX, 74, 'About');
         cv.text('M Track', CX, 124, 40, '#ffffff', { font: 'bold', literal: true });
-        cv.text('by markwwd \u00b7 version ' + pkg.version, CX + 150, 122, 18, COL.accentHi, { literal: true });
+        cv.text('by markwwd \u00b7 version ' + this.version(), CX + 150, 122, 18, COL.accentHi, { literal: true });
         const lines = [
             'A cluster theme for BMW iDrive 7 (MGU, KOMBI4) in the layout of the M cluster, drawn through cluster-render.',
             'Read-only: M Track never writes to the car, codes nothing and changes no firmware.',

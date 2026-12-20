@@ -35,6 +35,8 @@ class Lead {
     feed(value, t, leadMs, cap) {
         if (typeof value !== 'number') return value;
         this.hist.push([t, value]);
+        // a clock that went back: the older samples are from another timeline
+        if (this.hist.length > 1 && t < this.hist[this.hist.length - 2][0]) this.hist = [[t, value]];
         while (this.hist.length > 2 && t - this.hist[0][0] > 150) this.hist.shift();
         if (!leadMs || this.hist.length < 2) return value;
         const a = this.hist[0], b = this.hist[this.hist.length - 1];

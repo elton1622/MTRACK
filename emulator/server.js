@@ -96,6 +96,7 @@ const feedServer = net.createServer((s) => {
     });
     s.on('error', () => {});
     s.on('close', () => feedClients.delete(s));
+    lastFast = {};          // a new app hears speed and rpm at once
     sendSlow();
 });
 try { fs.unlinkSync(FEED_SOCK); } catch (e) { /* none */ }
@@ -113,17 +114,26 @@ function raw() {
     if (Car.cold) { d.oil = Math.min(d.oil, 32); d.coolant = Math.min(d.coolant, 45); }
     return d;
 }
+// speed and rpm as the car sends them: only when they change (the app's getter answers in between)
+let lastFast = {};
 function sendFast() {
     const d = raw();
-    if (!Car.lost.rpm) feed(IF.CDS, 'statusEngineSpeed2', { actualValueRPMEngineCrankshaft: Math.round(d.rpm / 0.25) });
-    if (!Car.lost.speed) feed(IF.V2, 'statusCarSpeed2', { speedVehicleCentreOfGravity: Math.round(d.speed / 0.015625) });
+    const r = Math.round(d.rpm / 0.25), v = Math.round(d.speed / 0.015625);
+    if (!Car.lost.rpm && r !== lastFast.rpm) { lastFast.rpm = r; feed(IF.CDS, 'statusEngineSpeed2', { actualValueRPMEngineCrankshaft: r }); }
+    if (!Car.lost.speed && v !== lastFast.speed) { lastFast.speed = v; feed(IF.V2, 'statusCarSpeed2', { speedVehicleCentreOfGravity: v }); }
+}
+/** A value the app reads through its getter only (no notification): the car is not known to notify TPMS. */
+function setOnly(iface, field, value) {
+    const line = JSON.stringify({ iface, field, value, notify: false }) + '\n';
+    feedClients.forEach((s) => { try { s.write(line); } catch (e) { /* gone */ } });
 }
 function sendSlow() {
     const d = raw(), t = Car.sim.at(simNow());
     if (!Car.lost.temps) feed(IF.CDS, 'statusEngineTemperature', { temperatureEngineDrive: Math.round(d.coolant + 48), temperatureEngineOilDrive: Math.round(d.oil + 48) });
     if (!Car.lost.gear) feed(IF.VI, 'statusGearboxDrive', { statusActualGearDrive: d.gear > 0 ? 'G' + d.gear : 'N_OR_P', statusActualStageDrive: d.stage });
-    // DataPowerTrain2: the engaged gear, as the G21's gearbox reports it: N at a standstill in D (1 N, 2 R, 3 P, 5.. D1..)
-    if (!Car.lost.gear) feed(IF.VI, 'DataPowerTrain2', { statusGearSelectionDrive: d.stage === 'R' ? 2 : d.stage === 'P' ? 3 : d.stage === 'D' && d.gear > 0 ? 4 + d.gear : 1 });
+    // DataPowerTrain2: the engaged gear, as the G21's gearbox reports it: N at a standstill in D. By name, as the
+    // binding may give it (N, R, P, _1.._9: D1..D9); the decoder's numbers are covered by test/logic.test.js
+    if (!Car.lost.gear) feed(IF.VI, 'DataPowerTrain2', { statusGearSelectionDrive: d.stage === 'R' ? 'R' : d.stage === 'P' ? 'P' : d.stage === 'D' && d.gear > 0 ? '_' + Math.min(9, d.gear) : 'N' });
     if (!Car.lost.mode) feed(IF.FES, 'statusFESVehicleDynamicSwitchHMI', { actualValueModeDrivingExperience: Car.mode });
     feed(IF.V2, 'statusVehiclePartType', { typeEngine: Car.engineType });
     if (!Car.lost.kombi) {
@@ -131,7 +141,8 @@ function sendSlow() {
         feed(IF.KIF, 'statusBordcomputerAverage', { consumptionAverage1BC1: Math.round(t.consumption * 10), statusUnitOfMeasurementConsumptionBC: 1, speedAverage1BC1: Math.round(t.avgSpeed * 10), statusUnitOfMeasurementSpeedBC: 'KMH' });
         feed(IF.KIF, 'statusBordcomputerTravelData', { wayPassed: t.tripKm, rideDurationHours: Math.floor(t.tripMin / 60), rideDurationMinutes: t.tripMin % 60 });
         const now = new Date();
-        feed(IF.KIF, 'statusShowTimeDate', { displayHour: now.getHours(), displayMinute: now.getMinutes(), displaySecond: now.getSeconds(), statusDisplayClockTimeDate: 0 });
+        // statusDisplayClockTimeDate odd: the cluster shows the time
+        feed(IF.KIF, 'statusShowTimeDate', { displayHour: now.getHours(), displayMinute: now.getMinutes(), displaySecond: now.getSeconds(), statusDisplayClockTimeDate: 1 });
         feed(IF.KIF, 'statusKombiSelection', { statusActivationInstrumentPackBC: Car.bcSel, statusActivationInstrumentPackContent: 3 });
     }
     if (!Car.lost.outside) feed(IF.ENV, 'ExteriorTemperature', { temperatureExterior: Math.round((4.5 + 40) / 0.5) });
@@ -139,10 +150,11 @@ function sendSlow() {
         // TPMS (x0.1 bar, temperature + 40): the tyres warm from the 4.5 degC morning over the first minutes of the drive
         const warm = Math.min(1, (Car.at !== null ? Car.at : (Date.now() - Car.t0) / 1000) / 120);
         const T = (base) => Math.round(base + 40 + warm * 14);
-        feed(IF.TPMS, 'statusTyrePressure', { actualValuePressureTyreFLH: 25 + Math.round(warm), actualValuePressureTyreFRH: Car.tyreLow ? 19 : 25 + Math.round(warm),
+        // read by the app's getter every 10 s, never notified
+        setOnly(IF.TPMS, 'statusTyrePressure', { actualValuePressureTyreFLH: 25 + Math.round(warm), actualValuePressureTyreFRH: Car.tyreLow ? 19 : 25 + Math.round(warm),
             actualValuePressureTyreRLH: 27 + Math.round(warm), actualValuePressureTyreRRH: 27 + Math.round(warm) });
-        feed(IF.TPMS, 'statusTyreTemperature', { actualValueTemperatureTyreFLH: T(6), actualValueTemperatureTyreFRH: T(5), actualValueTemperatureTyreRLH: T(5), actualValueTemperatureTyreRRH: T(5) });
-        feed(IF.TPMS, 'statusTargetTyrePressure', { targetPressureTyreFLH: 25, targetPressureTyreFRH: 25, targetPressureTyreRLH: 27, targetPressureTyreRRH: 27 });
+        setOnly(IF.TPMS, 'statusTyreTemperature', { actualValueTemperatureTyreFLH: T(6), actualValueTemperatureTyreFRH: T(5), actualValueTemperatureTyreRLH: T(5), actualValueTemperatureTyreRRH: T(5) });
+        setOnly(IF.TPMS, 'statusTargetTyrePressure', { targetPressureTyreFLH: 25, targetPressureTyreFRH: 25, targetPressureTyreRLH: 27, targetPressureTyreRRH: 27 });
     }
     feed(IF.VEH, 'statusDayNightChangeOver', { dayNightChangeOver: Car.dayNight });
     feed(IF.CCM, 'basicList', Car.ccList);
@@ -154,14 +166,24 @@ setInterval(sendSlow, 500);
 function bcPress() {
     // as the car: the stalk's BC bit goes down and up (read-only for the app), then the cluster's BC page changes
     feed(IF.LIGHT, 'IndicatorSteeringColumn', { operationColumnStalks: 0x40 });
-    setTimeout(() => { feed(IF.LIGHT, 'IndicatorSteeringColumn', { operationColumnStalks: 0 }); Car.bcSel++; feed(IF.KIF, 'statusKombiSelection', { statusActivationInstrumentPackBC: Car.bcSel }); }, 220);
+    setTimeout(() => {
+        feed(IF.LIGHT, 'IndicatorSteeringColumn', { operationColumnStalks: 0 });
+        Car.bcSel++;
+        if (!Car.lost.kombi) feed(IF.KIF, 'statusKombiSelection', { statusActivationInstrumentPackBC: Car.bcSel });
+    }, 220);
 }
+let ccNext = 100;
 function ccMessage() {
     Car.ccPopupUntil = Date.now() + 10000;     // the KOMBI shows its pop-up for a while (under the panel)
-    Car.ccList = Car.ccList.concat([{ id: 100 + Car.ccList.length, text: 'Emulated Check Control message' }]);
-    feed(IF.KI2, 'newCCMessage', { id: Car.ccList[Car.ccList.length - 1].id });
+    // basicList's entries as the car sends them: { ccmId, activeState }, AKTIV until INAKTIV
+    const id = ccNext++;
+    Car.ccList = Car.ccList.concat([{ ccmId: id, activeState: 'AKTIV' }]);
+    feed(IF.KI2, 'newCCMessage', { ccmId: id });
     feed(IF.CCM, 'basicList', Car.ccList);
-    setTimeout(() => { Car.ccList = Car.ccList.slice(1); feed(IF.CCM, 'basicList', Car.ccList); }, 20000);
+    setTimeout(() => {
+        Car.ccList = Car.ccList.filter((e) => e.ccmId !== id);
+        feed(IF.CCM, 'basicList', Car.ccList.concat([{ ccmId: id, activeState: 'INAKTIV' }]));
+    }, 20000);
 }
 
 /* ---------------- the app ---------------- */
@@ -179,6 +201,7 @@ function startApp() {
     const env = Object.assign({}, process.env, { TRACKPLUS_CR_SOCKET: CR_SOCK, TRACKPLUS_EMU_FEED: FEED_SOCK });
     if (NO_CENTRE) {
         const b = spawn('python3', [path.join(ROOT, 'kit', 'tools', 'build.py'), APP_ID], { cwd: ROOT });
+        b.on('error', (e) => log('could not run python3 to build the app (it needs Python 3): ' + e.message, 'error'));
         let out = '';
         b.stdout.on('data', (d) => { out += d; }); b.stderr.on('data', (d) => { out += d; });
         b.on('exit', (code) => {
@@ -188,12 +211,14 @@ function startApp() {
             child.stdout.on('data', (d) => String(d).split('\n').filter(Boolean).forEach((l) => log(l)));
             child.stderr.on('data', (d) => String(d).split('\n').filter(Boolean).forEach((l) => log(l, 'error')));
             child.on('exit', (c, s) => log('app exited (' + (s || c) + ')', 'error'));
+            child.on('error', (e) => log('could not start the app with ' + NODE + ': ' + e.message, 'error'));
         });
     } else {
         child = spawn(process.execPath, [path.join(ROOT, 'kit', 'tools', 'emu.js'), APP_ID, '--port', String(CENTRE_PORT)], { cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe'] });
         child.stdout.on('data', (d) => String(d).split('\n').filter(Boolean).forEach((l) => log('centre: ' + l)));
         child.stderr.on('data', (d) => String(d).split('\n').filter(Boolean).forEach((l) => log('centre: ' + l, 'error')));
         child.on('exit', (c, s) => log('centre-screen emulator exited (' + (s || c) + ')', 'error'));
+        child.on('error', (e) => log('could not start the centre-screen emulator: ' + e.message, 'error'));
     }
 }
 
@@ -201,6 +226,8 @@ function startApp() {
 const PAGE = path.join(__dirname, 'page');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json' };
 function body(req) { return new Promise((resolve) => { let b = ''; req.on('data', (d) => { b += d; }); req.on('end', () => { try { resolve(JSON.parse(b || '{}')); } catch (e) { resolve({}); } }); }); }
+
+function killFile() { return path.join(NO_CENTRE ? DATA : path.join(ROOT, 'preview', 'emu', APP_ID), 'DISABLE'); }
 
 function control(m) {
     const a = m.action;
@@ -215,13 +242,15 @@ function control(m) {
     else if (a === 'tyreLow') Car.tyreLow = !!m.value;
     else if (a === 'lose') {
         Car.lost[m.value] = !!m.on;
+        // the signal back: notified again at once (as a provider that returns), whether or not the value changed
+        if (!m.on) delete lastFast[m.value];
         const lf = { rpm: [IF.CDS, 'statusEngineSpeed2'], speed: [IF.V2, 'statusCarSpeed2'], mode: [IF.FES, 'statusFESVehicleDynamicSwitchHMI'], kombi: [IF.KIF] }[m.value];
         if (lf && m.on) feedClients.forEach((s) => s.write(JSON.stringify({ iface: lf[0], field: lf[1], available: false }) + '\n'));
     } else if (a === 'engine') Car.engineType = m.value === 'petrol' ? 'OTTO_B48' : 'DIESEL_B47';
     else if (a === 'fault') cr.fault(m.value, !!m.on);
     else if (a === 'anims') cr.playAnims = !!m.on;
     else if (a === 'kill') {
-        const f = path.join(NO_CENTRE ? DATA : path.join(ROOT, 'preview', 'emu', APP_ID), 'DISABLE');
+        const f = killFile();
         if (m.on) fs.writeFileSync(f, 'emulator kill switch\n'); else { try { fs.unlinkSync(f); } catch (e) { /* none */ } }
     } else if (a === 'app') {
         // the app's own actions, as its centre-screen buttons would (demo, restore, test pattern, settings)
@@ -235,7 +264,8 @@ let lastPush = '';
 setInterval(() => {
     if (!streams.size) return;
     const snap = cr.snapshot();
-    const msg = JSON.stringify({ t: 'scene', scene: snap, car: { scenario: Car.scenario, mode: Car.mode, at: Car.at, dayNight: Car.dayNight, lost: Car.lost, cold: Car.cold, ccShown: Date.now() < (Car.ccPopupUntil || 0),
+    const msg = JSON.stringify({ t: 'scene', scene: snap, car: { scenario: Car.scenario, mode: Car.mode, at: Car.at, dayNight: Car.dayNight, lost: Car.lost, cold: Car.cold,
+        tyreLow: !!Car.tyreLow, kill: fs.existsSync(killFile()), anims: cr.playAnims !== false, ccShown: Date.now() < (Car.ccPopupUntil || 0),
         sim: raw() }, app: appStatus, logs: logs.slice(-40), centre: NO_CENTRE ? null : 'http://localhost:' + CENTRE_PORT });
     if (msg === lastPush) return;
     lastPush = msg;
@@ -264,6 +294,11 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && u.pathname === '/shader-error') {
         const m = await body(req);
         cr.shaderError(Number(m.c), Number(m.r), m.reason);
+        res.writeHead(204); return res.end();
+    }
+    if (req.method === 'POST' && u.pathname === '/refusal') {
+        const m = await body(req);
+        cr.pageRefusal(Number(m.c), Number(m.r), String(m.op || 'layer'), m.reason);
         res.writeHead(204); return res.end();
     }
     if (req.method === 'POST' && u.pathname === '/control') {

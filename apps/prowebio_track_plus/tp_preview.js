@@ -22,11 +22,11 @@ function draw(cv, x0, y0, k, m) {
     // the cluster's size groups (C.ZOOM): a design point of a group onto the miniature
     const Pz = (group) => { const z = G.zoomOf(group); return (x, y) => { const q = G.toPanel(z, x, y); return P(q[0], q[1]); }; };
     const PC = Pz('centre'), ZK = (G.zoomOf('centre') || { k: 1 }).k;
-    const pal = V.palette(m.get);
     const W = C.PANEL.w, H = C.PANEL.h;
     cv.roundRect(x0 - 6, y0 - 6, W * k + 12, H * k + 12, 14, '#0a0b0e');
     cv.roundRect(x0, y0, W * k, H * k, 10, '#030304');
     if (!m || !m.sc) return;
+    const pal = V.palette(m.get);
     const sc = m.sc, view = m.view, B = C.BRACKET;
     const rpmF = num(m.rpm) ? Math.max(0, Math.min(1, m.rpm / sc.max)) : -1;
     const warnF = sc.warn / sc.max, redF = sc.redline / sc.max;
@@ -43,9 +43,9 @@ function draw(cv, x0, y0, k, m) {
             cv.quad([a[0], a[1], b[1], b[0]], '#07182c');
         }
     });
-    // where the car's own badge shows through (M Track draws none)
-    const bwin = m.view && m.view.uniforms.bg.u_badgeWin;
-    [bwin, m.view && m.view.uniforms.bg.u_holdWin].forEach((w) => {
+    // where the car's own badge, AUTO H and (P) show through (M Track draws none of them)
+    const bgU = (m.view && m.view.uniforms.bg) || {};
+    [bgU.u_badgeWin, bgU.u_holdWin, bgU.u_parkWin].forEach((w) => {
         if (w && w[2] > 0) { const a = P(w[0], w[1]); cv.strokeRoundRect(a[0], a[1], w[2] * k, w[3] * k, 4, 1, '#ffffff30'); }
     });
     // the rev brackets: the band in slices, the zones, the fill, the contours, ticks, numerals, the pointer
@@ -81,18 +81,20 @@ function draw(cv, x0, y0, k, m) {
             cv.text(mk.label, pp[0], pp[1], B.numeral.cap * k * ZK * 1.42, hex(pal.value), { align: n.align, font: 'num', literal: true });
         });
         if (rpmF >= 0) {
-            const y = Math.max(B.top + 4.5, Math.min(B.bottom - 4.5, G.bracketY(rpmF)));
+            const half = B.pointer.h / 2;   // the view's clamp
+            const y = Math.max(B.top + half, Math.min(B.bottom - half, G.bracketY(rpmF)));
             const a = PC(X(G.bracketOuterX(y) - 1), y), b = PC(X(G.bracketInnerX(y) + 1), y);
             cv.line(a[0], a[1], b[0], b[1], Math.max(2, B.pointer.h * k * ZK), hex(pal.red));
         }
     });
-    // shift lights (dark until lit)
+    // shift lights (dark until lit; none when switched off; white when mono, red at the shift point)
     const lit = m.shift ? m.shift.lit : 0, flash = m.shift && (m.shift.atPoint || m.shift.flash);
-    for (let i = 0; i < C.SHIFT.perSide; i++) {
+    const mono = m.get('shiftStyle') === 'mono';
+    for (let i = 0; m.get('shiftLights') !== false && i < C.SHIFT.perSide; i++) {
         const on = flash ? m.shift.on : i < lit;
         if (!on) continue;
         const t = i / (C.SHIFT.perSide - 1);
-        const col = flash ? pal.red : (t < 0.5 ? pal.warn : t < 0.8 ? [1, 0.4, 0.1] : pal.red);
+        const col = flash ? pal.red : mono ? pal.lit : (t < 0.5 ? pal.warn : t < 0.8 ? [1, 0.4, 0.1] : pal.red);
         [-1, 1].forEach((side) => cv.quad(G.shiftSegment(i, side).map((p) => P(p[0], p[1])), hex(col)));
     }
     // Both side dials share the cluster's scale paths and needle positions.

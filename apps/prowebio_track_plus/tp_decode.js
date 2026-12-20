@@ -56,10 +56,10 @@ function gearbox(v) {
     return { stage, gear };
 }
 
-/** VehicleInformation.DataPowerTrain2.statusGearSelectionDrive: 1 N, 2 R, 3 P, 5..13 D1..D9. */
+/** VehicleInformation.DataPowerTrain2.statusGearSelectionDrive: 1 N, 2 R, 3 P, 5..13 D1..D9 (names N R P, _1.._9). */
 function gearSelection(v) {
     let n = enumOf(member(v, 'statusGearSelectionDrive'));
-    if (typeof n === 'string') n = { N: 1, R: 2, P: 3, NP: 4 }[n];
+    if (typeof n === 'string') n = /^_[1-9]$/.test(n) ? 4 + Number(n.charAt(1)) : { N: 1, R: 2, P: 3, NP: 4 }[n];
     if (n === 1) return { stage: 'N', gear: 0 };
     if (n === 2) return { stage: 'R', gear: -1 };
     if (n === 3) return { stage: 'P', gear: 0 };
@@ -103,11 +103,16 @@ function driveMode(v) {
     return null;
 }
 
-/** Vehicle2.statusVehiclePartType.typeEngine: 'diesel' (DIESEL_*, 6, 7), 'petrol' (another known type), null. */
+/**
+ * Vehicle2.statusVehiclePartType.typeEngine (VehicleTypes.TypeEngine, as the kit's engine.js reads it): 'diesel'
+ * (6, 7, DIESEL_*), 'petrol' (4, 5, 8, 9, BENZIN_* / OTTO_*, ELEKTROMOTOR, HYBRIDMOTOR: the petrol scale), else null
+ * (0 no information, 15 invalid, any other number: unknown, so the profile stays as it was).
+ */
 function engineType(v) {
     const t = enumOf(member(v, 'typeEngine'));
     if (t === 6 || t === 7 || (typeof t === 'string' && t.indexOf('DIESEL') === 0)) return 'diesel';
-    if ((num(t) && t > 0 && t < 255 && t !== 6 && t !== 7) || (typeof t === 'string' && /^(OTTO|PETROL|BENZIN|GASOLINE)/.test(t))) return 'petrol';
+    if (t === 4 || t === 5 || t === 8 || t === 9) return 'petrol';
+    if (typeof t === 'string' && /^(OTTO|PETROL|BENZIN|GASOLINE|ELEKTROMOTOR|HYBRIDMOTOR)/.test(t)) return 'petrol';
     return null;
 }
 
@@ -122,25 +127,38 @@ function tank(v) {
 const CORNERS = ['FL', 'FR', 'RL', 'RR'];
 /**
  * TPMS pressures (statusTyrePressure.actualValuePressureTyre..H, statusTargetTyrePressure.targetPressureTyre..H):
- * x0.1 in the unit the car displays, 65532 and up invalid. The unit's ranges do not overlap for car tyres
- * (bar 0.5..6.5, psi 7..65, kPa 65..600), so the value says which it is. -> bar, or null.
+ * x0.1 in the unit the car displays, 65532 and up invalid. An inflated tyre's value says the unit for sure (bar
+ * 1..6.5, psi 14..65, kPa 100..600 do not overlap); a low one does not (0.8 is bar, or psi, or kPa). So:
+ *   tyreUnit(raw)        'bar' | 'psi' | 'kpa' when the value says so for sure, else null
+ *   tyreBar(raw, unit)   -> { bar, unit }: in the unit given (once known, a flat tyre reads as one), or, with
+ *                        none known yet, only a value that says its unit for sure; else null
  */
-function tyreBar(raw) {
+function tyreUnit(raw) {
     if (!num(raw) || raw <= 0 || raw >= 65532) return null;
     const v = raw / 10;
-    if (v >= 0.5 && v <= 6.5) return { bar: v, psi: false };
-    if (v >= 7 && v < 65) return { bar: v / 14.5038, psi: true };
-    if (v >= 65 && v <= 600) return { bar: v / 100, psi: false };
+    if (v >= 1 && v <= 6.5) return 'bar';
+    if (v >= 14 && v <= 65) return 'psi';
+    if (v >= 100 && v <= 600) return 'kpa';
     return null;
 }
-/** { FL, FR, RL, RR } in bar (null each where invalid), psi: the car reported psi; prefix: the fields' stem. */
-function tyrePressures(v, prefix) {
-    const out = { psi: false };
-    CORNERS.forEach((c) => {
-        const x = tyreBar(v && typeof v === 'object' ? v[prefix + c + 'H'] : null);
-        out[c] = x ? x.bar : null;
-        if (x && x.psi) out.psi = true;
-    });
+function tyreBar(raw, unit) {
+    if (!num(raw) || raw <= 0 || raw >= 65532) return null;
+    const u = unit || tyreUnit(raw), v = raw / 10;
+    if (u === 'bar' && v <= 6.5) return { bar: v, unit: u };
+    if (u === 'psi' && v <= 95) return { bar: v / 14.5038, unit: u };
+    if (u === 'kpa' && v <= 650) return { bar: v / 100, unit: u };
+    return null;
+}
+/**
+ * { FL, FR, RL, RR } in bar (null each where invalid), unit: the unit (given, or the first corner that says it),
+ * psi: that unit is psi; prefix: the fields' stem.
+ */
+function tyrePressures(v, prefix, unit) {
+    const raw = (c) => (v && typeof v === 'object' ? v[prefix + c + 'H'] : null);
+    let u = unit || null;
+    for (let i = 0; !u && i < CORNERS.length; i++) u = tyreUnit(raw(CORNERS[i]));
+    const out = { unit: u, psi: u === 'psi' };
+    CORNERS.forEach((c) => { const x = u ? tyreBar(raw(c), u) : null; out[c] = x ? x.bar : null; });
     return out;
 }
 /** TPMS statusTyreTemperature.actualValueTemperatureTyre..H: raw - 40 in the car's degrees (F where it shows psi). */
@@ -183,7 +201,8 @@ function bcAverage(v) {
     if (raw !== null) out.consumption = toL100(raw * 0.1, v.statusUnitOfMeasurementConsumptionBC);
     const s = v.speedAverage1BC1;
     if (num(s) && s >= 0 && s < 4095) {
-        const mph = /MPH/i.test(String(v.statusUnitOfMeasurementSpeedBC || ''));
+        const su = enumOf(v.statusUnitOfMeasurementSpeedBC);
+        const mph = su === 2 || (typeof su === 'string' && /MPH/.test(su));
         out.avgSpeed = s * 0.1 * (mph ? 1.609344 : 1);
     }
     return out;
@@ -199,12 +218,17 @@ function bcTravel(v) {
     return out;
 }
 
-/** KombiIF.statusShowTimeDate: the time the cluster shows, { h, m } or null. */
+/**
+ * KombiIF.statusShowTimeDate: the time the cluster shows, { h, m, s } or null. statusDisplayClockTimeDate is odd
+ * while the cluster shows the time, even while it shows --:--, 15 not filled in (the kit's carclock.js).
+ */
 function clock(v) {
-    if (!v || typeof v !== 'object' || v.statusDisplayClockTimeDate === 15) return null;
-    const h = v.displayHour, m = v.displayMinute;
+    if (!v || typeof v !== 'object') return null;
+    const st = v.statusDisplayClockTimeDate;
+    if (num(st) && (st === 15 || st % 2 !== 1)) return null;
+    const h = v.displayHour, m = v.displayMinute, s = v.displaySecond;
     if (!num(h) || !num(m) || h < 0 || h > 23 || m < 0 || m > 59) return null;
-    return { h, m };
+    return { h, m, s: num(s) && s >= 0 && s < 60 ? s : 0 };
 }
 
 /** body.Light.IndicatorSteeringColumn.operationColumnStalks: the raw bit field (0..254), or null. */
@@ -222,9 +246,32 @@ function bcSelection(v) {
 }
 
 /**
- * CheckControlMaster.basicList: how many Check Control messages are active, or null when the shape is unknown.
- * The list may come as an array or as an object holding one.
+ * CheckControlMaster.basicList's entries, as BMW's own apps read them: [{ id: ccmId, active }] where active is
+ * activeState AKTIV (or 0), wherever they sit in the value. [] for an empty list; null when no entry has a ccmId
+ * (another shape: ccCount() then).
  */
+function ccEntries(v) {
+    if (Array.isArray(v) && !v.length) return [];
+    const out = [];
+    const walk = (o, depth) => {
+        if (!o || typeof o !== 'object' || depth > 4) return;
+        if (Array.isArray(o)) { o.forEach((x) => walk(x, depth + 1)); return; }
+        if (o.ccmId !== undefined && o.ccmId !== null) {
+            const a = enumOf(o.activeState);
+            out.push({ id: String(o.ccmId), active: a === 'AKTIV' || a === 0 });
+            return;
+        }
+        Object.keys(o).forEach((k) => walk(o[k], depth + 1));
+    };
+    walk(v, 0);
+    if (out.length) return out;
+    if (v && typeof v === 'object' && !Array.isArray(v)) {
+        const keys = Object.keys(v);
+        if (!keys.length || (keys.length === 1 && Array.isArray(v[keys[0]]) && !v[keys[0]].length)) return [];
+    }
+    return null;
+}
+/** How many entries a Check Control list of another shape holds (an array, or an object holding one), or null. */
 function ccCount(v) {
     if (Array.isArray(v)) return v.length;
     if (v && typeof v === 'object') {
@@ -236,16 +283,19 @@ function ccCount(v) {
     return null;
 }
 
-/** Vehicle.statusDayNightChangeOver.dayNightChangeOver: 'day' (TAG), 'night' (NACHT), null. */
+/**
+ * Vehicle.statusDayNightChangeOver.dayNightChangeOver: 'day' (TAG, 1), 'night' (NACHT, 2), null (0 KEINE_AENDERUNG
+ * "no change", invalid: the caller keeps what it had).
+ */
 function dayNight(v) {
     const r = enumOf(member(v, 'dayNightChangeOver'));
-    if (r === 'TAG' || r === 'DAY') return 'day';
-    if (r === 'NACHT' || r === 'NIGHT') return 'night';
+    if (r === 'TAG' || r === 'DAY' || r === 1) return 'day';
+    if (r === 'NACHT' || r === 'NIGHT' || r === 2) return 'night';
     return null;
 }
 
 module.exports = {
     rpm, speed, engineTemps, gearbox, gearSelection, program, driveMode, engineType, tank, ambient,
-    CORNERS, tyreBar, tyrePressures, tyreTemps, anyCorner,
-    toL100, bcAverage, bcTravel, clock, stalk, STALK_BC, bcSelection, ccCount, dayNight, MODE_NAMES,
+    CORNERS, tyreUnit, tyreBar, tyrePressures, tyreTemps, anyCorner,
+    toL100, bcAverage, bcTravel, clock, stalk, STALK_BC, bcSelection, ccEntries, ccCount, dayNight, MODE_NAMES,
 };

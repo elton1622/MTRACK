@@ -16,13 +16,17 @@
  * (tp_emufeed.js) when TRACKPLUS_EMU_FEED is set - never on a car.
  */
 
+const C = require('./tp_config');
+
+const CC_IFACE = 'de.bmw.infotainment.checkcontrol.CheckControlMaster';
+
 /** [interface, instance, [fields]]: must match app.json "signals" (test/app_manifest.test.js checks it). */
 const SUBSCRIPTIONS = [
     ['de.bmw.infotainment.vehicle.Vehicle2', '1', ['statusCarSpeed2', 'statusVehiclePartType']],
     ['de.bmw.infotainment.vehicle.CDS', '1', ['statusEngineSpeed2', 'statusEngineTemperature']],
     ['de.bmw.infrastructure.VehicleInformation', '1', ['statusGearboxDrive', 'DataPowerTrain2']],
     ['de.bmw.infotainment.drivingexcitement.FES', '1', ['statusFESVehicleDynamicSwitchHMI']],
-    ['de.bmw.infotainment.checkcontrol.CheckControlMaster', '1', ['basicList']],
+    [CC_IFACE, '1', ['basicList']],
     ['de.bmw.infotainment.KombiInterface_2', '1', ['newCCMessage']],
     ['de.bmw.infotainment.KombiIF', '1', ['statusRangeTankStatus', 'statusBordcomputerAverage', 'statusBordcomputerTravelData', 'statusShowTimeDate', 'statusKombiSelection']],
     ['de.bmw.infrastructure.EnvironmentalInformation', '1', ['ExteriorTemperature']],
@@ -80,7 +84,7 @@ class Signals {
         const sub = p && this.subs[p[0]];
         if (!sub || !sub.proxy || typeof sub.proxy.getValue !== 'function' || this.inFlight[key]) return;
         const f = this.fails[key];
-        if (f && f.n >= 3 && now - f.at < 2000) return;
+        if (f && f.n >= 3 && now - f.at < C.TIMING.pollBackoffMs && now >= f.at) return;
         this.inFlight[key] = true;
         const done = () => { this.inFlight[key] = false; };
         let pr;
@@ -110,4 +114,4 @@ class Signals {
     }
 }
 
-module.exports = { Signals, SUBSCRIPTIONS, POLL };
+module.exports = { Signals, SUBSCRIPTIONS, POLL, CC_IFACE };

@@ -413,6 +413,12 @@ void main() {
         float lit = smoothstep(width + 0.9, width + 2.2, side) * smoothstep(0.0, 0.04, u_value);
         vec3 silver = mix(u_silver * 0.53, u_lit, 1.0 - smoothstep(0.0, 101.0, side));
         vec3 fill = u_zone.w > 0.5 ? u_warn : silver;
+        // the oil dial's zones (u_zone: cold, hot, critical as fractions of the dial)
+        if (oil > 0.5) {
+            if (u_value < u_zone.x) fill = mix(silver, u_cold, 0.85);
+            else if (u_value >= u_zone.z) fill = u_red;
+            else if (u_value >= u_zone.y) fill = u_warn;
+        }
         acc = over(acc, fill, sweep * lit);
         // Long, nearly parallel red blade with a dark cut and a feathered tip.
         float root = smoothstep(-0.65, 0.65, along - 0.31 * side);
@@ -434,8 +440,9 @@ void main() {
 /**
  * The parked test pattern (Diagnostics): a 40 px grid, brighter every 200 px, the panel's edge, the hood line
  * as measured on an X3 (amber), BMW's bottom strip, gear window and seat-belt light (red), the car's badge window
- * and BMW's Auto Hold / parking brake window (cyan, their default places), the centre cross.
- * Photograph it on the car to check where the glass clips the panel.
+ * and BMW's Auto Hold and parking-brake windows (cyan), the centre cross. The windows come as uniforms, where the
+ * theme has them now (the badge-position settings move its box). Photograph it on the car to check where the
+ * glass clips the panel and that BMW's badge, AUTO H and (P) sit in their boxes.
  */
 function testPattern() {
     const H = C.CAR.hood;
@@ -445,8 +452,19 @@ function testPattern() {
         const a = H[i - 1], b = H[i];
         hood += `    if (p.x >= ${f(a[0])} && p.x < ${f(b[0])}) hy = mix(${f(a[1])}, ${f(b[1])}, (p.x - ${f(a[0])}) / ${f(b[0] - a[0])});\n`;
     }
-    const gw = C.CAR.gearWindow, bl = C.CAR.belt, bw = C.CAR.badgeWindow, hw = C.CAR.holdWindow;
+    const bl = C.CAR.belt;
     return HEAD + `
+uniform vec4 u_gearWin;
+uniform vec4 u_badgeWin;
+uniform vec4 u_holdWin;
+uniform vec4 u_parkWin;
+/* inside a window (x, y, w, h; w 0: none), a tint; on its edge, 2 px solid */
+float box(vec2 p, vec4 r) {
+    if (r.z <= 0.0) return 0.0;
+    vec2 a = step(r.xy, p) * step(p, r.xy + r.zw);
+    vec2 e = min(abs(p - r.xy), abs(p - r.xy - r.zw));
+    return a.x * a.y * (min(e.x, e.y) < 2.0 ? 1.0 : 0.45);
+}
 void main() {
     vec2 p = u_rect.xy + v_uv * u_rect.zw;
     vec3 col = vec3(0.02);
@@ -463,14 +481,12 @@ ${hood}    col = mix(col, vec3(1.0, 0.62, 0.1), 1.0 - smoothstep(1.0, 2.5, abs(p
     if (p.y < hy) col *= 0.45;
     float strip = 1.0 - smoothstep(1.0, 2.0, abs(p.y - ${f(C.CAR.stripY)}));
     col = mix(col, vec3(1.0, 0.2, 0.2), strip);
-    vec2 gm = step(vec2(${f(gw.x)}, ${f(gw.y)}), p) * step(p, vec2(${f(gw.x + gw.w)}, ${f(gw.y + gw.h)}));
-    col = mix(col, vec3(1.0, 0.2, 0.2), gm.x * gm.y * 0.5);
+    col = mix(col, vec3(1.0, 0.2, 0.2), box(p, u_gearWin) * 0.6);
     vec2 bm = step(vec2(${f(bl[0])}, ${f(bl[1])}), p) * step(p, vec2(${f(bl[2])}, ${f(bl[3])}));
     col = mix(col, vec3(1.0, 0.2, 0.2), bm.x * bm.y * 0.5);
-    vec2 cm = step(vec2(${f(bw.x)}, ${f(bw.y)}), p) * step(p, vec2(${f(bw.x + bw.w)}, ${f(bw.y + bw.h)}));
-    col = mix(col, vec3(0.2, 0.85, 1.0), cm.x * cm.y * 0.45);
-    vec2 hm = step(vec2(${f(hw.x)}, ${f(hw.y)}), p) * step(p, vec2(${f(hw.x + hw.w)}, ${f(hw.y + hw.h)}));
-    col = mix(col, vec3(0.2, 0.85, 1.0), hm.x * hm.y * 0.45);
+    col = mix(col, vec3(0.2, 0.85, 1.0), box(p, u_badgeWin));
+    col = mix(col, vec3(0.2, 0.85, 1.0), box(p, u_holdWin));
+    col = mix(col, vec3(0.2, 0.85, 1.0), box(p, u_parkWin));
     float cross = (1.0 - step(1.5, abs(p.x - 960.0))) + (1.0 - step(1.5, abs(p.y - 360.0)));
     col = mix(col, vec3(0.3, 1.0, 0.4), clamp(cross, 0.0, 1.0));
     gl_FragColor = vec4(col * u_bright, u_alive);

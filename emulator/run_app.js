@@ -23,6 +23,8 @@ const log = {
 };
 // as on the car, an uncaught exception ends the app (kit/mgu.js)
 process.on('uncaughtException', (e) => { log.error('uncaught (the car would exit the app here): ' + (e && e.stack || e)); process.exit(1); });
+// and, as kit/mgu.js does, an unhandled rejection is logged and the app goes on
+process.on('unhandledRejection', (e) => { log.error('unhandled rejection: ' + (e && e.stack || e)); });
 try { fs.mkdirSync(dataDir); } catch (e) { /* there */ }
 const { headUnit } = require(path.join(__dirname, '..', 'kit', 'tools', 'hu-stub.js'));
 const hu = headUnit(stage, { live: true, dataDir, log, image: () => Promise.resolve(), closed: true });

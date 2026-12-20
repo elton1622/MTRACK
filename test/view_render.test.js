@@ -154,6 +154,15 @@ module.exports = {
         assert.deepStrictEqual(onPanel(v.uniforms.bg.u_badgeWin), [bw.x, bw.y, bw.w, bw.h]);
         assert.deepStrictEqual(build(T0, { carBadge: false }).uniforms.bg.u_badgeWin, [0, 0, 0, 0]);
         assert.deepStrictEqual(onPanel(build(T0, { badgeWindowX: 920, badgeWindowY: 120 }).uniforms.bg.u_badgeWin).slice(0, 2), [920, 120]);
+        // the car runs with every setting at its app.json default: those must be the measured place (0.2.0 shipped 900/90)
+        const app = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '..', 'apps', 'prowebio_track_plus', 'app.json'), 'utf8'));
+        const defaults = {};
+        app.settings.forEach((x) => { defaults[x.key] = x.default; });
+        assert.deepStrictEqual(build(T0, defaults).uniforms.bg.u_badgeWin, [bw.x, bw.y, bw.w, bw.h], 'app.json defaults = C.CAR.badgeWindow');
+        ['badgeWindowX', 'badgeWindowY'].forEach((k) => {
+            const it = app.settings.filter((x) => x.key === k)[0];
+            assert.ok(it.steps.indexOf(it.default) >= 0, k + ': the default is one of the steps');
+        });
         // the badge as the G21 shows it (photo of BMW's own display: x 912-1000, y 85-114; under M Track: x 918-1005,
         // y 93-119) wholly inside the open part of the window, clear of its fading edge
         const f = bw.fade;
@@ -230,8 +239,9 @@ module.exports = {
         const onPanel = (u) => u;
         assert.deepStrictEqual(onPanel(v.uniforms.bg.u_holdWin), [hw.x, hw.y, hw.w, hw.h]);
         assert.deepStrictEqual(onPanel(v.uniforms.bg.u_parkWin), [pw.x, pw.y, pw.w, pw.h]);
+        // the setting closes AUTO H's window only: the red (P) is a warning light and always shows
         const off = build(T0, { carHold: false }).uniforms.bg;
-        assert.deepStrictEqual([off.u_holdWin, off.u_parkWin], [[0, 0, 0, 0], [0, 0, 0, 0]]);
+        assert.deepStrictEqual([off.u_holdWin, off.u_parkWin], [[0, 0, 0, 0], [pw.x, pw.y, pw.w, pw.h]]);
         // the G21 photos, fitted to M Track's elements: AUTO H x 1777-1874, y 175-202 and the (P) x 1840-1906,
         // y 214-258 wholly open (inside the fading edges); BMW's rev-counter rim x 1764-1819, y 205-269 in neither
         const inOpen = (r, w) => r[0] >= w.x + w.fade && r[2] <= w.x + w.w - w.fade && r[1] >= w.y + w.fade && r[3] <= w.y + w.h - w.fade;
@@ -413,11 +423,16 @@ module.exports = {
             const reads = (src.match(/texture2D\s*\(/g) || []).length;
             let vectors = 0;
             src.replace(/uniform\s+(float|vec2|vec3|vec4|mat4|sampler2D)\s+\w+(\[(\d+)\])?/g, (m, t, a, len) => { if (t !== 'sampler2D') vectors += (t === 'mat4' ? 4 : 1) * (len ? Number(len) : 1); return m; });
-            const loops = src.match(/for\s*\(int \w+ = 0; \w+ < (\d+);/g) || [];
+            const loops = src.match(/for\s*\([^)]*\)/g) || [];
             assert.ok(tokens < 4000, n + ': ' + tokens + ' tokens');
             assert.ok(reads <= 2, n + ': ' + reads + ' texture reads');
             assert.ok(vectors <= 22, n + ': ' + vectors + ' uniform vectors');
-            loops.forEach((l) => assert.ok(Number(l.match(/< (\d+)/)[1]) <= 8, n + ': loop ' + l));
+            // every loop a constant count of at most 8 (GLSL ES 1.00: int i = a; i < b; i++)
+            loops.forEach((l) => {
+                const m = /^for\s*\(int (\w+) = (\d+); \1 < (\d+); \1\+\+\)$/.exec(l);
+                assert.ok(m, n + ': a loop of another form: ' + l);
+                assert.ok(Number(m[3]) - Number(m[2]) <= 8, n + ': loop ' + l);
+            });
             assert.ok(/GL_FRAGMENT_PRECISION_HIGH/.test(src), n + ': precision');
             assert.ok(/u_alive/.test(src), n + ': watchdog alpha');
             assert.ok(src.length < 65536, n + ': size');

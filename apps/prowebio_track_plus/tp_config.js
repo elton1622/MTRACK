@@ -1,7 +1,7 @@
 'use strict';
 /**
  * tp_config.js - every tunable of M Track in one place. Plain Node 8 (the car's 8.16.2): no optional chaining,
- * no ??, no object spread, no optional catch binding.
+ * no ??, no optional catch binding.
  *
  * Safety bounds here are not settings: no saved value can widen them.
  */
@@ -171,6 +171,8 @@ const TIMING = {
     tyrePollMs: 10000,        // and for the tyres this often
     pollBackoffMs: 2000,
     ccHoldMs: 15000,         // a new Check Control message: M Track gives way this long
+    ccWaitMs: 10000,         // at start, wait at most this long for the Check Control list
+    ccReadMs: 1500,          // ... or this long after its interface subscribed (an empty list may never come)
     heldBackoffMs: 10000,    // BMW took the panel: ask again after this
     flashMs: 125,            // shift flash half-period (app-switched: the KOMBI may not play animations)
     watchdogArmMs: 150, watchdogHoldMs: 450, watchdogFadeMs: 40,
@@ -178,14 +180,13 @@ const TIMING = {
     killPollMs: 1000,
     errorWindowMs: 10000, errorLimit: 5, errorHoldMs: 2000,
     bcPressMaxMs: 1200,      // a longer press is BMW's trip reset: not a BC click
-    bcDebounceMs: 250,
+    bcDebounceMs: 800,       // the stalk and the BC page id report the same click: once within this
     demoMaxMs: 90000,
-    textMinMs: 250,          // a panel readout changes at most 4 times a second
     parkedKmh: 3,
 };
 
 /** Filenames in the app's data folder. */
-const FILES = { kill: 'DISABLE', diag: 'trackplus-diag.log' };
+const FILES = { kill: 'DISABLE' };
 
 /** cluster-render: the socket (overridable only for the emulator) and the version this app needs. */
 const RENDERER = {

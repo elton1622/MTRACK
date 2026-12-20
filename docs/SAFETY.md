@@ -11,6 +11,8 @@ it should, and never shows numbers it does not have.
   (cluster-render README, Arbitration).
 - **BMW's gear letter** in the bottom row is left uncovered (a window in M Track's background), so the gear BMW
   shows is always visible.
+- **BMW's parking-brake light** (the red (P) at the top right) is always left uncovered, in a window of its own. AUTO H
+  beside it has a window too (*Appearance → BMW's AUTO H* can close that one, never the (P)'s).
 - **Nothing is written to the car.** Every signal is a read-only subscription or getter. There is no coding, no
   UDS (diagnostic) request, and no change to firmware or to other apps' configuration.
 
@@ -29,11 +31,12 @@ the conditions all hold again, it waits 1 s before showing.
 | cluster-render is not available | no service, or one without text layers (cluster-render < 0.9.0) | no |
 | The cluster refused part of the theme | an effect layer or asset in `error` (a shader the KOMBI did not compile, memory full) | no |
 | BMW display restored | Home → BMW display now, until Resume or the next driving-mode change | it is the switch |
-| A Check Control message | each new message (`newCCMessage`, or a new entry in `basicList`) gives way for 15 s; setting *While any is active* gives way as long as the list is not empty | strict option only |
+| A Check Control message | each new message (`newCCMessage`, or an entry of `basicList` that becomes active: `activeState` AKTIV) gives way for 15 s; setting *While any is active* gives way as long as any entry is active (until the car reports it INAKTIV) | strict option only |
+| Waiting for the Check Control signal | at start, until the Check Control list has come (at most 10 s, or 1.5 s after its interface subscribed) | no |
 | The cluster is showing a warning / BMW is using the cluster panel | the panel is locked, or parked behind BMW's content; M Track then waits 10 s before asking again | no |
-| No current vehicle speed | no valid `statusCarSpeed2` for 1 s (0.5 to 3 s; no saved value can go outside these bounds) | the time only |
-| No current engine speed | no valid `statusEngineSpeed2` for 1.5 s | no |
-| An error | any error in a callback hides the theme for 2 s | no |
+| No current vehicle speed | no valid `statusCarSpeed2` for 1 s (0.5 to 3 s; no saved value can go outside these bounds), or at once when the car marks it invalid | the time only |
+| No current engine speed | no valid `statusEngineSpeed2` for 1.5 s, or at once when the car marks it invalid | no |
+| An error | any error in a callback hides the theme at once and keeps it hidden for 2 s; the supervisor's loop always goes on | no |
 | BMW's BC card (BC peek) | BC button setting "Show BMW's BC" after a press | setting |
 | BMW display in this driving mode | the mode is set to BMW cluster | settings |
 
@@ -49,7 +52,8 @@ therefore released, not frozen on screen.
   150 ms that holds it at 1 for 450 ms and then fades it to 0. Text layers cannot follow a shared value, so each
   one's colour gets a fade of its own, re-armed every second, holding for 2.5 s. If the app hangs, a KOMBI that
   plays renderer animations fades the speed, gear and rpm out within about half a second and the panels within
-  about 2.5 s, and BMW's cluster shows. A G01's
+  2.5 to 3.5 s, and BMW's cluster shows. (A text layer's colour is premultiplied in the service, so its fade ends at
+  0,0,0,0: transparent, not a colour drawn added on top.) A G01's
   KOMBI was seen not to play renderer animations (adam_shiftlights, adam_mtrack). On such a car the own value 1
   keeps the theme drawn, so it never goes blank by mistake, and only a crash or exit removes it. Whether the
   G21's KOMBI plays them is a car check (VERIFICATION.md). Setting: Diagnostics → Renderer watchdog.
@@ -58,16 +62,21 @@ therefore released, not frozen on screen.
 
 ## Values
 
-- Every readout comes from a car signal. With no valid value it reads `--` (dashes), the dials and brackets show
-  no pointer (no rpm is not shown as 0, and not as OFF). Nothing is estimated or invented.
+- Every readout comes from a car signal. With no valid value (none sent yet, or one the car marks invalid) it reads
+  `--` (dashes), the dials and brackets show no pointer (no rpm is not shown as 0, and not as OFF). Nothing is
+  estimated or invented. The car sends most values only when they change, so between messages the last valid one
+  stays; speed and rpm are asked for when none came for 200 ms (above), and the clock runs on from the cluster's
+  last time (the cluster's own --:-- is kept).
 - The tyre pressures and temperatures are BMW's own TPMS values, read (never written) every 10 s; BMW's TPMS
-  telltale and its tyre page stay the authority. M Track only colours a tyre amber when it is 0.3 bar under the
+  telltale and its tyre page stay the authority. The pressure unit (bar, psi or kPa) is taken from the first value
+  that says it for sure (an inflated tyre) and then holds, so a flat tyre reads as one. M Track only colours a tyre amber when it is 0.3 bar under the
   car's own target pressure, and shows nothing it does not receive.
 - The speed is the car's `statusCarSpeed2` (the vehicle speed). BMW's speedometer usually reads a little high by
   design. **Speed calibration** (0 to +6 %, default 0) lets the number match BMW's; it never reads below the
   vehicle speed.
-- The demo plays simulated values only while the car is parked (speed ≤ 3 km/h, in P or N, speed signal fresh),
-  marked **DEMO** on the cluster, and stops the moment the car moves. The test pattern has the same rule.
+- The demo plays simulated values only while the car is parked (speed ≤ 3 km/h, in P or N, speed signal fresh; no
+  gear known is not parked), marked **DEMO** on the cluster, and stops the moment the car moves. The test pattern has
+  the same rule, and gives way for every reason the theme does (a Check Control message, BMW display now, ...).
 
 ## Before driving with it
 
