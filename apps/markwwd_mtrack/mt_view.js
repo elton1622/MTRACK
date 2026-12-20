@@ -87,6 +87,21 @@ BCP.rows.forEach((y, i) => {
 });
 // Four lines in the right wing, including a separate icon column and level bars.
 const SETUP_TEXTS = P.setup.rows.map((y, i) => T('setup' + i, 'lbl', 20, y, P.setup.x, 'left', 232, 0.3, 21));
+/**
+ * The room each overview line has: from its start to the wing's contour at its height, less P.setup.inside (the
+ * wing bows inward above and below its middle, so the top line has the least).
+ */
+const SETUP_ROOM = SETUP_TEXTS.map((s) => {
+    let lo = 0, hi = s.w;
+    const inside = (w) => { for (let y = s.baseline - s.cap; y <= s.baseline; y += 2) if (G.wingDistance(s.x + w, y) > -P.setup.inside) return false; return true; };
+    for (let i = 0; i < 12; i++) { const mid = (lo + hi) / 2; if (inside(mid)) lo = mid; else hi = mid; }
+    return lo;
+});
+/** A line's size factor so it ends inside the wing: 1, or just enough smaller (never under 0.6). */
+function setupScale(i, text) {
+    const s = SETUP_TEXTS[i], w = F.width(F.lbl, text || '', s.cap, s.spacing);
+    return w <= SETUP_ROOM[i] ? 1 : Math.max(0.6, Math.floor(SETUP_ROOM[i] / w * 100) / 100);
+}
 const STRIP_TEXTS = [
     T('mode', 'lbl', CE.mode.cap, CE.mode.baseline, 960, 'center', 420, 1, 20),
     T('range', 'lbl', ST.cap, ST.baseline, ST.rangeX, 'left', 110, 0, 5),
@@ -191,6 +206,8 @@ function build(input) {
     // the windows onto BMW's own drawing: panel places (x, y, w, h; 0 0 0 0 closed)
     const dwin = (on, r) => (on ? [r.x, r.y, r.w, r.h] : [0, 0, 0, 0]);
     const hw = C.CAR.holdWindow, pw = C.CAR.parkWindow;
+    // LIM ASSIST's window sits in the tyre block: opened, the block's car and cross make room
+    const lim = get('carLim') === true;
     U.bg = {
         u_rect: [0, 0, C.PANEL.w, C.PANEL.h], u_bright: [bright], u_base: [black, black, black * 1.15],
         u_line: pal.silver, u_gearWin: dwin(strip, { x: gx, y: gw.y, w: gw.w, h: gw.h }), u_strip: [strip ? 1 : 0],
@@ -199,8 +216,9 @@ function build(input) {
         u_holdWin: dwin(get('carHold') !== false, hw),
         // BMW's red (P) parking-brake light is a warning light: its window is always open
         u_parkWin: dwin(true, pw),
-        u_fade: [0, bw.fade, hw.fade, pw.fade],
-        u_lines: [TY.divider[0], TY.divider[1], TY.divider[2], tyres ? 0.82 : 0,
+        // x: which of BMW's left-side drawings show through (1 the recognized sign, 2 LIM ASSIST, 3 both)
+        u_fade: [(get('carSign') !== false ? 1 : 0) + (lim ? 2 : 0), bw.fade, hw.fade, pw.fade],
+        u_lines: [TY.divider[0], TY.divider[1], TY.divider[2], tyres && !lim ? 0.82 : 0,
             r[0], r[1] - 52, r[2], 0.42, r[1] - 44, r[1], r[2], 0.85],
         u_ring: [TY.icon[0], TY.icon[1], TY.icon[2], tyres ? 0.75 : 0],
     };
@@ -298,6 +316,9 @@ function build(input) {
         TX['p' + c] = { text: tyres ? pv : '', color: low ? accent : valueCol(pv) };
         const tv = Fm.temp(tt[c]);
         TX['t' + c] = { text: tyres ? tv : '', color: tv === Fm.DASH ? dim : rgba(pal.value, bright * 0.86) };
+        // with LIM ASSIST's window open between them, the two columns stand a little further apart
+        const col = TY.cols[D.CORNERS.indexOf(c) % 2];
+        X_['p' + c] = X_['t' + c] = col + (lim ? (col < TY.divider[0] + (TY.divider[1] - TY.divider[0]) / 2 ? -TY.limShift : TY.limShift) : 0);
     });
     [get('leftTop') || 'oil', get('leftBottom') || 'coolant'].forEach((id, i) => {
         const rd = readout(id), p = 'l' + (i + 1), v = rd.value(t);
@@ -353,7 +374,8 @@ function build(input) {
     U.bg.u_setup = overview ? levels : [-1, 0, 0, 0];
     U.bg.u_wheels = D.CORNERS.map((c) => !num(tp[c]) || !num(tg[c]) ? 0 : tp[c] < tg[c] - 0.3 ? -1 : 1);
     SETUP_TEXTS.forEach((s, i) => {
-        TX[s.name] = { text: overview ? rows[i] : '', color: !ms && i === 3 && lowFuel ? accent : valueCol(rows[i]) };
+        // a long name (SPORT INDIVIDUAL in the top line) is drawn a little smaller, on the same baseline
+        TX[s.name] = { text: overview ? rows[i] : '', color: !ms && i === 3 && lowFuel ? accent : valueCol(rows[i]), scale: overview ? setupScale(i, rows[i]) : 1 };
     });
     if (overview) BC_TEXTS.forEach((s) => { TX[s.name].text = ''; });
     // the bottom row

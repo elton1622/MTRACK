@@ -30,7 +30,8 @@ const reset = [{ action: 'fault', value: 'stock', on: false }, { action: 'fault'
     { action: 'kill', on: false }, { action: 'night', value: false }, { action: 'cold', value: false }, { action: 'engine', value: 'diesel' }, { action: 'mode', value: 1 },
     { action: 'scenario', value: 'drive' }, { action: 'at', value: 20 }, app({ do: 'stopDemo' }), app({ do: 'untest' }), app({ do: 'resume' }),
     app({ do: 'set', key: 'bcMode', value: 'mtrack' }), app({ do: 'set', key: 'enabled', value: true }), app({ do: 'set', key: 'shiftFlash', value: true }),
-    { action: 'tyreLow', value: false }, app({ do: 'set', key: 'leftBlock', value: 'tyres' })];
+    { action: 'tyreLow', value: false }, app({ do: 'set', key: 'leftBlock', value: 'tyres' }),
+    { action: 'noSign', value: false }, app({ do: 'set', key: 'carLim', value: false })];
 
 // Return to the drive overview even if the previous scenario advanced the BC page.
 const otherPages = ['trip', 'range', 'dist', 'temps'];
@@ -46,6 +47,9 @@ const SCENARIOS = [
     ['d-standstill', [{ action: 'manual', value: { rpm: 780, speed: 0, gear: 0, stage: 'D', oil: 45, coolant: 60, fuelL: 25, range: 348 } }, { action: 'scenario', value: 'manual' }, { action: 'mode', value: 2 }, wait(2400)], { showing: true }, '22-d-standstill.png', 'In D at a standstill (Auto Hold): D, though the engaged gear (DataPowerTrain2) reads N'],
     ['tyre-low', [{ action: 'tyreLow', value: true }, { action: 'at', value: 26.3 }, wait(11000)], { showing: true }, '20-tyre-low.png', 'Front right tyre 0.6 bar under the car\'s own target pressure: amber within the 10 s tyre read (BMW\'s TPMS telltale stays the authority)'],
     ['left-engine-block', [app({ do: 'set', key: 'leftBlock', value: 'engine' }), { action: 'at', value: 26.3 }, wait(2200)], { showing: true }, '21-left-engine-block.png', 'Left block set to two readouts (oil and coolant temperature) instead of the tyres'],
+    ['sport-individual', [{ action: 'mode', value: 3 }, { action: 'at', value: 26.3 }, wait(2400)], { showing: true }, '23-sport-individual.png', 'SPORT INDIVIDUAL: the overview\'s long first line drawn smaller, inside the wing; BMW\'s speed-limit sign through its round window beside the left bracket'],
+    ['no-sign', [{ action: 'noSign', value: true }, { action: 'at', value: 26.3 }, wait(2200)], { showing: true }, '24-no-sign.png', 'BMW recognizes no speed limit: the sign\'s window shows a short stroke of BMW\'s bottom line'],
+    ['lim-assist', [app({ do: 'set', key: 'carLim', value: true }), { action: 'at', value: 26.3 }, wait(2400)], { showing: true }, '25-lim-assist.png', 'Setting "BMW\'s LIM ASSIST" on: its window in the tyre block (BMW\'s dial face shows grey around the symbol), the block\'s car and cross gone'],
     ['cold-engine', [{ action: 'cold', value: true }, { action: 'at', value: 26.3 }, wait(2500)], { showing: true }, '05-cold-engine.png', 'Cold engine (oil 32 °C): the brackets hatched amber past the cold limit; the shift point follows it'],
     ['bc-page-range', [{ action: 'bc' }, wait(1100), { action: 'bc' }, wait(1200)], { showing: true }, '06-bc-page-range.png', 'BC button pressed twice (read-only from the stalk signal): the M Track BC panel moves to RANGE'],
     ['bc-page-temps', [{ action: 'bc' }, wait(1100), { action: 'bc' }, wait(1100), { action: 'bc' }, wait(1100), { action: 'bc' }, wait(1200)], { showing: true }, '07-bc-page-temps.png', 'BC button pressed four times: TEMPERATURES'],

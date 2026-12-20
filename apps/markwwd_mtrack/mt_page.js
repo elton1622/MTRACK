@@ -13,6 +13,7 @@ const C = require('./mt_config');
 const M = require('./mt_modes');
 const Gd = require('./mt_guard');
 const Pv = require('./mt_preview');
+const Probe = require('./mt_probe');
 
 const W = 1600, H = 520;
 const COL = {
@@ -26,7 +27,7 @@ const TABS = [
     ['home', 'Home'], ['preview', 'Theme preview'], ['look', 'Appearance'], ['rpm', 'RPM'], ['shift', 'Shift lights'],
     ['bc', 'BC widgets'], ['modes', 'Driving modes'], ['diag', 'Diagnostics'], ['about', 'About'],
 ];
-const LOOK_KEYS = ['palette', 'brightness', 'nightDim', 'nightLevel', 'blackLevel', 'revFill', 'scaleLabels', 'modeTag', 'speed2', 'speedCal', 'strip', 'gearWindowX', 'carBadge', 'badgeWindowX', 'badgeWindowY', 'carHold', 'clock24', 'tankLitres'];
+const LOOK_KEYS = ['palette', 'brightness', 'nightDim', 'nightLevel', 'blackLevel', 'revFill', 'scaleLabels', 'modeTag', 'speed2', 'speedCal', 'strip', 'gearWindowX', 'carBadge', 'badgeWindowX', 'badgeWindowY', 'carHold', 'carSign', 'carLim', 'clock24', 'tankLitres'];
 const RPM_KEYS = ['engineProfile', 'rpmMax', 'redline', 'warnBand', 'coldEngine', 'coldLimit', 'coldWarmC'];
 const SHIFT_KEYS = ['shiftLights', 'shiftStart', 'shiftPoint', 'shiftFlash', 'gearFlash', 'shiftStyle', 'shiftLead'];
 const BC_KEYS = ['bcMode', 'bcPeekSec', 'bcPage_setup', 'bcPage_trip', 'bcPage_range', 'bcPage_dist', 'bcPage_temps', 'leftBlock', 'leftTop', 'leftBottom', 'rightTop', 'rightBottom'];
@@ -41,6 +42,7 @@ class Page {
         this.ctx = ctx; this.eng = eng;
         this.tab = 'home';
         this.picker = null;
+        this.overlay = null;       // { title, lines, foot }: a list over the page (Diagnostics > Car signals)
         this.note = '';
         this.noteAt = 0;
         const g = eng && eng.guard ? eng.guard.guard : (n, fn) => fn;
@@ -54,7 +56,7 @@ class Page {
         if (ctx.onLayout) ctx.onLayout(() => this.kick());
     }
     kick() { if (this.loop && this.loop.kick) this.loop.kick(); }
-    goTab(id) { if (TABS.some((t) => t[0] === id)) { this.tab = id; this.picker = null; this.kick(); } }
+    goTab(id) { if (TABS.some((t) => t[0] === id)) { this.tab = id; this.picker = null; this.overlay = null; this.kick(); } }
     get(k) { return this.ctx.settings.get(k); }
     set(k, v) { this.ctx.settings.set(k, v); this.kick(); }
     flash(msg) { this.note = msg; this.noteAt = Date.now(); this.kick(); }
@@ -76,7 +78,7 @@ class Page {
         G.frame(cv, ctx.theme(), [], -1, badges);
         // under an open picker the page takes no taps: its targets are not registered (restored even if a tab throws)
         const target = cv.target, own = Object.prototype.hasOwnProperty.call(cv, 'target');
-        if (this.picker) cv.target = function () { return this; };
+        if (this.picker || this.overlay) cv.target = function () { return this; };
         try {
             this.rail(cv, bottom, st);
             const body = this[this.tab + 'Tab'];
@@ -85,6 +87,7 @@ class Page {
             if (own) cv.target = target; else delete cv.target;
         }
         if (this.picker) this.drawPicker(cv, bottom);
+        else if (this.overlay) this.drawOverlay(cv, bottom);
         if (this.note && Date.now() - this.noteAt < 3500) {
             const w = cv.textWidth(this.note, 17, { literal: true }) + 48;
             cv.roundRect((W - w) / 2, bottom - 54, w, 40, 20, '#2a2418');
@@ -105,7 +108,7 @@ class Page {
             cv.text(tb[1], x + 20, y + 29, 19, sel ? '#ffffff' : COL.text, { font: sel ? 'bold' : 'label', literal: true });
             const v = this.railValue(tb[0], st);
             if (v) cv.text(v, x + w - 14, y + 28, 14, sel ? COL.accentHi : COL.faint, { align: 'right', literal: true });
-            cv.target(x, y, w, h, () => { this.tab = tb[0]; this.picker = null; this.kick(); }, 'tab:' + tb[0], 10);
+            cv.target(x, y, w, h, () => { this.tab = tb[0]; this.picker = null; this.overlay = null; this.kick(); }, 'tab:' + tb[0], 10);
         });
     }
     railValue(id, st) {
@@ -155,10 +158,10 @@ class Page {
             cv.target(x, y, w, h, this.g('pick ' + key, () => { this.picker = { key }; this.kick(); }), 'set:' + key, 10);
         }
     }
-    /** Settings in columns; the rows close up (to 40 px) where the screen has no room below the page. */
+    /** Settings in columns; the rows close up (to 36 px) where the screen has no room below the page. */
     rows(cv, keys, x, y, colW, cols, bottom) {
         const per = Math.ceil(keys.length / cols);
-        const pitch = Math.max(44, Math.min(52, Math.floor((bottom - y + 4) / per))), h = pitch - 4;
+        const pitch = Math.max(40, Math.min(52, Math.floor((bottom - y + 4) / per))), h = pitch - 4;
         keys.forEach((k, i) => {
             const c = Math.floor(i / per), r = i % per;
             const yy = y + r * pitch;
@@ -188,6 +191,34 @@ class Page {
         });
         // the backdrop closes the picker: registered after the options (a tap goes to the first target under it)
         cv.target(0, 36, W, bottom, () => { this.picker = null; this.kick(); }, 'pick:close');
+    }
+
+    /** A list over the page; a tap or a press anywhere closes it. */
+    drawOverlay(cv, bottom) {
+        const o = this.overlay, x = 60, y = 46, w = W - 120, h = bottom - 56;
+        cv.fillRect(0, 36, W, bottom - 36 + 8, '#000000c8');
+        this.card(cv, x, y, w, h);
+        cv.text(o.title, x + 24, y + 34, 19, '#ffffff', { font: 'bold', literal: true });
+        const per = Math.floor((h - 96) / 20), colW = (w - 48) / 2;
+        o.lines.slice(0, per * 2).forEach((l, i) => {
+            const c = Math.floor(i / per), r = i % per;
+            cv.text(String(l).slice(0, 70), x + 24 + c * colW, y + 66 + r * 20, 15, l[0] === '>' ? COL.accentHi : COL.text, { literal: true });
+        });
+        const more = o.lines.length - per * 2;
+        cv.text((more > 0 ? more + ' more in the app log. ' : '') + (o.foot || ''), x + 24, y + h - 16, 14, COL.faint, { literal: true });
+        cv.target(0, 36, W, bottom, () => { this.overlay = null; this.kick(); }, 'overlay:close');
+    }
+    /**
+     * Diagnostics > Car signals: the names in this head unit's own interface list that may carry the recognized
+     * speed limit or the limiter's state (mt_probe.js: one file read, nothing subscribed). For a photo.
+     */
+    carSignals() {
+        const res = Probe.find(), lines = Probe.lines(res);
+        const log = this.ctx.log;
+        if (!res.ok) { this.overlay = { title: 'Car signals', lines: [res.error, Probe.CATALOG], foot: 'Tap to close.' }; if (log) log.warn('car signals: ' + res.error); return; }
+        if (log) { log.info('car signals: ' + res.hits.length + ' of ' + res.interfaces + ' interfaces'); lines.forEach((l) => log.info('car signal ' + l)); }
+        this.overlay = { title: 'Car signals that may carry the speed limit or the limiter (' + res.hits.length + ' in ' + res.interfaces + ' interfaces)',
+            lines: lines.length ? lines : ['None of this car\'s interface names look related.'], foot: 'Photograph this list. Tap to close.' };
     }
 
     /* ---------------- tabs ---------------- */
@@ -346,6 +377,7 @@ class Page {
         else this.button(cv, CX, by, 190, 44, 'Test pattern', () => { const m = eng.testPattern(true); if (m) this.flash(m); }, 'dtest', '');
         this.button(cv, CX + 202, by, 200, 44, 'BMW display now', () => eng.restore(), 'drestore', '');
         this.button(cv, CX + 414, by, 190, 44, 'Watchdog test', () => { const m = eng.watchdogTest(); if (m) this.flash(m); }, 'dwd', '');
+        this.button(cv, CX + 616, by, 170, 44, 'Car signals', () => this.carSignals(), 'dsig', '');
         this.rows(cv, SAFETY_KEYS.slice(1), CX, by + 58, 396, 2, bottom);
     }
     /** What the centre screen can do here: the kit's GPU renderer (touch on these pages) and the controller gate (the knob). */

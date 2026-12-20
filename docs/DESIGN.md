@@ -152,6 +152,24 @@ M Track's layout, outside the right wing; a test keeps every M Track layer off i
 - **Gear letter.** `statusGearboxDrive.statusActualStageDrive` is the selector (P R N D, what BMW's strip shows);
   `DataPowerTrain2.statusGearSelectionDrive` the engaged gear, which reads N while the gearbox idles at a stop in D.
 
+## The dials' edge line, the sign, a long name (0.3.1)
+
+- **Dials.** BMW's fill has a bright edge line and stands off the scale: outer hairline, white rail with its ticks, a
+  dark channel, then the fill's white edge, with faint separators across the fill at the quarters (reference photo of
+  the M cluster, full tank: channel about 15 px rail to edge line at this size). `GAUGE.track` (the fill's edge and the
+  needle's root) now runs an even 14 to 16 px inside the rail, the sheet draws the edge line at full level (`rim`) over
+  a body kept at or under `body`, and the shader paints what is above the body's level white.
+- **The speed-limit sign.** Two photos of the G21's own display, fitted to the badge, AUTO H, the (P) and the gear
+  letter (4 px; BMW's layout comes out mirror-symmetric to 3 px), put the sign's ring at x 489-582, y 575-665, SET left
+  of it (x 438-499, y 597-643) and LIM ASSIST at x 307-361, y 365-412. Cockpit+ measured the sign at x 495-580 on a
+  G30. `CAR.signWindow` is a round window there (r 46): 4 px clear of the left bracket's outer contour, touching the
+  wing's bottom edge. SET has no window: BMW's needle and its "km/h" sit in that place most of the time.
+- **Where the M cluster has them.** BMW's M layout shows the sign and the LIMIT symbol at the foot of the left wing.
+  On a G21 the KOMBI draws them at its own layout's places, under the panel, and a window cannot move them. Drawing
+  them at the M place needs the values from the car (`mt_probe.js` lists the candidates on the car).
+- **A long name.** The wing bows inward above and below its middle, so the overview's top line has the least room
+  (`SETUP_ROOM`); a string wider than its room is scaled down to fit `PANELS.setup.inside` px inside the contour.
+
 ## Corrections (0.2.1)
 
 - **The badge window's defaults.** 0.2.0 moved `CAR.badgeWindow` to the measured place but left the settings'

@@ -13,6 +13,9 @@ it should, and never shows numbers it does not have.
   shows is always visible.
 - **BMW's parking-brake light** (the red (P) at the top right) is always left uncovered, in a window of its own. AUTO H
   beside it has a window too (*Appearance → BMW's AUTO H* can close that one, never the (P)'s).
+- **BMW's recognized speed-limit sign** shows through a round window at the foot of the left rev bracket, drawn by the
+  car as always (M Track never draws a limit of its own). LIM ASSIST's window is an option (*Appearance*).
+- **Diagnostics → Car signals** only reads a file on the head unit (its list of interfaces). It subscribes to nothing.
 - **Nothing is written to the car.** Every signal is a read-only subscription or getter. There is no coding, no
   UDS (diagnostic) request, and no change to firmware or to other apps' configuration.
 

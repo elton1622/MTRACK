@@ -2,7 +2,7 @@
   "id": "markwwd_mtrack",
   "title": "M Track",
   "description": "A digital cluster for iDrive 7 in the layout of BMW's M cluster: rev brackets, a large gear with km/h and optional mph, tyre pressures, fuel and oil dials, shift lights and a BC panel, per driving mode. By markwwd.",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "vendor": "markwwd",
   "loggingId": "OAMT",
   "autostart": true,
@@ -492,6 +492,18 @@
       "label": "BMW's AUTO H (shown through; the parking brake light always is)",
       "type": "bool",
       "default": true
+    },
+    {
+      "key": "carSign",
+      "label": "BMW's speed limit sign (shown through)",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "carLim",
+      "label": "BMW's LIM ASSIST (shown through, in the tyre block)",
+      "type": "bool",
+      "default": false
     },
     {
       "key": "clock24",

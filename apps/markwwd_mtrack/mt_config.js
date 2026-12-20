@@ -37,6 +37,20 @@ const CAR = {
      */
     holdWindow: { x: 1768, y: 166, w: 116, h: 39, fade: 3 },
     parkWindow: { x: 1833, y: 207, w: 80, h: 58, fade: 3 },
+    /**
+     * BMW's recognized speed-limit sign (Speed Limit Info), drawn by the KOMBI at the foot of its speedometer: a round
+     * window just left of the left rev bracket's foot, so it shows through. Two photos of the G21's own display, fitted
+     * to the badge, AUTO H, the (P) and the gear letter (within 4 px; BMW's layout comes out mirror-symmetric to 3 px):
+     * the sign's ring x 489-582, y 575-665. After Cockpit+'s G30 measurement (TRAFFIC_LIGHT_SIGN, x 495-580). With no
+     * sign recognized, BMW's bottom line (y about 645) shows as a short stroke in the window.
+     */
+    signWindow: { cx: 536, cy: 620, r: 46, fade: 2 },
+    /**
+     * BMW's LIM ASSIST symbol (Speed Limit Assist), drawn inside BMW's speedometer: x 307-361, y 365-412 (the same
+     * fit), which is the middle of M Track's tyre block, on BMW's grey dial face where its needle passes at town
+     * speeds. Off by default (setting carLim): opened, the tyre block's car and cross make room for it.
+     */
+    limWindow: { x: 300, y: 358, w: 68, h: 61, fade: 4 },
     /** BMW's seat-belt telltale, drawn over the panel */
     belt: [587, 663, 626, 700],
 };
@@ -93,10 +107,14 @@ const GAUGE = {
     foot: { apex: [248, 631.5], base: [252, 642.5], slope: -0.33, len: 48, thick: 10.5 },
     top: [[142, 461], [150, 465], [146, 456]],
     marks: [[[122, 519], [127, 517]], [[184, 628], [188, 623]], [[147, 577], [155, 574], [150, 581]]],
+    // the fill's outer edge and the needle's root: an even 14 to 16 px inside the rail, so a dark channel runs
+    // between the scale and the fill, as on BMW's dial
     track: [[247, 627], [215, 627], [194, 616], [177, 595], [161, 574],
-        [143, 544], [133, 515], [134, 489], [151, 465]],
+        [146, 543], [136, 514], [138, 491], [154, 466]],
     emptyAngle: -21, fullAngle: -5,
-    pointer: { len: 62, w: 9 }, fill: 57, labelCap: 18.5,
+    // rim: the fill's bright edge line along the track (px wide); body: the fill's own level under it (the sheet
+    // keeps the two apart by level: the shader draws the rim white); sep: the quarter separators across the fill
+    pointer: { len: 62, w: 9 }, fill: 57, rim: 3.2, body: 0.74, sep: [0.25, 0.75], labelCap: 18.5,
     // Centre x, y and half-width of the printed numbers in the left frame, low to high.
     labels: { fuel: [[249, 602, 11], [207, 548, 25], [173, 477, 7]], oil: [[241, 602, 23], [203, 550, 31], [181, 490, 31]] },
     numbers: { fuel: ['0', '1/2', '1'], oil: ['50', '100', '150'] },
@@ -125,14 +143,16 @@ const ZOOM = { k: 1.10, centre: [960, 380], side: [720, 620] };
 /** The side blocks and the bottom row. */
 const PANELS = {
     // left: tyre pressures (bar) over temperatures (degC), front over rear
-    tyres: { icon: [339, 255, 14], header: { x: 360, bar: 265, deg: 300 }, cols: [331, 437], rows: [337, 369, 421, 453], cap: 23, divider: [312, 456, 381] },
+    // limShift: how far each column moves out while BMW's LIM ASSIST shows through between them (CAR.limWindow)
+    tyres: { icon: [339, 255, 14], header: { x: 360, bar: 265, deg: 300 }, cols: [331, 437], rows: [337, 369, 421, 453], cap: 23, divider: [312, 456, 381], limShift: 16 },
     // left, instead of the tyres: two readouts
     engine: { x: 312, rows: [{ label: 300, value: 340 }, { label: 404, value: 444 }], labelCap: 13, valueCap: 30, unitCap: 15 },
     // right: the odometer over a hairline, the BC page's two title lines, two rows
     bc: { odo: { x: 1396, baseline: 294 }, rule: [1393, 1698, 312], title: { x: 1465, rows: [356, 396] }, labelX: 1465, valueX: 1520, rows: [450, 501],
         labelCap: 12, valueCap: 24, unitCap: 15, titleCap: 16 },
     // right, the drive overview: four rows of an icon, a line of text and slanted level bars, inside the right wing
-    setup: { x: 1474, iconX: 1433, top: 231, rowH: 60, barY: 54, pitch: 78, bar: 72, barH: 4.4, rows: [268, 328, 388, 448] },
+    // `inside`: how far a line's end stays inside the wing's contour (a longer string is drawn smaller)
+    setup: { x: 1474, iconX: 1433, top: 231, rowH: 60, barY: 54, pitch: 78, bar: 72, barH: 4.4, rows: [268, 328, 388, 448], inside: 12 },
     strip: { baseline: 704, cap: 27, unitCap: 17, rangeX: 283, clockX: 429, tempX: 1490 },
     off: { x: 1190, baseline: 592, cap: 16 },
 };

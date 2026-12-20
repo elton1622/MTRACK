@@ -1,5 +1,28 @@
 # Changelog
 
+## M Track 0.3.1 (2026-12-20)
+
+From photos of 0.3.0 on the G21.
+
+- **The side dials' lines.** As on BMW's M dials, the fill now has a crisp white edge line, with an even dark channel
+  (14 to 16 px) between it and the scale, and faint separators across the fill at the quarters. The needle's path moved
+  a few pixels inward at the top for the even channel.
+- **SPORT INDIVIDUAL inside the wing.** The overview's top line ran past the right wing's contour (the wing bows
+  inward at that height). A line too long for its room is now drawn just enough smaller (SPORT INDIVIDUAL: 82 %), on
+  the same baseline, 12 px inside the contour. A test checks every mode and gear name.
+- **BMW's speed-limit sign shows.** The KOMBI draws the recognized sign under the panel, at the foot of its own
+  speedometer (measured on two photos of the G21's display: the ring x 489-582, y 575-665). M Track leaves a round
+  window there, just left of the left rev bracket's foot. *Appearance → BMW's speed limit sign* closes it. With no sign
+  recognized, a short stroke of BMW's bottom line shows in the window.
+- **LIM ASSIST, as an option.** BMW draws it in the middle of what is M Track's tyre block (x 307-361, y 365-412), on
+  its grey dial face. *Appearance → BMW's LIM ASSIST* (off by default) opens a window there; the tyre block's car and
+  cross then make room and its columns stand 16 px further apart.
+- **Not yet: the sign and LIMIT where the M cluster has them** (at the foot of the left wing). The car draws them
+  itself, at its own places, and they cannot be moved; to draw them there M Track must read the limit from the car, and
+  no signal for it is known. **Diagnostics → Car signals** lists the names in this head unit's own interface list that
+  may carry it (one file read, nothing subscribed): a photo of that list is what the next version needs.
+- The test pattern outlines the sign's and LIM ASSIST's windows too.
+
 ## M Track 0.3.0 (2026-12-20)
 
 - **A new app id: `markwwd_mtrack`.** The car's Store sees this version as a new app. **Remove the earlier M Track

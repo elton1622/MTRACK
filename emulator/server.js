@@ -198,7 +198,14 @@ function ensureSdk() {
 function startApp() {
     ensureSdk();
     fs.mkdirSync(DATA, { recursive: true });
-    const env = Object.assign({}, process.env, { MTRACK_CR_SOCKET: CR_SOCK, MTRACK_EMU_FEED: FEED_SOCK });
+    // a sample of a head unit's interface list, for Diagnostics > Car signals (names made up for the emulator)
+    const catalog = path.join(DATA, 'sample-interfaces.json');
+    fs.writeFileSync(catalog, JSON.stringify({ interfaces: {
+        'de.bmw.infotainment.vehicle.Vehicle2': { fields: { statusCarSpeed2: { getter: 1, notifier: 1 }, statusVehiclePartType: { getter: 1 } } },
+        'de.example.driverassistance.SpeedLimitInfo': { fields: { statusSpeedLimit: { getter: 1, notifier: 1 }, statusSpeedLimitUnit: { getter: 1 } } },
+        'de.example.driverassistance.CruiseControl': { fields: { statusLimiterActive: { notifier: 1 }, statusSetSpeed: { getter: 1, notifier: 1 }, statusDistance: { getter: 1 } } },
+    }, instanceIDs: {} }));
+    const env = Object.assign({}, process.env, { MTRACK_CR_SOCKET: CR_SOCK, MTRACK_EMU_FEED: FEED_SOCK, MTRACK_SOMEIP_CATALOG: catalog });
     if (NO_CENTRE) {
         const b = spawn('python3', [path.join(ROOT, 'kit', 'tools', 'build.py'), APP_ID], { cwd: ROOT });
         b.on('error', (e) => log('could not run python3 to build the app (it needs Python 3): ' + e.message, 'error'));
@@ -240,6 +247,7 @@ function control(m) {
     else if (a === 'night') Car.dayNight = m.value ? 'NACHT' : 'TAG';
     else if (a === 'cold') Car.cold = !!m.value;
     else if (a === 'tyreLow') Car.tyreLow = !!m.value;
+    else if (a === 'noSign') Car.sign = !m.value;       // BMW recognizes no speed limit: no sign under the panel
     else if (a === 'lose') {
         Car.lost[m.value] = !!m.on;
         // the signal back: notified again at once (as a provider that returns), whether or not the value changed
@@ -265,7 +273,7 @@ setInterval(() => {
     if (!streams.size) return;
     const snap = cr.snapshot();
     const msg = JSON.stringify({ t: 'scene', scene: snap, car: { scenario: Car.scenario, mode: Car.mode, at: Car.at, dayNight: Car.dayNight, lost: Car.lost, cold: Car.cold,
-        tyreLow: !!Car.tyreLow, kill: fs.existsSync(killFile()), anims: cr.playAnims !== false, ccShown: Date.now() < (Car.ccPopupUntil || 0),
+        tyreLow: !!Car.tyreLow, sign: Car.sign !== false, kill: fs.existsSync(killFile()), anims: cr.playAnims !== false, ccShown: Date.now() < (Car.ccPopupUntil || 0),
         sim: raw() }, app: appStatus, logs: logs.slice(-40), centre: NO_CENTRE ? null : 'http://localhost:' + CENTRE_PORT });
     if (msg === lastPush) return;
     lastPush = msg;

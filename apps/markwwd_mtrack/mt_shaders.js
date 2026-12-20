@@ -35,6 +35,7 @@ const HEAD = [
  */
 function background() {
     const W = C.WING, SU = C.PANELS.setup, ZL = G.zoomOf('left') || { k: 1, cx: 0, cy: 0 }, ZR = G.zoomOf('right') || ZL;
+    const SG = C.CAR.signWindow, LM = C.CAR.limWindow;
     const PUMP = [C.PANELS.strip.rangeX - 28, C.PANELS.strip.baseline - 23];      // the range's pump, top left
     return HEAD + `
 uniform vec3 u_base;
@@ -91,7 +92,7 @@ void main() {
         float crosshair = max(box(a - vec2(46.0, 0.0), vec2(25.0, 1.35)),
                               box(a - vec2(0.0, 51.0), vec2(1.25, 19.0)));
         col = mix(col, u_line, crosshair * u_lines[0].w);
-        if (a.x < 15.0 && a.y < 23.0) {
+        if (a.x < 15.0 && a.y < 23.0 && u_fade.x < 1.5) {
             uv = q + vec2(22.0, 114.0);
             paint = vec3(0.54, 0.58, 0.66);
             float status = q.y < 0.0 ? (q.x < 0.0 ? u_wheels.x : u_wheels.y) : (q.x < 0.0 ? u_wheels.z : u_wheels.w);
@@ -132,7 +133,11 @@ void main() {
     col = mix(col, vec3(0.98), arrow);
     col = mix(col, paint, texture2D(u_panel, uv / vec2(192.0, 256.0)).r);
     // BMW's gear letter, the car's own badge, BMW's AUTO H and (P) show through (M Track draws none of them)
-    float a = win(pp, u_gearWin, u_fade.x) * win(pp, u_badgeWin, u_fade.y) * win(pp, u_holdWin, u_fade.z) * win(pp, u_parkWin, u_fade.w);
+    float a = win(pp, u_gearWin, 0.0) * win(pp, u_badgeWin, u_fade.y) * win(pp, u_holdWin, u_fade.z) * win(pp, u_parkWin, u_fade.w);
+    // and, where u_fade.x says so (1: the sign, 2: LIM ASSIST, 3: both), BMW's recognized speed-limit sign through a
+    // round window and its LIM ASSIST symbol through one in the tyre block
+    if (mod(u_fade.x, 2.0) > 0.5) a *= smoothstep(${f(SG.r - SG.fade)}, ${f(SG.r)}, length(pp - vec2(${f(SG.cx)}, ${f(SG.cy)})));
+    if (u_fade.x > 1.5) a *= win(pp, vec4(${f(LM.x)}, ${f(LM.y)}, ${f(LM.w)}, ${f(LM.h)}), ${f(LM.fade)});
     if (u_strip < 0.5 && pp.y >= ${f(C.CAR.stripY)}) a = 0.0;
     gl_FragColor = vec4(col * u_bright, a * u_alive);
 }
@@ -419,7 +424,10 @@ void main() {
             else if (u_value >= u_zone.z) fill = u_red;
             else if (u_value >= u_zone.y) fill = u_warn;
         }
-        acc = over(acc, fill, sweep * lit);
+        // the fill's edge line (the sheet's level above the body's) is white, with a trace of the fill's colour;
+        // the body a little under it so the line reads along its whole length
+        float rim = smoothstep(${f(gc.body + 0.06)}, ${f(gc.body + 0.2)}, sweep);
+        acc = over(acc, mix(fill, mix(u_num, fill, 0.12), rim), min(sweep / ${f(gc.body)}, 1.0) * mix(0.84, 1.0, rim) * lit);
         // Long, nearly parallel red blade with a dark cut and a feathered tip.
         float root = smoothstep(-0.65, 0.65, along - 0.31 * side);
         float tip = 1.0 - smoothstep(0.44, 1.0, progress);
@@ -441,8 +449,9 @@ void main() {
  * The parked test pattern (Diagnostics): a 40 px grid, brighter every 200 px, the panel's edge, the hood line
  * as measured on an X3 (amber), BMW's bottom strip, gear window and seat-belt light (red), the car's badge window
  * and BMW's Auto Hold and parking-brake windows (cyan), the centre cross. The windows come as uniforms, where the
- * theme has them now (the badge-position settings move its box). Photograph it on the car to check where the
- * glass clips the panel and that BMW's badge, AUTO H and (P) sit in their boxes.
+ * theme has them now (the badge-position settings move its box); the speed-limit sign's round window and LIM
+ * ASSIST's box are outlined at their fixed places. Photograph it on the car to check where the glass clips the
+ * panel and that BMW's badge, AUTO H and (P) sit in their boxes.
  */
 function testPattern() {
     const H = C.CAR.hood;
@@ -452,7 +461,7 @@ function testPattern() {
         const a = H[i - 1], b = H[i];
         hood += `    if (p.x >= ${f(a[0])} && p.x < ${f(b[0])}) hy = mix(${f(a[1])}, ${f(b[1])}, (p.x - ${f(a[0])}) / ${f(b[0] - a[0])});\n`;
     }
-    const bl = C.CAR.belt;
+    const bl = C.CAR.belt, SG = C.CAR.signWindow, LM = C.CAR.limWindow;
     return HEAD + `
 uniform vec4 u_gearWin;
 uniform vec4 u_badgeWin;
@@ -487,6 +496,10 @@ ${hood}    col = mix(col, vec3(1.0, 0.62, 0.1), 1.0 - smoothstep(1.0, 2.5, abs(p
     col = mix(col, vec3(0.2, 0.85, 1.0), box(p, u_badgeWin));
     col = mix(col, vec3(0.2, 0.85, 1.0), box(p, u_holdWin));
     col = mix(col, vec3(0.2, 0.85, 1.0), box(p, u_parkWin));
+    // BMW's speed-limit sign (the round window) and LIM ASSIST (the tyre block's window, when opened in the settings)
+    float sd = length(p - vec2(${f(SG.cx)}, ${f(SG.cy)})) - ${f(SG.r)};
+    col = mix(col, vec3(0.2, 0.85, 1.0), sd < 0.0 ? (sd > -2.0 ? 1.0 : 0.45) : 0.0);
+    col = mix(col, vec3(0.2, 0.85, 1.0), box(p, vec4(${f(LM.x)}, ${f(LM.y)}, ${f(LM.w)}, ${f(LM.h)})) * 0.6);
     float cross = (1.0 - step(1.5, abs(p.x - 960.0))) + (1.0 - step(1.5, abs(p.y - 360.0)));
     col = mix(col, vec3(0.3, 1.0, 0.4), clamp(cross, 0.0, 1.0));
     gl_FragColor = vec4(col * u_bright, u_alive);

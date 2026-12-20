@@ -115,6 +115,28 @@ module.exports = {
         assert.strictEqual(D.dayNight({ dayNightChangeOver: 'KEINE_AENDERUNG' }), null);   // no change: kept by the engine
         assert.strictEqual(D.dayNight({}), null);
     },
+    'the car-signal finder: speed-limit and limiter names from the unit\'s interface list, nothing else'() {
+        const P = require(A + 'mt_probe'), fs = require('fs'), os = require('os'), path = require('path');
+        const f = path.join(os.tmpdir(), 'mt-cat-' + process.pid + '.json');
+        fs.writeFileSync(f, JSON.stringify({ interfaces: {
+            'de.bmw.infotainment.vehicle.Vehicle2': { fields: { statusCarSpeed2: { getter: 1, notifier: 1 }, statusSpeedLimitInfo: { getter: 1, notifier: 1 }, statusSLIDisplay: { notifier: 1 }, statusSlip: { getter: 1 } } },
+            'de.bmw.infotainment.driverassistance.SpeedLimitAssist': { fields: { statusActive: { notifier: 1 } }, methods: [{ name: 'setSomething' }] },
+            'de.bmw.x.Other': { fields: { statusSignalQuality: { getter: 1 }, statusCruiseControl: { getter: 1, notifier: 1 }, statusDesignTheme: { getter: 1 }, statusTrafficSigns: { getter: 1 }, statusACCState: { notifier: 1 }, statusAccess: { getter: 1 } } },
+        }, instanceIDs: {} }));
+        const r = P.find(f);
+        fs.unlinkSync(f);
+        assert.strictEqual(r.ok, true);
+        assert.strictEqual(r.interfaces, 3);
+        const names = r.hits.map((h) => h.name);
+        assert.deepStrictEqual(names.slice().sort(), ['setSomething', 'statusACCState', 'statusActive', 'statusCruiseControl', 'statusSLIDisplay', 'statusSpeedLimitInfo', 'statusTrafficSigns']);
+        assert.ok(r.hits.slice(0, 5).every((h) => h.strong) && !r.hits[5].strong, 'the outright names first');
+        assert.strictEqual(r.hits.filter((h) => h.name === 'statusSpeedLimitInfo')[0].access, 'rs');
+        assert.ok(P.lines(r)[0].indexOf('SpeedLimitAssist') > 0);
+        // no list (a PC, or a unit that keeps it elsewhere): said so, nothing thrown
+        const none = P.find(path.join(os.tmpdir(), 'no-such-list.json'));
+        assert.strictEqual(none.ok, false);
+        assert.ok(/cannot be read/.test(none.error) && none.hits.length === 0);
+    },
     'scale: diesel defaults are consistent'() {
         const sc = R.resolveScale(settings({}), 'diesel');
         assert.deepStrictEqual(sc, { profile: 'diesel', max: 6000, redline: 5000, warn: 4200, shiftStart: 3000, shiftPoint: 4400 });

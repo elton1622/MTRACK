@@ -257,6 +257,71 @@ module.exports = {
             for (let y = w.y; y <= w.y + w.h; y += 5) { const d = Geo.toDesign(Geo.zoomOf('right'), w.x, y); assert.ok(Geo.wingDistance(d[0], d[1]) > 0, 'window outside the wing at y ' + y); }
         });
     },
+    'view: BMW\'s speed-limit sign shows through a round window clear of M Track\'s own drawing'() {
+        const sg = C.CAR.signWindow, v = build(T0);
+        assert.strictEqual(v.uniforms.bg.u_fade[0], 1, 'open by default');
+        assert.strictEqual(build(T0, { carSign: false }).uniforms.bg.u_fade[0], 0);
+        // the G21 photos: the sign's ring x 489-582, y 575-665 (and x 495-577, y 578-663): inside the window
+        [[489, 620], [582, 620], [536, 575], [536, 665]].forEach((p) => assert.ok(Math.hypot(p[0] - sg.cx, p[1] - sg.cy) <= sg.r + 1, 'the ring at ' + p));
+        const box = { x: sg.cx - sg.r, y: sg.cy - sg.r, w: 2 * sg.r, h: 2 * sg.r };
+        for (let a = 0; a < 360; a += 3) {
+            const x = sg.cx + sg.r * Math.cos(a * Geo.RAD), y = sg.cy + sg.r * Math.sin(a * Geo.RAD);
+            // the left rev bracket (its outer contour, on the panel through the centre's zoom) at least 4 px away
+            const c = Geo.toDesign(Geo.zoomOf('centre'), x, y);
+            if (c[1] >= C.BRACKET.top && c[1] <= C.BRACKET.bottom) assert.ok((Geo.bracketOuterX(c[1]) - c[0]) * C.ZOOM.k >= 4, 'clear of the bracket at ' + a);
+            // the wing's bottom edge no more than touched
+            const w = Geo.toDesign(Geo.zoomOf('left'), x, y);
+            assert.ok(Geo.wingDistance(w[0], w[1]) > -1.5, 'clear of the wing at ' + a);
+        }
+        // no dial, no shift light and none of the strings in it (the bottom row's figures start under it)
+        V.EFFECTS.forEach((e) => { if (e.name !== 'bg' && e.name !== 'revL') assert.ok(!overlap(e.place, box), e.name + ' covers the sign'); });
+        V.TEXTS.forEach((t) => {
+            const k = t.place.w / t.rect.w, top = t.place.y + (t.baseline - t.cap - t.rect.y) * k;
+            assert.ok(!overlap({ x: t.place.x, y: top, w: t.place.w, h: t.cap * k }, box), t.name + ' covers the sign');
+        });
+        const b = C.CAR.belt;
+        assert.ok(Math.hypot(Math.max(b[0] - sg.cx, 0), Math.max(b[1] - sg.cy, 0)) > sg.r, 'clear of the seat-belt light');
+    },
+    'view: LIM ASSIST\'s window is off by default; opened, the tyre block\'s car and cross make room'() {
+        const lm = C.CAR.limWindow, v = build(T0);
+        assert.strictEqual(v.uniforms.bg.u_fade[0] >= 2, false);
+        assert.ok(v.uniforms.bg.u_lines[3] > 0, 'the cross as it was');
+        const on = build(T0, { carLim: true }).uniforms.bg;
+        assert.strictEqual(on.u_fade[0], 3, 'the sign and LIM ASSIST');
+        assert.strictEqual(on.u_lines[3], 0, 'the cross gone');
+        assert.strictEqual(build(T0, { carLim: true, carSign: false }).uniforms.bg.u_fade[0], 2);
+        // the symbol as measured (x 307-361, y 365-412) wholly open
+        assert.ok(lm.x + lm.fade <= 307 && lm.x + lm.w - lm.fade >= 361 && lm.y + lm.fade <= 365 && lm.y + lm.h - lm.fade >= 412);
+        assert.ok(/u_fade\.x < 1\.5/.test(SH.background()), 'the car symbol is not drawn under the window');
+        // the tyre figures stand clear of it (the columns move apart), a wide reading included
+        const open = build(T0, { carLim: true }), z = Geo.zoomOf('left');
+        ['pFL', 'tFL', 'pFR', 'tFR', 'pRL', 'tRL', 'pRR', 'tRR'].forEach((n) => {
+            const t = V.TEXT[n], w = F.width(F.lbl, n[0] === 'p' ? '2.8' : '38', t.cap, 0) * z.k;
+            const cx = Geo.toPanel(z, open.texts[n].x, 0)[0], base = Geo.toPanel(z, 0, t.baseline)[1];
+            assert.ok(!overlap({ x: cx - w / 2, y: base - t.cap * z.k, w, h: t.cap * z.k }, { x: lm.x, y: lm.y, w: lm.w, h: lm.h }), n + ' clear of LIM ASSIST');
+            assert.strictEqual(v.texts[n].x, t.x, n + ' at its place with the window closed');
+        });
+    },
+    'overview: a long name is drawn smaller so every line ends inside the wing'() {
+        const M = require(A + 'mt_modes'), SU = C.PANELS.setup, OVERVIEW = { page: 'setup', index: 0, count: 5 };
+        let seen = 0;
+        Object.keys(M.LABEL).forEach((mode) => ['P', 'R', 'N', 'D'].forEach((stage) => {
+            const v = build(Object.assign({}, T0, { mode, stage }), {}, { mode, bc: OVERVIEW });
+            V.TEXTS.filter((t) => /^setup\d$/.test(t.name)).forEach((t) => {
+                const x = v.texts[t.name];
+                if (!x.text) return;
+                seen++;
+                const w = F.width(F.lbl, x.text, t.cap, t.spacing) * x.scale;
+                for (let y = t.baseline - t.cap * x.scale; y <= t.baseline; y += 2) {
+                    assert.ok(Geo.wingDistance(t.x + w, y) <= -SU.inside + 1.5, x.text + ' ends ' + (-Geo.wingDistance(t.x + w, y)).toFixed(1) + ' px inside (' + t.name + ')');
+                }
+                assert.ok(x.scale === 1 || x.text.length > 12, x.text + ' at full size');
+                assert.ok(x.scale >= 0.75, x.text + ' not too small (' + x.scale + ')');
+            });
+        }));
+        assert.ok(seen >= 6 * 4 * 4, 'every line of every mode and gear checked (' + seen + ')');
+        assert.ok(build(Object.assign({}, T0, { mode: 'sportind' }), {}, { mode: 'sportind', bc: OVERVIEW }).texts.setup0.scale < 1, 'SPORT INDIVIDUAL is the one made smaller');
+    },
     'view: BMW strip mode opens the strip and hides our row'() {
         const v = build(T0, { strip: 'bmw' });
         assert.strictEqual(v.uniforms.bg.u_strip[0], 0);
@@ -339,8 +404,24 @@ module.exports = {
         });
     },
     'dials: the pointer follows the measured scale and mirrors at every reading'() {
-        const samples = [[247, 627], [194, 616], [161, 574], [133, 515], [151, 465]];
+        const samples = [[247, 627], [194, 616], [161, 574], [136, 514], [154, 466]];
         samples.forEach((p, i) => assert.deepStrictEqual(Geo.gaugePoint(i / 4, -1), p));
+        // the fill's edge runs an even channel inside the rail (BMW's dial: a dark band between the scale and the fill)
+        const rail = Geo.gaugeCurve(C.GAUGE.rail);
+        const toRail = (p) => Math.min.apply(null, rail.map((q) => Math.hypot(p[0] - q[0], p[1] - q[1])));
+        for (let s = 0.125; s <= 1.0001; s += 0.0625) {
+            const d = toRail(Geo.gaugePoint(s, -1));
+            assert.ok(d > 12 && d < 17.5, 'channel ' + d.toFixed(1) + ' px at ' + s);
+        }
+        // the sheet: the edge line at full level along the track, the body under it kept below (the shader tells them apart)
+        const g = S.gaugeSheet('fuel'), sh = g.sheet, r0 = g.rect;
+        const at = (x, y) => sh.data[(r0.h + Math.round(y - 0.5) - r0.y) * r0.w + Math.round(x - 0.5) - r0.x] / 255;
+        [0.2, 0.4, 0.6, 0.8].forEach((s) => {
+            const q = Geo.gaugePoint(s, -1), dir = Geo.gaugeDir(s, -1);
+            assert.ok(at(q[0] + dir[0] * 1.3, q[1] + dir[1] * 1.3) > 0.9, 'the edge line at ' + s);
+            assert.ok(at(q[0] + dir[0] * 12, q[1] + dir[1] * 12) <= C.GAUGE.body + 0.01, 'the body under the line\'s level at ' + s);
+            assert.ok(at(q[0] - dir[0] * 4, q[1] - dir[1] * 4) < 0.05, 'the channel dark at ' + s);
+        });
         let last = Infinity;
         for (let i = 0; i <= 256; i++) {
             const s = i / 256, p = Geo.gaugePoint(s, -1), d = Geo.gaugeDir(s, -1);

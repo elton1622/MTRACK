@@ -111,6 +111,29 @@ module.exports = {
         out.setShown(false);
         assert.ok(c.sent.filter((x) => x[0] === 'stop').length > 15, 'hidden: every fade stopped');
     },
+    'a string made to fit: its size and spacing go with one text message, the layer lower so the baseline stays'() {
+        const out = new ClusterOut({ log: quiet, now: () => 0, Client: MockClient });
+        out.start();
+        const c = MockClient.last;
+        c.texts = true; c.values = true; c.emit('ready');
+        const sc = R.resolveScale(() => undefined, 'diesel');
+        const view = (mode) => V.build({ t: { speed: 0, rpm: 800, stage: 'P', gear: 0, mode, oil: 41, fuelL: 25 }, sc, cold: null, rpm: 800,
+            shift: { lit: 0, flash: false, on: true }, mode, bc: { page: 'setup', index: 0, count: 5 }, demo: false, night: false, get: () => undefined });
+        out.apply(view('sport'));
+        const ref = out.refs.setup0, spec = V.TEXT.setup0;
+        assert.strictEqual(c.sent.filter((x) => x[0] === 'textStyle' && x[1] === ref && x[2].size !== undefined).length, 0, 'SPORT at the size it was made');
+        c.sent = [];
+        const v = view('sportind');
+        out.apply(v);
+        const st = c.sent.filter((x) => x[0] === 'textStyle' && x[1] === ref && x[2].size !== undefined)[0];
+        assert.ok(st && Math.abs(st[2].size - spec.psize * v.texts.setup0.scale) < 0.01 && st[2].spacing < spec.spacing * 1.1, JSON.stringify(st));
+        const mv = c.sent.filter((x) => x[0] === 'set' && x[1] === ref && x[2].y !== undefined)[0];
+        const k = spec.psize / spec.rect.size;
+        assert.strictEqual(mv[2].y, spec.place.y + Math.round((1 - v.texts.setup0.scale) * (spec.baseline - spec.rect.y) * k));
+        c.sent = [];
+        out.apply(view('sport'));
+        assert.ok(c.sent.some((x) => x[0] === 'set' && x[1] === ref && x[2].y === spec.place.y), 'back at its place at full size');
+    },
     'a stopped output started again sends its sheets again (a new connection\'s sheets are empty)'() {
         const out = new ClusterOut({ log: quiet, now: () => 0, Client: MockClient });
         const sc = R.resolveScale(() => undefined, 'diesel');

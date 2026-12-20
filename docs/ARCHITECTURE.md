@@ -40,6 +40,7 @@
 | `mt_smooth.js` | the blades' spring and the shift lights' optional look-ahead |
 | `mt_format.js`, `mt_readouts.js` | how each readout is written (speed, clock, units) and the BC / side-block readouts |
 | `mt_sim.js` | the deterministic diesel model (demo and emulator) |
+| `mt_probe.js` | Diagnostics → Car signals: reads the head unit's own interface list for names that may carry the speed limit (read-only) |
 | `mt_emufeed.js` | emulator only, loaded only when `MTRACK_EMU_FEED` is set |
 | `cluster_render_client.js` | cluster-render's own Node client (vendored, unmodified, MPL-2.0) |
 
@@ -52,8 +53,8 @@ in brackets).
 
 | Layer | Kind | Rect | What |
 |---|---|---|---|
-| bg | effect + R8 panel art | whole panel | black (the black level), the wings, the side blocks' hairlines and tyre symbol, the range pump; **windows over BMW's gear letter, the car's badge, AUTO H and the (P) parking-brake light** |
-| fuel, oil | effect + R8 sheet | 240 × 232 in the lower corners (264 × 255) | BMW-style dials: silver arc, red pointer toward the dial's focus, grey sweep (amber in reserve; on the oil dial blue while cold, amber from hot, red from critical); labels, ticks, icons from the sheet |
+| bg | effect + R8 panel art | whole panel | black (the black level), the wings, the side blocks' hairlines and tyre symbol, the range pump; **windows over BMW's gear letter, the car's badge, AUTO H, the (P) parking-brake light and the recognized speed-limit sign** (LIM ASSIST's as an option) |
+| fuel, oil | effect + R8 sheet | 240 × 232 in the lower corners (264 × 255) | BMW-style dials: silver arc, a dark channel, the fill with its white edge line, red pointer toward the dial's focus, grey sweep (amber in reserve; on the oil dial blue while cold, amber from hot, red from critical); labels, ticks, icons from the sheet |
 | revL, revR | effect + R8 sheet | 300 × 540 each (330 × 594) | the mirrored rev brackets: per cross-section the outer contour, band width and scale position (a cubic per half, `mt_geom.bracketFit`), zones, trail, red pointer, contours, cold-limit hatching; ticks and numerals from the sheet |
 | centre | effect + num atlas | 448 × 256 (493 × 282) | the gear, its shifter letter and the km/h speed as distance-field glyph cells, the three setup bars, the rule |
 | shift | effect | 740 × 50 | 2 × 10 slanted shift lights, dark until lit |

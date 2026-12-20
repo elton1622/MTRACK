@@ -264,6 +264,14 @@ class ClusterOut extends EventEmitter {
                 sent.color = want.color.slice(); n++;
                 if (this.textAnims[spec.name]) { this._armText(spec.name); n++; }   // the fade carries the colour
             }
+            // a size factor (a long string made to fit): the size and spacing, and the layer lower so the baseline stays
+            const scale = typeof want.scale === 'number' ? want.scale : 1;
+            if ((sent.scale === undefined ? 1 : sent.scale) !== scale) {
+                const k = spec.psize / spec.rect.size;
+                this.cr.textStyle(ref, { size: Math.round(spec.psize * scale * 100) / 100, spacing: Math.round(spec.spacing * k * scale * 100) / 100 });
+                this.cr.set(ref, { y: spec.place.y + Math.round((1 - scale) * (spec.baseline - spec.rect.y) * k) });
+                sent.scale = scale; n += 2;
+            }
             if (typeof want.x === 'number' && sent.x !== want.x) {
                 // want.x is a design x: through the text's zoom onto the panel, against its placed width
                 const w = spec.place.w, X = G.toPanel(G.zoomOf(spec.zoom), want.x, 0)[0];

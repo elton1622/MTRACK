@@ -1,11 +1,11 @@
-# M Track (`markwwd_mtrack`) 0.3.0
+# M Track (`markwwd_mtrack`) 0.3.1
 
 <img src="icon.png" width="72" align="left" alt="M Track icon">
 
 A digital cluster for BMW iDrive 7 (MGU, KOMBI4) in the layout of the M cluster, by markwwd. It draws on the instrument
 cluster's whole 1920 × 720 panel through **cluster-render**, with its settings on the centre screen.
 
-0.1.3 and 0.1.4 ran on a G21; 0.2.x and 0.3.0 have not run on a car yet. Do the parked test in
+0.1.3, 0.1.4 and 0.3.0 ran on a G21; 0.3.1 has not run on a car yet. Do the parked test in
 [docs/VERIFICATION.md](../../docs/VERIFICATION.md) first.
 
 ## Requirements
@@ -21,7 +21,7 @@ cluster's whole 1920 × 720 panel through **cluster-render**, with its settings 
 |---|---|
 | Home | what the cluster shows now and why; M Track ON/OFF; BMW display now / Resume; Play demo (parked); live preview |
 | Theme preview | a larger live preview; demo; test pattern; BC page |
-| Appearance | colours (Track, Silver, Amber), brightness, night dimming, black level, rev bracket fill, scale numerals, driving mode in the bottom row, mph line, speed calibration, bottom row (M Track or BMW's), BMW gear letter position, the car's own badge and its window's position, BMW's AUTO H, 24-hour clock, tank size |
+| Appearance | colours (Track, Silver, Amber), brightness, night dimming, black level, rev bracket fill, scale numerals, driving mode in the bottom row, mph line, speed calibration, bottom row (M Track or BMW's), BMW gear letter position, the car's own badge and its window's position, BMW's AUTO H, speed limit sign and LIM ASSIST, 24-hour clock, tank size |
 | RPM | engine (auto / diesel / petrol), scale maximum, redline, amber band, cold-engine indication, cold limit, warm temperature |
 | Shift lights | on/off, first light, shift point, flash, gear flash, colours, light-up lead |
 | BC widgets | BC button (M Track panel / BMW's BC peek / off), peek time, pages, left block (tyres or two readouts), readouts; the BC signal's status |

@@ -287,6 +287,12 @@
         ctx.strokeStyle = '#3ddc4a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(1873, 236, 20, 0, Math.PI * 2); ctx.stroke();
         ctx.font = '700 26px sans-serif'; ctx.fillText('P', 1873, 246);
         ctx.strokeStyle = '#d8dce4'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(1768, 207); ctx.lineTo(1815, 268); ctx.stroke();
+        // BMW's speedometer face with its LIM ASSIST symbol (x 307-361, y 365-412 on the G21), its bottom line (y about
+        // 645, to a hook at x 751) and the recognized speed-limit sign over that line (ring x 489-582, y 575-665)
+        ctx.fillStyle = '#35302f'; ctx.fillRect(230, 300, 230, 170);
+        ctx.fillStyle = '#c9ccd2'; ctx.font = '700 17px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('LIM', 343, 386); ctx.fillText('ASSIST', 334, 408);
+        ctx.strokeStyle = '#c9ccd2'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(322, 378, 11, Math.PI * 0.75, Math.PI * 1.9); ctx.stroke();
         // the map area (slot 0x100), drawn by BMW
         ctx.fillStyle = '#0c1a2c'; ctx.fillRect(700, 170, 520, 360);
         ctx.fillStyle = '#284a6e'; ctx.font = '22px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('BMW map / assist view', 960, 360);
@@ -306,6 +312,13 @@
         ctx.textAlign = 'right'; ctx.fillText('640 km', 1340, 700);
         ctx.textAlign = 'center'; ctx.font = '700 30px sans-serif';
         ctx.fillStyle = '#fff'; ctx.fillText(d.stage === 'P' ? 'P' : d.stage === 'D' && d.gear ? 'D' + d.gear : d.stage || 'P', 1420, 702);
+        // BMW's bottom line and, over it and the strip's top, the recognized speed-limit sign
+        ctx.strokeStyle = '#e6e8ec'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(245, 645); ctx.lineTo(725, 645); ctx.lineTo(751, 617); ctx.stroke();
+        if (!car || car.sign !== false) {
+            ctx.fillStyle = '#e0242a'; ctx.beginPath(); ctx.arc(536, 620, 45, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#f4f4f4'; ctx.beginPath(); ctx.arc(536, 620, 34, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#16181c'; ctx.font = '500 34px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('90', 536, 632);
+        }
         // a Check Control pop-up: drawn by the KOMBI UNDER the panel (cluster-render 0.8.19 notes)
         if (scene && car && car.ccShown) {
             ctx.fillStyle = 'rgba(40,40,46,0.97)'; ctx.fillRect(660, 230, 600, 200);
@@ -367,7 +380,7 @@
         document.querySelectorAll('[data-f]').forEach((b) => b.classList.toggle('on', !!scene.faults[b.dataset.f]));
         document.querySelectorAll('[data-l]').forEach((b) => b.classList.toggle('on', !!(car.lost && car.lost[b.dataset.l])));
         // the toggles follow the emulator's state (a reload or a scripted run changes it too)
-        const state = { night: car.dayNight === 'NACHT', cold: !!car.cold, tyreLow: !!car.tyreLow, kill: !!car.kill };
+        const state = { night: car.dayNight === 'NACHT', cold: !!car.cold, tyreLow: !!car.tyreLow, kill: !!car.kill, noSign: car.sign === false };
         document.querySelectorAll('[data-t]').forEach((b) => { toggles[b.dataset.t] = !!state[b.dataset.t]; b.classList.toggle('on', toggles[b.dataset.t]); });
         if (car.anims !== undefined) document.getElementById('anims').checked = !!car.anims;
         window.__emu.scene = scene; window.__emu.app = app; window.__emu.ready = true;

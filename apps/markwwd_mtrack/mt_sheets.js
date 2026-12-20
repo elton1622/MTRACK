@@ -74,7 +74,12 @@ function oilCan(sh, x, y, scale) {
 
 // The second half of the R8 sheet holds a static metallic gradient. Slice the
 // measured pointer path on y + x / 2 so even the flat lower return is single-valued.
+// Its outer edge is a crisp bright line (GAUGE.rim px, level 1) along the track; the body under it stays at or
+// under GAUGE.body, so the shader can tell the line from the body. Thin darker separators cross the body at the
+// quarters (GAUGE.sep), along the needle's direction there.
 function gaugeSweep(sh, r, side) {
+    const Gc = C.GAUGE;
+    const seps = Gc.sep.map((s) => ({ p: G.gaugePoint(s, -1), d: G.gaugeDir(s, -1) }));
     const samples = [];
     for (let i = 128; i >= 0; i--) {
         const p = G.gaugePoint(i / 128, -1);
@@ -96,13 +101,19 @@ function gaugeSweep(sh, r, side) {
             const y = (q - x) / 2;
             if (y < r.y) break; // stop at the rect's top (the shader keeps the bottom row clear)
             const d = (x + 0.5 - x0) / norm;
-            const t = clamp(d / C.GAUGE.fill);
-            const sheen = (1 - t * t * (3 - 2 * t)) * (0.79 + 0.21 * clamp(d / 10));
-            const rim = 1 - clamp((d - 0.8) / 1.2);
+            const t = clamp(d / Gc.fill);
+            let sheen = (1 - t * t * (3 - 2 * t)) * Gc.body * (0.86 + 0.14 * clamp(d / 10));
+            const rim = 1 - clamp(d - Gc.rim + 0.5);
             const fade = clamp((limit - v) / 8) * clamp((y - 455) / 15) * clamp((289 - x) / 38);
             if (sheen === 0 || fade === 0) break;
+            // the quarter separators: a thin darker line from the rim inward
+            for (let i = 0; i < seps.length; i++) {
+                const q = seps[i], rx = x + 0.5 - q.p[0], ry = y + 0.5 - q.p[1];
+                const along = rx * q.d[0] + ry * q.d[1], across = Math.abs(ry * q.d[0] - rx * q.d[1]);
+                if (along > 0 && along < Gc.fill) sheen *= 1 - 0.42 * clamp(1.3 - across) * (1 - along / Gc.fill);
+            }
             const px = side < 0 ? x : C.PANEL.w - 1 - x;
-            sh.plot(px - r.x, r.h + y - r.y, clamp(d + 0.5) * fade * Math.max(sheen, rim));
+            sh.plot(px - r.x, r.h + y - r.y, clamp(d + 0.5) * Math.max(sheen * fade, rim * clamp(fade * 3)));
         }
     }
 }
