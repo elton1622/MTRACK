@@ -29,7 +29,8 @@ below came from them (details and commits in [docs/RESEARCH.md](docs/RESEARCH.md
   played on a G01, the dead-man recipe with an own value of 1, Check Control signals, guards, shift-flash behaviour.
 - **Hyperionism/idrive7-cockpit-plus** (GPL-3.0): the BC stalk bit 0x40 and the BC-page signal (car-verified),
   KombiIF BC decoding, the panel release that brings back BMW's 0x200 BC card, the TPMS fields (pressure units by
-  range, temperature + 40, target pressures) and the odometer field.
+  range, temperature + 40, target pressures), the odometer field, and where BMW draws Auto Hold and the parking
+  brake on the panel (`AUTO_HOLD_PARK`).
 - **cauliflowermossgrape/idrive7-apps** (MIT): the kit, the vehicle signals reference and scalings.
 
 BMW, iDrive and M are trademarks of BMW AG. Track+ is not made, approved or supported by BMW. It uses no BMW

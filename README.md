@@ -36,6 +36,7 @@ from photos of the real cluster ([docs/DESIGN.md](docs/DESIGN.md)) and redrawn b
 - **The driving mode** in the Track+ bottom strip, and **DEMO** whenever simulated values are shown.
 - **The car's own badge** above the gear: Track+ draws no badge; it leaves a window open where the car draws its own
   (on a G21 with the M Sport cluster, its M mark), as it does for BMW's gear letter. Position and on/off in Appearance.
+- **BMW's AUTO H and parking brake** at the top right, through a second window: the car's own indicators.
 
 ### Engine off, in P
 

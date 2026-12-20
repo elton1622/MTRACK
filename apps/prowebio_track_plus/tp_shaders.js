@@ -40,6 +40,7 @@ uniform vec3 u_base;
 uniform vec3 u_line;
 uniform vec4 u_gearWin;
 uniform vec4 u_badgeWin;
+uniform vec4 u_holdWin;
 uniform float u_strip;
 uniform vec4 u_lines[3];
 uniform vec4 u_ring;
@@ -49,6 +50,13 @@ uniform vec4 u_wheels;
 uniform sampler2D u_panel;
 float edge(float d) { return 1.0 - smoothstep(-0.55, 0.55, d); }
 float box(vec2 p, vec2 h) { return edge(max(abs(p.x) - h.x, abs(p.y) - h.y)); }
+// a window onto the KOMBI's own drawing under the panel (x, y, w, h; w 0: closed): 0 inside, 1 outside, the edge
+// fading over 10 px so Track+'s black level meets the car's black with no seam
+float win(vec2 p, vec4 r) {
+    if (r.z <= 0.0) return 1.0;
+    vec2 q = max(r.xy - p, p - r.xy - r.zw);
+    return smoothstep(-10.0, 0.0, max(q.x, q.y));
+}
 void main() {
     vec2 p = u_rect.xy + v_uv * u_rect.zw;
     vec3 col = u_base;
@@ -111,12 +119,8 @@ void main() {
     col = mix(col, paint, texture2D(u_panel, uv / vec2(192.0, 256.0)).r);
     float a = 1.0;
     if (u_gearWin.z > 0.0 && p.x >= u_gearWin.x && p.x < u_gearWin.x + u_gearWin.z && p.y >= u_gearWin.y && p.y < u_gearWin.y + u_gearWin.w) a = 0.0;
-    // the car's own badge shows through (Track+ draws none); the edge fades over 10 px, so Track+'s black level
-    // meets the car's black with no seam
-    if (u_badgeWin.z > 0.0) {
-        vec2 bq = max(u_badgeWin.xy - p, p - u_badgeWin.xy - u_badgeWin.zw);
-        a *= smoothstep(-10.0, 0.0, max(bq.x, bq.y));
-    }
+    // the car's own badge, and BMW's Auto Hold and parking brake indicators, show through (Track+ draws none of them)
+    a *= win(p, u_badgeWin) * win(p, u_holdWin);
     if (u_strip < 0.5 && p.y >= ${f(C.CAR.stripY)}) a = 0.0;
     gl_FragColor = vec4(col * u_bright, a * u_alive);
 }
@@ -417,7 +421,7 @@ void main() {
 /**
  * The parked test pattern (Diagnostics): a 40 px grid, brighter every 200 px, the panel's edge, the hood line
  * as measured on an X3 (amber), BMW's bottom strip, gear window and seat-belt light (red), the car's badge window
- * (cyan, its default place), the centre cross.
+ * and BMW's Auto Hold / parking brake window (cyan, their default places), the centre cross.
  * Photograph it on the car to check where the glass clips the panel.
  */
 function testPattern() {
@@ -428,7 +432,7 @@ function testPattern() {
         const a = H[i - 1], b = H[i];
         hood += `    if (p.x >= ${f(a[0])} && p.x < ${f(b[0])}) hy = mix(${f(a[1])}, ${f(b[1])}, (p.x - ${f(a[0])}) / ${f(b[0] - a[0])});\n`;
     }
-    const gw = C.CAR.gearWindow, bl = C.CAR.belt, bw = C.CAR.badgeWindow;
+    const gw = C.CAR.gearWindow, bl = C.CAR.belt, bw = C.CAR.badgeWindow, hw = C.CAR.holdWindow;
     return HEAD + `
 void main() {
     vec2 p = u_rect.xy + v_uv * u_rect.zw;
@@ -452,6 +456,8 @@ ${hood}    col = mix(col, vec3(1.0, 0.62, 0.1), 1.0 - smoothstep(1.0, 2.5, abs(p
     col = mix(col, vec3(1.0, 0.2, 0.2), bm.x * bm.y * 0.5);
     vec2 cm = step(vec2(${f(bw.x)}, ${f(bw.y)}), p) * step(p, vec2(${f(bw.x + bw.w)}, ${f(bw.y + bw.h)}));
     col = mix(col, vec3(0.2, 0.85, 1.0), cm.x * cm.y * 0.45);
+    vec2 hm = step(vec2(${f(hw.x)}, ${f(hw.y)}), p) * step(p, vec2(${f(hw.x + hw.w)}, ${f(hw.y + hw.h)}));
+    col = mix(col, vec3(0.2, 0.85, 1.0), hm.x * hm.y * 0.45);
     float cross = (1.0 - step(1.5, abs(p.x - 960.0))) + (1.0 - step(1.5, abs(p.y - 360.0)));
     col = mix(col, vec3(0.3, 1.0, 0.4), clamp(cross, 0.0, 1.0));
     gl_FragColor = vec4(col * u_bright, u_alive);

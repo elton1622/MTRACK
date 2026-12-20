@@ -171,6 +171,7 @@ function build(input) {
         u_line: pal.silver, u_gearWin: strip ? [gx, gw.y, gw.w, gw.h] : [0, 0, 0, 0], u_strip: [strip ? 1 : 0],
         u_badgeWin: get('carBadge') === false ? [0, 0, 0, 0] : [num(get('badgeWindowX')) ? get('badgeWindowX') : bw.x,
             num(get('badgeWindowY')) ? get('badgeWindowY') : bw.y, bw.w, bw.h],
+        u_holdWin: get('carHold') === false ? [0, 0, 0, 0] : [C.CAR.holdWindow.x, C.CAR.holdWindow.y, C.CAR.holdWindow.w, C.CAR.holdWindow.h],
         u_lines: [TY.divider[0], TY.divider[1], TY.divider[2], tyres ? 0.82 : 0,
             r[0], r[1] - 52, r[2], 0.42, r[1] - 44, r[1], r[2], 0.85],
         u_ring: [TY.icon[0], TY.icon[1], TY.icon[2], tyres ? 0.75 : 0],

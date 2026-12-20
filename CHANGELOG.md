@@ -1,5 +1,15 @@
 # Changelog
 
+## Track+ 0.1.4 (2026-12-20)
+
+First drive with the theme on the car (0.1.3 works on the G21: the car's own M badge shows through its window).
+
+- **AUTO H visible:** the background leaves a second window at the top right where the KOMBI draws BMW's Auto Hold
+  indicator (green AUTO H over a (P)) and the parking brake light, so they show through Track+ as the badge does.
+  Placed from Cockpit+'s measurement (G30) and checked on the G21's photos (the red (P) at x 1834-1895, y 220-260);
+  its left edge stays clear of BMW's rev-counter rim. *Appearance → BMW's AUTO H and parking brake* closes it;
+  outlined in cyan on the test pattern.
+
 ## Track+ 0.1.3 (2026-12-20)
 
 Second car test (0.1.2): still BMW's cluster. Diagnostics named the cause: `font:lbl: a font's glyphs are

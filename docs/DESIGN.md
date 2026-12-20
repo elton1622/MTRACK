@@ -123,3 +123,14 @@ Two details corrected against the 2021 M3 TRACK photograph:
   over a dimmer body, fading out. Track+ drew a stepped line and a blurred streak beside it. It now draws the bar
   itself (`GAUGE.foot`, `tp_sheets.gaugeFoot`): 48 px long, 10.5 px deep, slope -0.33, crisp on every side, with the
   outer hairline under it left white.
+
+## BMW's Auto Hold and parking brake (0.1.4)
+
+The KOMBI draws Auto Hold (green AUTO H over a (P)) and the parking brake light at the top right, beside its
+rev counter. Under a theme that covers the panel they are hidden, so the background leaves a second window open:
+`CAR.holdWindow`, x 1760-1916, y 144-275. It starts from Cockpit+'s measurement on a G30 (`AUTO_HOLD_PARK`,
+x 1748-1916, y 144-265). On the G21, a photo of Track+ with the parking brake on, fitted to Track+'s own elements
+(within about 5 px), put the red (P) at x 1834-1895, y 220-260; BMW's own display put AUTO H about x 1783-1895,
+y 188-216 and its rev-counter rim about x 1749 at that height. So the window starts 12 px right of Cockpit+'s
+(keeping the rim covered) and ends 10 px lower (keeping the fading edge off the (P)). It is plain black background in
+Track+'s layout, outside the right wing; a test keeps every Track+ layer off it.

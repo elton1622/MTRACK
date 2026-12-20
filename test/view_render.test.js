@@ -197,6 +197,21 @@ module.exports = {
         C.GAUGE.bottom.forEach((q, i) => { if (i) assert.ok(Math.abs(q[0] - C.GAUGE.bottom[i - 1][0]) > 2, 'no vertical step at ' + q); });
         assert.deepStrictEqual(C.GAUGE.bottom.slice(-2), [Ft.apex, Ft.base]);
     },
+    'view: BMW\'s Auto Hold and parking brake show through a window nothing of Track+\'s covers'() {
+        const hw = C.CAR.holdWindow, v = build(T0);
+        assert.deepStrictEqual(v.uniforms.bg.u_holdWin, [hw.x, hw.y, hw.w, hw.h]);
+        assert.deepStrictEqual(build(T0, { carHold: false }).uniforms.bg.u_holdWin, [0, 0, 0, 0]);
+        // the G21 photos: the red (P) at x 1834-1895, y 220-260, AUTO H at about x 1783-1895, y 188-216, fully open
+        // (10 px inside the fading edge); the rev-counter rim (about x 1749) kept covered
+        const open = (x, y) => x >= hw.x + 10 && x <= hw.x + hw.w - 10 && y >= hw.y + 10 && y <= hw.y + hw.h - 10;
+        [[1834, 220], [1895, 260], [1783, 188], [1895, 216]].forEach((q) => assert.ok(open(q[0], q[1]) || q[0] > 1906, 'open at ' + q));
+        assert.ok(hw.x > 1749, 'clear of BMW\'s rim');
+        const win = { x: hw.x, y: hw.y, w: hw.w, h: hw.h };
+        V.EFFECTS.forEach((e) => { if (e.name !== 'bg') assert.ok(!overlap(e.rect, win), e.name + ' covers BMW\'s Auto Hold'); });
+        V.TEXTS.forEach((t) => assert.ok(!overlap({ x: t.rect.x, y: t.baseline - t.cap, w: t.rect.w, h: t.cap }, win), t.name + ' covers BMW\'s Auto Hold'));
+        // outside the right wing
+        for (let y = hw.y; y <= hw.y + hw.h; y += 5) assert.ok(Geo.wingDistance(hw.x, y) > 0, 'window outside the wing at y ' + y);
+    },
     'view: BMW strip mode opens the strip and hides our row'() {
         const v = build(T0, { strip: 'bmw' });
         assert.strictEqual(v.uniforms.bg.u_strip[0], 0);

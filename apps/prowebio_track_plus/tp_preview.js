@@ -42,7 +42,9 @@ function draw(cv, x0, y0, k, m) {
     });
     // where the car's own badge shows through (Track+ draws none)
     const bwin = m.view && m.view.uniforms.bg.u_badgeWin;
-    if (bwin && bwin[2] > 0) { const a = P(bwin[0], bwin[1]); cv.strokeRoundRect(a[0], a[1], bwin[2] * k, bwin[3] * k, 4, 1, '#ffffff30'); }
+    [bwin, m.view && m.view.uniforms.bg.u_holdWin].forEach((w) => {
+        if (w && w[2] > 0) { const a = P(w[0], w[1]); cv.strokeRoundRect(a[0], a[1], w[2] * k, w[3] * k, 4, 1, '#ffffff30'); }
+    });
     // the rev brackets: the band in slices, the zones, the fill, the contours, ticks, numerals, the pointer
     const N = 48;
     [-1, 1].forEach((side) => {

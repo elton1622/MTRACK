@@ -24,7 +24,7 @@ module.exports = {
     'identity: id, version, logging id, vendor'() {
         assert.strictEqual(app.id, 'prowebio_track_plus');
         assert.strictEqual(app.title, 'Track+');
-        assert.strictEqual(app.version, '0.1.3');
+        assert.strictEqual(app.version, '0.1.4');
         assert.ok(/^[A-Z0-9]{4}$/.test(app.loggingId));
         assert.strictEqual(app.vendor, 'Prowebio');
         assert.strictEqual(app.autostart, true);

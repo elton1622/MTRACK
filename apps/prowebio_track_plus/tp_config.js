@@ -28,6 +28,14 @@ const CAR = {
      * Sport display (Dec 2026); the test pattern outlines it in cyan, the settings move it.
      */
     badgeWindow: { x: 900, y: 90, w: 168, h: 60 },
+    /**
+     * BMW's Auto Hold (green AUTO H over a (P)) and parking brake indicators, drawn by the KOMBI at the top right: left
+     * open so they show through. Cockpit+'s measurement on a G30 (shared/visible.js AUTO_HOLD_PARK, x 1748-1916,
+     * y 144-265); on the G21 photos put the red (P) at x 1834-1895, y 220-260 and AUTO H at about x 1783-1895,
+     * y 188-216 (December 2026). The left edge is 12 px further right than Cockpit+'s, clear of BMW's rev-counter rim
+     * (about x 1749 at that height), the bottom 10 px lower, so the fading edge stays off the (P).
+     */
+    holdWindow: { x: 1760, y: 144, w: 156, h: 131 },
     /** BMW's seat-belt telltale, drawn over the panel */
     belt: [587, 663, 626, 700],
 };

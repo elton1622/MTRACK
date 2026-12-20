@@ -263,6 +263,11 @@
         ctx.fillStyle = '#000'; ctx.fillRect(840, 60, 250, 110);      // black around it, as on the car
         ctx.fillStyle = '#3a3f48'; ctx.fillRect(945, 106, 80, 26);
         ctx.fillStyle = '#d6dae0'; ctx.font = '600 15px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('CAR BADGE', 985, 125);
+        // BMW's Auto Hold indicator (green AUTO H over a (P)) at the top right, on black, as on the G21
+        ctx.fillStyle = '#000'; ctx.fillRect(1740, 130, 180, 160);
+        ctx.fillStyle = '#3ddc4a'; ctx.font = '700 26px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('AUTO H', 1839, 214);
+        ctx.strokeStyle = '#3ddc4a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(1864, 240, 17, 0, Math.PI * 2); ctx.stroke();
+        ctx.font = '700 22px sans-serif'; ctx.fillText('P', 1864, 248);
         // the map area (slot 0x100), drawn by BMW
         ctx.fillStyle = '#0c1a2c'; ctx.fillRect(700, 170, 520, 360);
         ctx.fillStyle = '#284a6e'; ctx.font = '22px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('BMW map / assist view', 960, 360);
