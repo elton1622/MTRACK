@@ -504,7 +504,7 @@
     },
     {
       "key": "carSign",
-      "label": "BMW's speed limit sign (shown through)",
+      "label": "Speed limit sign (left panel when available)",
       "type": "bool",
       "default": true
     },

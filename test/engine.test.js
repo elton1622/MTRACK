@@ -267,7 +267,79 @@ module.exports = {
         bare.run(C.TIMING.ccHoldMs + C.TIMING.showHoldMs + 300, 52);
         assert.deepStrictEqual(bare.eng._message(bare.now()), { text: 'Check Control message', doors: 0, triangle: 2, view: 'bar' });
     },
-    'the speed limit M Track draws itself: only the demo\'s until the car\'s signal is known; BMW\'s sign shows otherwise'() {
+    async 'left-panel sign requires a current valid km/h display field and closes only the sign window'() {
+        const { Live } = require(A + 'mt_probe');
+        const r = rig({ carLim: true });
+        r.show(0, 'P');
+        const target = { iface: 'test.TrafficSignDisplayControl', fields: { displaySpeedLimit: 'rs' } };
+        // Deliberately different enum numbers from the emulator. Only the local schema can define them.
+        const schema = { t: 'Struct', e: [{ n: 'speedLimit', t: 'UInt8' },
+            { n: 'unit', t: 'Enum', e: { KMH: 7, MPH: 8 } },
+            { n: 'state', t: 'Enum', e: { VALID: 9, NO_SIGN: 1, CONDITIONAL: 2 } }] };
+        let notify, resolve, polls = 0;
+        const sub = { available: true, proxy: { getValue: (key) => {
+            assert.strictEqual(key, 'displaySpeedLimit');
+            polls++;
+            return new Promise((ok) => { resolve = ok; });
+        } } };
+        const signals = {
+            loadConfig: () => ({ fields: { displaySpeedLimit: { schema } } }),
+            watch: (i, instance, handlers) => { notify = handlers.displaySpeedLimit; return sub; },
+        };
+        const live = r.eng.probe = new Live({ signals, targets: [target], now: r.now });
+        const check = (text, window) => {
+            const v = r.eng.previewModel().view;
+            assert.deepStrictEqual([v.texts.limit.text, v.uniforms.bg.u_msg[3], v.uniforms.bg.u_fade[0]], [text, text ? 1 : 0, window]);
+        };
+        await live.start();
+        const sign = { speedLimit: 40, state: 9, unit: 7 };
+        notify(sign);
+        check('40', 2);
+        r.run(1100, 0, 'P');
+        assert.strictEqual(polls, 1);
+        notify({ speedLimit: 130, state: 'VALID', unit: 'KMH' });
+        resolve(sign);
+        await Promise.resolve();
+        check('130', 2); // a late getter cannot undo a new notification
+        for (const bad of [{ unit: 8 }, { unit: 'MPH' }, { state: 1 }, { state: 'CONDITIONAL' }, { state: undefined },
+            { speedLimit: '40' }, { speedLimit: 0 }, { speedLimit: 41 }, { speedLimit: 255 }, { distance: 80 }]) {
+            notify(Object.assign({}, sign, bad));
+            check('', 3);
+        }
+        notify(sign);
+        r.st.set('carSign', false);
+        check('', 2);
+        r.st.set('carSign', true);
+        sub.available = false;
+        check('', 3);
+        sub.available = true;
+        check('', 3);
+        notify(sign);
+        check('40', 2);
+        r.run(2100, 0, 'P');
+        check('', 3); // unrefreshed
+        live.stop();
+        notify(sign);
+        check('', 3);
+    },
+    async 'unsupported or ambiguous sign definitions leave BMW in charge'() {
+        const { Live } = require(A + 'mt_probe');
+        const target = { iface: 'test.TrafficSignDisplayControl', fields: { displaySpeedLimit: 's' } };
+        const signals = {
+            loadConfig: () => ({ fields: { displaySpeedLimit: { schema: { t: 'UInt8' } } } }),
+            watch: (i, instance, handlers) => {
+                handlers.displaySpeedLimit({ speedLimit: 40, unit: 'KMH', state: 'VALID' });
+                return { available: true };
+            },
+        };
+        for (const targets of [[target], [target, target], [Object.assign({}, target, { iface: 'test.CruiseControl' })]]) {
+            const live = new Live({ signals, targets });
+            await live.start();
+            assert.strictEqual(live.limit(Date.now()), null);
+            live.stop();
+        }
+    },
+    'sample limits stay in the demo when no compatible live signal exists'() {
         const r = rig();
         r.show(0, 'P');
         assert.strictEqual(r.eng._limit(r.now()), null);

@@ -218,13 +218,15 @@ BMW's whole display, or M Track's own bar.
 
 On BMW's M cluster the recognized limit sits on the left wing's bottom edge, between the fuel dial and the bracket
 (a photo of the left side: the sign's centre on the wing's contour, about a third of the way from the dial's "0" to
-the bracket's "0", between the range and the clock below it). `PANELS.limit`: centre (341, 571), r 40: the wing's
-bottom edge is at y 575 at this size. A white disc in a red ring (0.70 to 0.95 r) from the background's shader, the
-figure a text layer in the label face (24 px capitals, 19 px for three figures).
+the bracket's "0", between the range and the clock below it). `PANELS.limit`: centre (341, 571), r 41: the wing's
+bottom edge is at y 575 at this size. A white disc in a red ring (0.77 to 0.98 r) from the background's shader, the
+figure a text layer in the label face (25 px capitals, 20 px for three figures).
 
 The KOMBI draws its own sign under the panel at BMW's place (`CAR.signWindow`) and a window cannot move it. So M
 Track's sign needs the limit as a number, and shows only when it has one (`build({ limit })`; BMW's window is then
-closed). Until the car's signal for it is decoded only the demo has one.
+closed). The live reader accepts a single `TrafficSignDisplayControl.displaySpeedLimit` field with exactly
+`speedLimit`, `unit` and `state`. The head unit must define KMH and VALID in those enums. This matches the emulator
+fixture. The G21 interface is unconfirmed. See Diagnostics → Car signals → Types for the installed definitions.
 
 ## Corrections (0.2.1)
 

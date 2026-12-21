@@ -170,7 +170,7 @@ const PANELS = {
     // M Track's own speed-limit sign where the M cluster has it: on the left wing's bottom edge, its centre just above
     // the contour (panel px; the wing's bottom edge is at y 575 at this size). `ring`: the red ring's inner and outer
     // radius as parts of r
-    limit: { cx: 341, cy: 571, r: 40, ring: [0.70, 0.95], cap: 24, cap3: 19 },
+    limit: { cx: 341, cy: 571, r: 41, ring: [0.77, 0.98], cap: 25, cap3: 20 },
     // the speed while BMW's door picture has the middle: small, above it (as BMW's own readout is, beside it)
     doorSpeed: { x: 960, baseline: 240, cap: 40, unitCap: 17, gap: 12 },
     // right, the drive overview: four rows of an icon, a line of text and slanted level bars, inside the right wing

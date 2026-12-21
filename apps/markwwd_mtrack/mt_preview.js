@@ -146,6 +146,12 @@ function draw(cv, x0, y0, k, m) {
         dial(-1, view.uniforms.fuel.u_value[0]);
         dial(1, view.uniforms.oil.u_value[0]);
         const tx = view.texts, CE = C.CENTRE;
+        if (bgU.u_msg[3] && tx.limit.text) {
+            const sign = C.PANELS.limit, p = P(sign.cx, sign.cy), radius = sign.r * k;
+            cv.circle(p[0], p[1], radius, '#f5f5f5');
+            cv.circle(p[0], p[1], radius * sign.ring[1], '#db0f14');
+            cv.circle(p[0], p[1], radius * sign.ring[0], '#f5f5f5');
+        }
         const levels = view.uniforms.bg.u_setup;
         if (levels[0] >= 0) levels.forEach((v, i) => {
             for (let j = 0; j < (i === 3 ? 2 : 3); j++) {
