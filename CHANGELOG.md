@@ -1,5 +1,14 @@
 # Changelog
 
+## M Track 0.3.6 (2026-12-21)
+
+- Added **Diagnostics → While a door is open → G21 Touring graphic** for a left-hand-drive G21. The cluster
+  and live preview use separate driver and passenger interiors and a rear-door view. The open door is red.
+  The cluster adds a reflection, a silver-edged notice and an overhead icon showing the same door.
+- With this option, opening a second door hands the panel back to BMW. The existing speed threshold and
+  Check Control rules still apply. BMW's door picture stays the default.
+- Tested with simulated switches. Parked hardware verification is still pending.
+
 ## M Track 0.3.5 (2026-12-21)
 
 From three photos of the G21's own display with a door open.

@@ -227,6 +227,16 @@ function panelSheet() {
     sh.poly([[17.5, 186], [26, 183.5], [34.5, 186]], 2.1);
     sh.poly([[18.5, 211], [26, 213], [33.5, 211]], 2.0);
     for (let y = 191; y < 207; y++) for (let x = 19; x < 33; x++) sh.data[y * sh.w + x] = Math.max(sh.data[y * sh.w + x], 62);
+    // Solid plan view for the graphite door notice. Keep the outline for the compact bar.
+    sh.fill([[168, 44], [182, 44], [186, 47], [187, 56], [187, 88], [185, 94], [181, 96],
+        [169, 96], [165, 94], [163, 88], [163, 56], [164, 47]]);
+    for (let y = 57; y <= 89; y++) {
+        const half = y <= 62 ? 9 - (y - 57) * 0.45 : y >= 86 ? 7 + (y - 86) * 0.35 : 0;
+        for (let x = 165; x < 185; x++) {
+            const dx = Math.abs(x + 0.5 - 175);
+            if (dx < half || (y >= 64 && y <= 83 && dx > 7)) sh.data[y * sh.w + x] = 0;
+        }
+    }
     // Drive mode, transmission, oil and tank pictograms, centres 60 px apart.
     const x = 85;
     for (let i = 0; i < 32; i++) {

@@ -310,8 +310,13 @@ class Engine extends EventEmitter {
         let text = '';
         if (mask) text = 'Door open';
         else if (active && num(this.ccNewAt) && now - this.ccNewAt >= 0 && now - this.ccNewAt < T.ccHoldMs + T.msgShowMs) text = m ? m.name : 'Check Control message';
-        // a door: BMW's own door picture through M Track's windows (setting doorView), or M Track's bar (the demo keeps its own middle)
-        const view = mask && !this.demo && (this.get('doorView') || 'window') === 'window' ? 'window' : 'bar';
+        // The illustration represents one door only. Never select one of several open doors.
+        const choice = this.get('doorView') || 'window';
+        let view = 'bar';
+        if (mask && !this.demo) {
+            if (choice === 'window') view = 'window';
+            if (choice === 'g21' && !(mask & (mask - 1))) { view = 'g21'; text = 'Door open.'; }
+        }
         return { text, doors: mask, triangle: active ? (m && D.ccRed(m.color) ? 3 : 2) : (mask ? 1 : 0), view };
     }
     /**
@@ -377,8 +382,10 @@ class Engine extends EventEmitter {
         const ccWaiting = !this.ccSeen && now - this.started >= 0 && now - this.started < T.ccWaitMs
             && !(num(this.ccSubAt) && (now - this.ccSubAt > T.ccReadMs || now < this.ccSubAt));
         const sp = t.get('speed');
-        // a door open above walking pace, or at any speed when the setting says so: BMW's whole display
-        const doorMoving = D.doorMask(this.doorState) > 0 && ((num(sp) && sp > T.doorMovingKmh) || this.get('doorView') === 'bmw');
+        // BMW owns the whole display above walking pace and for combinations the illustration cannot show.
+        const mask = D.doorMask(this.doorState), choice = this.get('doorView');
+        const doorMoving = mask > 0 && ((num(sp) && sp > T.doorMovingKmh) || choice === 'bmw' ||
+            (choice === 'g21' && (mask & (mask - 1)) !== 0));
         const parked = this._parked();
         if (this.demo && (!parked || now - this.demo.start > T.demoMaxMs)) this.stopDemo(parked ? 'finished' : 'the car moved');
         if (this.test && !parked) { this.test = false; this.log.warn('test pattern stopped: the car moved'); }

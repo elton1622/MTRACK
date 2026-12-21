@@ -1,4 +1,4 @@
-# M Track (`markwwd_mtrack`) 0.3.5
+# M Track (`markwwd_mtrack`) 0.3.6
 
 <img src="icon.png" width="72" align="left" alt="M Track icon">
 
@@ -6,7 +6,7 @@ A digital cluster for BMW iDrive 7 (MGU, KOMBI4) in the layout of the M cluster,
 cluster's whole 1920 × 720 panel through **cluster-render**, with its settings on the centre screen.
 
 0.1.3, 0.1.4, 0.3.0 and 0.3.1 ran on a G21; 0.3.2 did not install there (BMW's app manager refused its added
-signals). 0.3.3 to 0.3.5, which try each signal first, have not run on a car yet. Do the parked test in
+signals). 0.3.3 to 0.3.6, which try each signal first, have not run on a car yet. Do the parked test in
 [docs/VERIFICATION.md](../../docs/VERIFICATION.md) first.
 
 ## Requirements
@@ -27,7 +27,7 @@ signals). 0.3.3 to 0.3.5, which try each signal first, have not run on a car yet
 | Shift lights | on/off, first light, shift point, flash, gear flash, colours, light-up lead |
 | BC widgets | BC button (M Track panel / BMW's BC peek / off), peek time, pages, left block (tyres or two readouts), readouts; the BC signal's status |
 | Driving modes | follow the driving mode; ECO PRO, COMFORT, SPORT, SPORT INDIVIDUAL, SPORT+, ADAPTIVE; no-signal fallback |
-| Diagnostics | the decision, the renderer, every signal, start with the car, Check Control rule, speed timeout, watchdog, instant switching; test pattern, BMW display now, watchdog test |
+| Diagnostics | the decision, the renderer, every signal, start with the car, Check Control rule, door view (including the optional G21 Touring graphic), speed timeout, watchdog, instant switching; test pattern, BMW display now, watchdog test |
 | About | version, safety, credits |
 
 ## Files

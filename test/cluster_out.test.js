@@ -41,6 +41,16 @@ module.exports = {
         out.setShown(false);
         assert.strictEqual(c.sent.filter((x) => x[0] === 'set' && x[2].visible === false).length, V.EFFECTS.length + V.TEXTS.length);
     },
+    'G21 front and rear share one complete RGBA upload'() {
+        const out = new ClusterOut({ log: quiet, now: () => 0, Client: MockClient });
+        out.start();
+        const c = MockClient.last, rect = require(A + 'mt_config').PANELS.doorCar;
+        const atlas = c.sent.filter((x) => x[0] === 'asset' && x[2].format === 'rgba8');
+        assert.strictEqual(atlas.length, 1);
+        assert.deepStrictEqual([atlas[0][2].w, atlas[0][2].h], [rect.w, rect.h * 3]);
+        const uploads = c.sent.filter((x) => x[0] === 'pixels' && x[1] === atlas[0][1]);
+        assert.deepStrictEqual(uploads.map((x) => x[2]), [rect.w * rect.h * 12]);
+    },
     'sends only what changed'() {
         const out = new ClusterOut({ log: quiet, now: () => 0, Client: MockClient });
         out.start();
@@ -161,7 +171,7 @@ module.exports = {
         out.stop(); out.start();
         const c = MockClient.last;
         out.sheets(sc, {});
-        assert.strictEqual(c.sent.filter((x) => x[0] === 'pixels').length, 2 + 1 + 2 + 2, 'two font atlases, the panel art, both brackets and both dials');
+        assert.strictEqual(c.sent.filter((x) => x[0] === 'pixels').length, 2 + 2 + 2 + 2, 'two font atlases, the panel and door art, both brackets and both dials');
     },
     'the test pattern: an error of its own does not stop the theme; its boxes follow the windows'() {
         const out = new ClusterOut({ log: quiet, now: () => 0, Client: MockClient });

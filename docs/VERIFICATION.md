@@ -75,7 +75,7 @@ the cluster with a phone. Write down what Diagnostics says at each step.
 Only after all of this works parked, try a short drive in SPORT on an empty road, with a passenger watching
 the cluster. Never change settings while driving.
 
-## After installing 0.3.3 to 0.3.5
+## After installing 0.3.3 to 0.3.6
 
 - **Diagnostics → Car signals**, first page: photograph the green `Build:` and `Added:` lines and every amber
   `left out:` line. They say whether BMW's interface generator could be run on this head unit and what it refused.
@@ -84,6 +84,11 @@ the cluster. Never change settings while driving.
   Track's speed small above it; Diagnostics' `doors` row reads `FL`. Photograph the cluster: is the car or the bar
   cut anywhere, does anything else of BMW's show at the windows' edges? Try a rear door. If nothing shows, photograph
   Diagnostics (the `doors` row and the Car signals page).
+- **G21 Touring graphic (0.3.6, parked only).** Select this view under *Diagnostics → While a door is open*.
+  With the car in P and the parking brake on, check each door separately against the red panel and small icon.
+  Closing the door should restore the central gear and speed. Open two doors together and check that BMW takes
+  over. Check Control and a locked panel take priority. If the switch data is missing or the positions disagree,
+  select *BMW's whole display* and verify the factory warning with M Track off.
 - **The speed limit's type (0.3.5), parked:** *Diagnostics → Car signals → Types*, and photograph the first pages
   (the lines marked `>` first). They say how the car gives a limit; no drive is needed.
 - **The speed limit (0.3.4).** Drive as usual past a few speed-limit signs. Afterwards, parked: *Diagnostics → Car

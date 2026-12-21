@@ -192,6 +192,18 @@ at x 188 and 685, y 987 of the photo, 1.16 panel px per photo px between them):
   triangle does: they share those places, as on BMW's.
 - With *BMW's bottom row* (setting), the row is opened but for the line's width while a message shows.
 
+## G21 Touring graphic (0.3.6)
+
+The optional illustration is independent of the factory image. Three generated views of a silver G21 are
+packed as straight RGBA in `mt_door_art.js`. The 440 × 220 frames run vertically in driver, rear, passenger
+order. The last has a glovebox instead of a steering wheel. The right views flip horizontally.
+The background shader uses the second texture read for the car and a short reflection below the tyres.
+The texture is uploaded once per renderer connection. Only the switch mask changes when changing doors.
+
+The graphic occupies x 740–1180 and y 282–502 before reflection. The notice uses the message layer,
+a brighter lip and a solid icon in the panel atlas. The speed stays above the car. Multiple open switches
+release the panel to BMW. The original factory window option remains available for the rear belt overview.
+
 ## BMW's door picture (0.3.5)
 
 With a door open the G21 shows, in the middle of its display, the car in 3D with the open door red, under it the rear

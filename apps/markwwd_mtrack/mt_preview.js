@@ -17,6 +17,30 @@ const hex2 = (v) => { const n = Math.max(0, Math.min(255, Math.round(v * 255)));
 const hex = (c, k, a) => '#' + hex2(c[0] * (k || 1)) + hex2(c[1] * (k || 1)) + hex2(c[2] * (k || 1)) + (a !== undefined ? hex2(a) : '');
 const num = (v) => typeof v === 'number' && isFinite(v);
 
+// The head unit uses the kit's image recorder, not the cluster's shader.
+// Cache just the last view and keep the same image id as doors change.
+let lastDoor = 0;
+function drawDoor(cv, mask, x, y, k) {
+    const id = 21, car = C.PANELS.doorCar, w = car.w, h = car.h;
+    if (lastDoor !== mask) {
+        const pixels = require('./mt_door_art').pixels();
+        const frame = Buffer.alloc(w * h * 4);
+        const row = mask === 2 ? 2 * h : mask >= 4 ? h : 0, flip = mask === 2 || mask === 8;
+        for (let j = 0; j < h; j++) {
+            for (let i = 0; i < w; i++) {
+                const src = ((row + j) * w + (flip ? w - 1 - i : i)) * 4, dst = (j * w + i) * 4;
+                // The kit's software renderer treats image() as opaque.
+                const a = pixels[src + 3] / 255;
+                for (let c = 0; c < 3; c++) frame[dst + c] = pixels[src + c] * a + (c === 2 ? 4 : 3) * (1 - a);
+                frame[dst + 3] = 255;
+            }
+        }
+        require('./kit/record').setImage(id, w, h, frame);
+        lastDoor = mask;
+    }
+    cv.image(id, x, y, w * k, h * k);
+}
+
 function draw(cv, x0, y0, k, m) {
     const P = (x, y) => [x0 + x * k, y0 + y * k];
     // the cluster's size groups (C.ZOOM): a design point of a group onto the miniature
@@ -128,19 +152,27 @@ function draw(cv, x0, y0, k, m) {
                 const PR = Pz('right'); cv.quad([PR(x, y + 4), PR(x + 8, y - 4), PR(x + SU.bar + 8, y - 4), PR(x + SU.bar, y + 4)], color);
             }
         });
-        // gear, setup bars, rule, speed
-        const gg = V.gearGlyphs(m.t || {});
-        const gp = PC(CE.gear.x, CE.gear.baseline), spd = PC(CE.speed.x, CE.speed.baseline);
-        cv.text(gg.big, gp[0], gp[1], CE.gear.cap * k * ZK * 1.42, hex(m.shift && m.shift.atPoint && m.shift.on && m.get('gearFlash') !== false ? pal.red : pal.value), { align: 'center', font: 'gear', literal: true });
-        if (gg.small) { const sp = PC(CE.gear.x - 62, CE.gear.baseline - CE.gear.cap + CE.stage.cap); cv.text(gg.small, sp[0], sp[1], CE.stage.cap * k * ZK * 1.42, hex(pal.silver), { align: 'right', font: 'gear', literal: true }); }
-        const st = view.uniforms.centre.u_stack;
-        for (let j = 0; j < 3; j++) {
-            const y = st[1] - CE.stack.bar - j * (CE.stack.bar + CE.stack.barGap), a = PC(st[0], y);
-            cv.roundRect(a[0], a[1], (CE.stack.w - Math.abs(j - 1) * 6) * k, CE.stack.bar * k, CE.stack.bar * k / 2, hex(pal.silver, j < st[2] ? 1 : 0.2));
+        if (bgU.u_msg[0] === 3) {
+            const car = C.PANELS.doorCar, pos = P(car.x, car.y);
+            drawDoor(cv, bgU.u_msg[1], pos[0], pos[1], k);
+            const bar = C.PANELS.message, lip = P(bar.cx - bar.half, bar.y - 15);
+            cv.roundRect(lip[0], lip[1], 2 * bar.half * k, 102 * k, 12 * k, '#24252d');
+            cv.fillRect(lip[0] + 8, lip[1], 2 * bar.half * k - 16, 2, '#e6e7ea');
+        } else if (view.show.centre !== false) {
+            // gear, setup bars, rule, speed
+            const gg = V.gearGlyphs(m.t || {});
+            const gp = PC(CE.gear.x, CE.gear.baseline), spd = PC(CE.speed.x, CE.speed.baseline);
+            cv.text(gg.big, gp[0], gp[1], CE.gear.cap * k * ZK * 1.42, hex(m.shift && m.shift.atPoint && m.shift.on && m.get('gearFlash') !== false ? pal.red : pal.value), { align: 'center', font: 'gear', literal: true });
+            if (gg.small) { const sp = PC(CE.gear.x - 62, CE.gear.baseline - CE.gear.cap + CE.stage.cap); cv.text(gg.small, sp[0], sp[1], CE.stage.cap * k * ZK * 1.42, hex(pal.silver), { align: 'right', font: 'gear', literal: true }); }
+            const st = view.uniforms.centre.u_stack;
+            for (let j = 0; j < 3; j++) {
+                const y = st[1] - CE.stack.bar - j * (CE.stack.bar + CE.stack.barGap), a = PC(st[0], y);
+                cv.roundRect(a[0], a[1], (CE.stack.w - Math.abs(j - 1) * 6) * k, CE.stack.bar * k, CE.stack.bar * k / 2, hex(pal.silver, j < st[2] ? 1 : 0.2));
+            }
+            const ra = PC(960 - CE.rule.half, CE.rule.y);
+            cv.fillRect(ra[0], ra[1], CE.rule.half * 2 * k, 1, hex(pal.silver, 0.5));
+            cv.text(m.speedText || '', spd[0], spd[1], CE.speed.cap * k * ZK * 1.42, hex(pal.value), { align: 'center', font: 'num', literal: true });
         }
-        const ra = PC(960 - CE.rule.half, CE.rule.y);
-        cv.fillRect(ra[0], ra[1], CE.rule.half * 2 * k, 1, hex(pal.silver, 0.5));
-        cv.text(m.speedText || '', spd[0], spd[1], CE.speed.cap * k * ZK * 1.42, hex(pal.value), { align: 'center', font: 'num', literal: true });
         // every text layer that shows something
         V.TEXTS.forEach((spec) => {
             const s = tx[spec.name];
