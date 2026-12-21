@@ -16,6 +16,21 @@ const Pv = require('./mt_preview');
 const Probe = require('./mt_probe');
 let Targets = [];
 try { Targets = require('./mt_probe_targets'); if (!Array.isArray(Targets)) Targets = []; } catch (e) { Targets = []; }
+const short = (name) => String(name).replace(/^de\.bmw\./, '');
+/**
+ * How the build on the head unit settled the car's signals (tools/build_app.py), for a photo: how its trial against
+ * BMW's interface generator went, what it added, and each signal left out with the generator's own reason.
+ */
+function buildLines(t, width) {
+    const out = ['# Build: ' + (t.trial || 'not built on a head unit, so nothing was tried or added')];
+    const n = t.reduce((a, x) => a + Object.keys(x.fields || {}).length + (x.events || []).length, 0);
+    const added = (Array.isArray(t.added) ? t.added.map(short) : []).concat(n ? [n + ' speed-limit signals in ' + t.length + ' interfaces'] : []);
+    if (t.trial) out.push('# Added: ' + (added.length ? added.join(', ') : 'nothing'));
+    (Array.isArray(t.rejected) ? t.rejected : []).forEach((r) => {
+        Probe.wrap('! left out: ' + short(r.what) + ' - ' + r.why, width, '      ').forEach((l) => out.push(l));
+    });
+    return out;
+}
 
 const W = 1600, H = 520;
 const COL = {
@@ -216,11 +231,12 @@ class Page {
             title = o.title;
             lines = o.lines;
         }
+        lines = buildLines(Targets, CH).concat(lines);
         const per = Math.max(4, Math.floor((h - 122) / 20)), pages = Math.max(1, Math.ceil(lines.length / per));
         if (o.page >= pages) o.page = 0;
         cv.text(title + '   \u00b7   page ' + (o.page + 1) + ' of ' + pages, x + 22, y + 32, 18, '#ffffff', { font: 'bold', literal: true });
         lines.slice(o.page * per, (o.page + 1) * per).forEach((l, i) => {
-            cv.text(String(l).slice(0, CH + 8), x + 22, y + 60 + i * 20, 14, l[0] === '>' ? COL.accentHi : COL.text, { literal: true });
+            cv.text(String(l).slice(0, CH + 8), x + 22, y + 60 + i * 20, 14, l[0] === '>' ? COL.accentHi : l[0] === '#' ? COL.green : l[0] === '!' ? COL.accent : COL.text, { literal: true });
         });
         const by = y + h - 54;
         this.button(cv, x + 22, by, 190, 42, o.mode === 'live' ? 'Names' : 'Live values', () => this.carSignals(o.mode === 'live' ? 'names' : 'live'), 'sigmode', '');
@@ -396,8 +412,9 @@ class Page {
             if (typeof x === 'object' && typeof x.h === 'number' && typeof x.m === 'number') return x.h + ':' + (x.m < 10 ? '0' : '') + x.m;
             return typeof x === 'object' ? JSON.stringify(x) : String(x);
         };
-        (st.telemetry || []).slice(0, 28).forEach((row, i) => {
-            const ok = row[1] === 'present', col = ok ? COL.green : row[1] === 'missing' ? COL.faint : COL.accent, y = 98 + i * 15.5;
+        const rowsT = st.telemetry || [], pitch = Math.min(15.5, (bottom - 106) / Math.max(1, rowsT.length));
+        rowsT.forEach((row, i) => {
+            const ok = row[1] === 'present', col = ok ? COL.green : row[1] === 'missing' ? COL.faint : COL.accent, y = 98 + i * pitch;
             cv.text(row[0], tx, y, 13, COL.dim, { literal: true });
             cv.text(row[1], tx + 110, y, 13, col, { literal: true });
             cv.text(fmt(row[2]).slice(0, 24), tx + 190, y, 13, COL.text, { literal: true });

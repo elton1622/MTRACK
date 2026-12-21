@@ -17,6 +17,9 @@ const quiet = { info() {}, warn() {}, error() {}, debug() {} };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const V2 = 'de.bmw.infotainment.vehicle.Vehicle2', CDS = 'de.bmw.infotainment.vehicle.CDS', FES = 'de.bmw.infotainment.drivingexcitement.FES';
 const VI = 'de.bmw.infrastructure.VehicleInformation', CCM = 'de.bmw.infotainment.checkcontrol.CheckControlMaster';
+const KI2 = 'de.bmw.infotainment.KombiInterface_2', DOORS = 'de.bmw.body.DoorsWindowsRoofMirrors';
+/** The door switches as the car sends them: all closed but those given ({ DRD: ..., PSD, DRDR, PSDR }). */
+const door = (open) => { const v = {}; ['DRD', 'PSD', 'DRDR', 'PSDR'].forEach((k) => { v['statusDoorSwitch' + k] = open[k] !== undefined ? open[k] : 'TUERKONTAKT_GESCHLOSSEN'; }); return v; };
 
 class FakeOut extends EventEmitter {
     constructor() { super(); this.shown = false; this.test = false; this.wd = []; this.stopped = false; this.throwNext = false; }
@@ -103,7 +106,10 @@ module.exports = {
         r.run(C.TIMING.showHoldMs + 200, 0, 'P');
         assert.strictEqual(r.eng.out.test, true);
         assert.strictEqual(r.eng.out.shown, false, 'the theme itself is hidden under the pattern');
-        r.feed('de.bmw.infotainment.KombiInterface_2', 'newCCMessage', { ccId: 31 });
+        r.feed(KI2, 'newCCMessage', { ccId: 30 });       // the car's last message, read back at start
+        r.go(10);
+        assert.strictEqual(r.eng.out.test, true);
+        r.feed(KI2, 'newCCMessage', { ccId: 31 });
         r.go(10);
         assert.strictEqual(r.eng.decision.reason, 'cc');
         assert.strictEqual(r.eng.out.test, false);
@@ -134,19 +140,79 @@ module.exports = {
         a.run(C.TIMING.showHoldMs + 200, 52);
         assert.strictEqual(a.eng.decision.show, true, 'an inactive entry does not block');
     },
-    'newCCMessage: the same message read again (the provider came back) is not new'() {
+    'newCCMessage: the one read back at start is no new message; every later one is, the same again too'() {
         const r = rig();
         r.show();
-        r.feed('de.bmw.infotainment.KombiInterface_2', 'newCCMessage', { ccId: 31 });
+        r.feed(KI2, 'newCCMessage', { ccId: 31 });           // the kit reads the field when it subscribes
+        r.go(10);
+        assert.strictEqual(r.eng.decision.show, true, 'the last message read back at start is not new');
+        r.feed(KI2, 'newCCMessage', { ccId: 31 });           // the same message sent again (a door opened once more)
         r.go(10);
         assert.strictEqual(r.eng.decision.reason, 'cc');
-        r.run(C.TIMING.ccHoldMs, 52);
-        r.feed('de.bmw.infotainment.KombiInterface_2', 'newCCMessage', { ccId: 31 });
-        r.run(C.TIMING.showHoldMs + 200, 52);
+        r.run(C.TIMING.ccHoldMs + C.TIMING.showHoldMs + 200, 52);
         assert.strictEqual(r.eng.decision.show, true);
-        r.feed('de.bmw.infotainment.KombiInterface_2', 'newCCMessage', { ccId: 32 });
+        r.feed(KI2, 'newCCMessage', { ccId: 32 });
         r.go(10);
         assert.strictEqual(r.eng.decision.reason, 'cc');
+        // nothing read back at start: after TIMING.ccBaseMs the first one is new
+        const late = rig();
+        late.show();
+        late.run(C.TIMING.ccBaseMs, 52);
+        late.feed(KI2, 'newCCMessage', { ccId: 5 });
+        late.go(10);
+        assert.strictEqual(late.eng.decision.reason, 'cc');
+    },
+    'an open door: the message bar with the car and its door; above walking pace BMW\'s display'() {
+        const r = rig();
+        r.show(0, 'D');
+        assert.deepStrictEqual(r.eng._message(r.now()), { text: '', doors: 0, triangle: 0 });
+        r.feed(DOORS, 'CentralLockingSystemAndPanelStatus', door({ DRD: 'TUERKONTAKT_OFFEN', PSDR: 1 }));
+        r.run(300, 0, 'D');
+        assert.strictEqual(r.eng.decision.show, true, 'standing with a door open: M Track stays, with the bar');
+        assert.deepStrictEqual(r.eng._message(r.now()), { text: 'DOOR OPEN', doors: 1 + 8, triangle: 0 });
+        const pv = r.eng.previewModel().view;
+        assert.deepStrictEqual([pv.texts.msg.text, pv.uniforms.bg.u_msg], ['DOOR OPEN', [1, 9, 0, 0]], 'the view is given the message');
+        assert.strictEqual(r.eng.status().telemetry.filter((row) => row[0] === 'doors')[0][2], 'FL RR');
+        r.run(300, C.TIMING.doorMovingKmh + 3, 'D');
+        assert.strictEqual(r.eng.decision.show, false);
+        assert.strictEqual(r.eng.decision.reason, 'door');
+        r.feed(DOORS, 'CentralLockingSystemAndPanelStatus', door({}));
+        r.run(C.TIMING.showHoldMs + 300, 30, 'D');
+        assert.strictEqual(r.eng.decision.show, true, 'closed again: back');
+        assert.strictEqual(r.eng._message(r.now()).text, '');
+        r.feed(DOORS, 'CentralLockingSystemAndPanelStatus', { other: 1 });         // a value of another shape changes nothing
+        assert.strictEqual(r.eng._message(r.now()).doors, 0);
+    },
+    'a Check Control message: its own name in the bar once M Track is back, the triangle while it is active'() {
+        const r = rig();
+        r.show();
+        r.run(C.TIMING.ccBaseMs, 52);
+        r.feed(CCM, 'basicList', [{ ccmId: 41, activeState: 'AKTIV' }]);
+        r.feed(KI2, 'ccList', { list: [{ cCIdentifer: 41, cCShortName: 'Reifendruck pr\u00fcfen', cCColor: 'YELLOW' }] });
+        r.feed(KI2, 'newCCMessage', { cCIdentifer: 41, cCShortName: 'Reifendruck pr\u00fcfen', cCColor: 'YELLOW' });
+        r.go(10);
+        assert.strictEqual(r.eng.decision.reason, 'cc', 'BMW\'s display first');
+        r.run(C.TIMING.ccHoldMs + C.TIMING.showHoldMs + 200, 52);
+        assert.strictEqual(r.eng.decision.show, true);
+        assert.deepStrictEqual(r.eng._message(r.now()), { text: 'Reifendruck pr\u00fcfen', doors: 0, triangle: 1 });
+        r.run(C.TIMING.msgShowMs, 52);
+        assert.deepStrictEqual(r.eng._message(r.now()), { text: '', doors: 0, triangle: 1 }, 'the name goes, the triangle stays');
+        r.feed(CCM, 'basicList', [{ ccmId: 41, activeState: 'INAKTIV' }]);
+        r.go(10);
+        assert.strictEqual(r.eng._message(r.now()).triangle, 0);
+        // a red one; a message whose name the car did not send
+        const red = rig();
+        red.show();
+        red.run(C.TIMING.ccBaseMs, 52);
+        red.feed(CCM, 'basicList', [{ ccmId: 7, activeState: 'AKTIV' }]);
+        red.feed(KI2, 'newCCMessage', { cCIdentifier: 7, cCName: 'Engine oil pressure', cCColor: 'RED' });
+        red.run(C.TIMING.ccHoldMs + C.TIMING.showHoldMs + 200, 52);
+        assert.deepStrictEqual(red.eng._message(red.now()), { text: 'Engine oil pressure', doors: 0, triangle: 2 });
+        const bare = rig();
+        bare.show();
+        bare.feed(CCM, 'basicList', [{ ccmId: 9, activeState: 'AKTIV' }]);
+        bare.run(C.TIMING.ccHoldMs + C.TIMING.showHoldMs + 300, 52);
+        assert.deepStrictEqual(bare.eng._message(bare.now()), { text: 'CHECK CONTROL MESSAGE', doors: 0, triangle: 1 });
     },
     'the kill file: a data folder that cannot be checked counts as found'() {
         const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'mt-en-')), 'not-a-folder');
@@ -253,6 +319,37 @@ module.exports = {
         assert.strictEqual(asked, before + 1, 'asked again at once');
         assert.deepStrictEqual(got.slice(-2), ['note', 'poll']);
         sig.stop();
+    },
+    async 'signals: a field this build\'s interface configs lack is not subscribed (the build left it out for this unit)'() {
+        const { Signals, SUBSCRIPTIONS } = require(A + 'mt_signals');
+        const asked = {};
+        // as a unit where the build's trial took neither the names' list nor the doors
+        const source = {
+            loadConfig: (iface) => {
+                if (iface === DOORS) throw new Error('no SOME/IP config for ' + iface);
+                const fields = {};
+                SUBSCRIPTIONS.filter((x) => x[0] === iface)[0][2].forEach((f) => { if (f !== 'ccList') fields[f] = { getter: 1 }; });
+                return iface === CCM ? { fields: {} } : { fields };
+            },
+            watch: (iface, inst, h) => {
+                asked[iface] = Object.keys(h);
+                return Promise.resolve(iface === DOORS ? { error: 'no SOME/IP config', shutdown: () => Promise.resolve() } : { available: true, proxy: {}, shutdown: () => Promise.resolve() });
+            },
+        };
+        const sig = new Signals({ source, log: quiet, onSignal: () => {} });
+        await sig.start();
+        assert.deepStrictEqual(asked[KI2], ['newCCMessage']);
+        assert.deepStrictEqual(asked[V2], ['statusCarSpeed2', 'statusVehiclePartType']);
+        assert.strictEqual(asked[CCM], undefined, 'an interface with none of its fields: not watched');
+        assert.strictEqual(sig.status()[CCM], 'not in this build');
+        assert.ok(/^error: no SOME\/IP config/.test(sig.status()[DOORS]), 'no config at all: the watch says why');
+        sig.stop();
+        // a source that cannot tell (the emulator's feed): everything, as before
+        const all = {};
+        const plain = new Signals({ source: { watch: (iface, inst, h) => { all[iface] = Object.keys(h); return Promise.resolve({ available: true }); } }, log: quiet, onSignal: () => {} });
+        await plain.start();
+        assert.deepStrictEqual(all[KI2], ['newCCMessage', 'ccList']);
+        plain.stop();
     },
     'the clock going back does not stretch a BC peek'() {
         const { Peek } = require(A + 'mt_bc');

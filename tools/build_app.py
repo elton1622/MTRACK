@@ -1,27 +1,43 @@
 #!/usr/bin/env python3
 """Builds M Track: the Store runs this on the head unit (mgu-repo.json), `npm run build` runs it on a PC.
 
-It runs the MGU App Kit's own build (kit/tools/build.py). Before that, on a head unit only, it looks in the unit's
-own list of interfaces for the signals that carry the recognized speed limit and the limiter's state, and adds them
-to the app's signals, read-only (getters and notifications, never a setter or a method), so Diagnostics > Car
-signals can show their live values. Which they are differs between cars and firmware versions, so they are found
-on the unit, by name, not written down in app.json. They are marked optional, and the kit's build checks every one
-against the same list again.
+It runs the MGU App Kit's own build (kit/tools/build.py). Before that, on a head unit only, it settles which of the
+car's signals this build asks for, so that BMW's app manager accepts the app:
 
-Anything unexpected here (no list, another shape, nothing found): the kit's build alone, as before.
+  - app.json "signals" holds only what earlier versions installed with on a car. The kit's build reads nothing else,
+    so whatever goes wrong here, the app asks for exactly that.
+  - Candidates are app.json "signalsToTry" (signals not yet seen to install on a car) and the car's own speed-limit
+    and limiter signals (found by name in the unit's interface list, for Diagnostics > Car signals).
+  - Each candidate is tried against BMW's own interface generator, the one the app manager runs at install (the
+    kit's oapgen/gen.js loads it from the unit's firmware): the app's manifest with that candidate added must
+    generate. What does is added to "signals"; what does not is left out and named in mt_probe_targets.js, so
+    Diagnostics can say so.
+  - If that trial cannot be run at all, or does not refuse what the app manager refused (0.3.2 added the speed-limit
+    signals untried and the update failed: the trial must fail for all of them together too), no candidate is added.
+
+Everything added is read-only (getters and notifications, never a setter or a method) and marked optional.
 
     python3 tools/build_app.py <app id>
-    python3 tools/build_app.py --pick <interface list.json>      prints what it would add (tests)
+    python3 tools/build_app.py --pick <interface list.json>      prints what it would look for (tests)
+    python3 tools/build_app.py --prepare <app folder>            settles that folder's app.json, no build (tests)
 """
+import copy
+import importlib.util
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
+import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CATALOG = os.environ.get('MTRACK_PROBE_CATALOG', '/etc/oap/someip/someip-interfaces.json')
+GEN = os.environ.get('MTRACK_DRYRUN', os.path.join(ROOT, 'kit', 'tools', 'oapgen', 'gen.js'))
 WHY = "Diagnostics > Car signals: live values of the car's speed-limit and limiter signals"
+BUDGET_S = 300          # the Store gives a build 10 minutes: the trials take at most half
+TRIAL_S = 60
 
 # names that say it outright; the limiter's and cruise control's; what is never wanted (bulk map data, settings of
 # other things that only share a word)
@@ -47,7 +63,7 @@ def members(part):
 
 
 def pick(db, have=()):
-    """The read-only signals to add: [{iface, instance, fields: {name: 'r'|'s'|'rs'}, events: [name]}]."""
+    """The car's speed-limit signals to look at: [{iface, instance, fields: {name: 'r'|'s'|'rs'}, events: [name]}]."""
     interfaces = db.get('interfaces') if isinstance(db, dict) else None
     if not isinstance(interfaces, dict):
         return []
@@ -94,48 +110,197 @@ def pick(db, have=()):
     return out
 
 
+def entry_of(t):
+    """A target as an app.json signals entry."""
+    entry = dict(t['fields'])
+    if t['events']:
+        entry['_broadcasts'] = list(t['events'])
+    entry['_instances'] = t['instance']
+    entry['_optional'] = WHY
+    return entry
+
+
 def add_to(spec, targets):
     """The targets as optional entries of an app.json's signals (in place)."""
     signals = spec.setdefault('signals', {})
     for t in targets:
-        entry = dict(t['fields'])
-        if t['events']:
-            entry['_broadcasts'] = list(t['events'])
-        entry['_instances'] = t['instance']
-        entry['_optional'] = WHY
-        signals[t['iface']] = entry
+        signals[t['iface']] = entry_of(t)
     return spec
 
 
-def prepare(app_id):
-    """On a head unit: the car's speed-limit signals into the app's copy. Returns how many were added."""
-    if not os.path.isfile(CATALOG):
-        return 0
-    adir = os.path.join(ROOT, 'apps', app_id)
+def candidates(spec):
+    """(the spec with only what earlier versions installed with, [(label, add(spec))]) for app.json "signalsToTry":
+    entries like those of "signals", of signals not yet seen to install on a car. A whole interface, or, of an
+    interface "signals" already has, its fields one by one. Read-only ones only: a "w" is never tried."""
+    base, cands = copy.deepcopy(spec), []
+    extra = base.pop('signalsToTry', None)
+    signals = base.get('signals', {})
+    for iface, entry in (extra.items() if isinstance(extra, dict) else []):
+        if not isinstance(entry, dict) or entry.get('_methods'):
+            continue
+        fields = {k: v for k, v in entry.items() if not k.startswith('_') and isinstance(v, str) and v and not set(v) - set('rs')}
+        if iface in signals:
+            for field, access in fields.items():
+                if field not in signals[iface]:
+                    cands.append((iface + '.' + field, (lambda i, f, a: lambda s: s['signals'][i].__setitem__(f, a))(iface, field, access)))
+        elif fields:
+            whole = dict(fields, **{k: copy.deepcopy(v) for k, v in entry.items() if k in ('_instances', '_optional')})
+            whole.setdefault('_optional', 'these signals')
+            cands.append((iface, (lambda i, w: lambda s: s['signals'].__setitem__(i, copy.deepcopy(w)))(iface, whole)))
+    return base, cands
+
+
+class Trial:
+    """BMW's interface generator, run on a manifest before the app manager does it at install."""
+
+    def __init__(self, catalog):
+        self.catalog, self.kit, self.runs, self.t0 = catalog, None, 0, time.time()
+        spec = importlib.util.spec_from_file_location('kit_build', os.path.join(ROOT, 'kit', 'tools', 'build.py'))
+        self.kit = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.kit)
+        self.dir = tempfile.mkdtemp(prefix='mt-trial-')
+
+    def left(self):
+        return BUDGET_S - (time.time() - self.t0)
+
+    def ok(self, app_spec):
+        """(True, '') when the app's manifest generates; (False, why) when not."""
+        s = copy.deepcopy(app_spec)
+        manifest = self.kit.manifest_for(s)
+        self.kit.fit_to_unit(manifest, copy.deepcopy(app_spec), self.catalog)
+        mf, out = os.path.join(self.dir, 'manifest.json'), os.path.join(self.dir, 'out')
+        with open(mf, 'w', encoding='utf-8') as f:
+            json.dump(manifest, f)
+        shutil.rmtree(out, ignore_errors=True)
+        self.runs += 1
+        try:
+            r = subprocess.run(['node', GEN, self.catalog, mf, '12239', out], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                               timeout=max(5, min(TRIAL_S, self.left())))
+        except Exception as e:   # no node, or it hung
+            return False, 'the trial did not run: %s' % e
+        if r.returncode == 0:
+            return True, ''
+        text = (r.stderr or r.stdout or b'').decode('utf-8', 'replace').strip().splitlines()
+        why = next((l.strip() for l in text if 'Error' in l or 'error' in l), text[-1].strip() if text else 'exit %d' % r.returncode)
+        return False, why[:160]
+
+    def close(self):
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+
+def settle(spec, db, catalog):
+    """-> (the spec to build, the speed-limit targets in it, [{what, why}] left out, how the trial went, the
+    "signalsToTry" candidates added)."""
+    base, cands = candidates(spec)
+    extra = spec.get('signalsToTry')
+    targets = pick(db, have=set(spec.get('signals', {})) | set(extra if isinstance(extra, dict) else ()))
+    rejected = []
+    labels = [c[0] for c in cands] + [t['iface'] for t in targets]
+    try:
+        trial = Trial(catalog)
+    except Exception as e:
+        return base, [], [{'what': l, 'why': 'not tried'} for l in labels], 'the trial could not be set up: %s' % e, []
+    try:
+        good, why = trial.ok(base)
+        if not good:
+            # what earlier versions installed with must generate: if it does not here, the trial is not the app manager's
+            return base, [], [{'what': l, 'why': 'not tried'} for l in labels], 'no trial on this unit (%s)' % why, []
+        # 0.3.2 added exactly these targets, untried, and the app manager refused the update. So a trial that takes
+        # them all is not telling what the app manager will do: then nothing is added on its word.
+        if targets:
+            good, why = trial.ok(add_to(copy.deepcopy(base), targets))
+            if good:
+                return base, [], [{'what': l, 'why': 'not tried'} for l in labels], \
+                    'the trial takes what the app manager refused in 0.3.2: not trusted, nothing added', []
+        cur, kept, added = base, [], []
+        for label, add in cands:
+            if trial.left() < 10:
+                rejected.append({'what': label, 'why': 'not tried (no time left)'})
+                continue
+            nxt = copy.deepcopy(cur)
+            add(nxt)
+            good, why = trial.ok(nxt)
+            if good:
+                cur, _ = nxt, added.append(label)
+            else:
+                rejected.append({'what': label, 'why': why})
+        for t in targets:
+            if trial.left() < 10:
+                rejected.append({'what': t['iface'], 'why': 'not tried (no time left)'})
+                continue
+            nxt = add_to(copy.deepcopy(cur), [t])
+            good, why = trial.ok(nxt)
+            if good:
+                cur, _ = nxt, kept.append(t)
+                continue
+            # the interface as a whole does not generate: its members one at a time
+            part, out = {'iface': t['iface'], 'instance': t['instance'], 'fields': {}, 'events': []}, []
+            singles = [('fields', n, a) for n, a in t['fields'].items()] + [('events', n, None) for n in t['events']]
+            for kind, name, access in singles if len(singles) > 1 else []:
+                if trial.left() < 10:
+                    out.append({'what': t['iface'] + '.' + name, 'why': 'not tried (no time left)'})
+                    continue
+                one = copy.deepcopy(part)
+                if kind == 'fields':
+                    one['fields'][name] = access
+                else:
+                    one['events'].append(name)
+                good1, why1 = trial.ok(add_to(copy.deepcopy(cur), [one]))
+                if good1:
+                    part = one
+                else:
+                    out.append({'what': t['iface'] + '.' + name, 'why': why1})
+            if part['fields'] or part['events']:
+                cur, _ = add_to(copy.deepcopy(cur), [part]), kept.append(part)
+                rejected += out
+            else:
+                rejected.append({'what': t['iface'], 'why': why})       # none of it: the interface, once
+        # the whole of it once more, as the app manager will see it
+        good, why = trial.ok(cur)
+        if not good:
+            return base, [], [{'what': l, 'why': 'not tried'} for l in labels], 'the whole did not generate (%s)' % why, []
+        return cur, kept, rejected, 'tried on this unit: %d runs, %d s' % (trial.runs, int(time.time() - trial.t0)), added
+    finally:
+        trial.close()
+
+
+def write_whole(path, text):
+    """The file replaced in one step: never left half written."""
+    tmp = path + '.new'
+    with open(tmp, 'w', encoding='utf-8', newline='\n') as f:
+        f.write(text)
+    os.replace(tmp, path)
+
+
+def write_targets(path, targets, rejected, how, added):
+    write_whole(path, ("'use strict';\n// written by tools/build_app.py on this head unit: the car's speed-limit and limiter signals this build reads\n"
+                '// (read-only), what was left out because BMW\'s interface generator did not take it, and how the trial went\n'
+                'module.exports = ' + json.dumps(targets, indent=1) + ';\n'
+                'module.exports.rejected = ' + json.dumps(rejected, indent=1) + ';\n'
+                'module.exports.trial = ' + json.dumps(how) + ';\n'
+                'module.exports.added = ' + json.dumps(added) + ';\n'))
+
+
+def prepare(adir, catalog=None):
+    """On a head unit: settles the app folder's app.json and mt_probe_targets.js. Returns a summary, or None (a PC)."""
+    catalog = catalog or CATALOG
+    if not os.path.isfile(catalog):
+        return None
     manifest, module = os.path.join(adir, 'app.json'), os.path.join(adir, 'mt_probe_targets.js')
     with open(manifest, encoding='utf-8') as f:
         original = f.read()
+    spec = json.loads(original)
     try:
-        with open(CATALOG, encoding='utf-8') as f:
+        with open(catalog, encoding='utf-8') as f:
             db = json.load(f)
-        spec = json.loads(original)
-        targets = pick(db, have=set(spec.get('signals', {})))
-        if not targets:
-            return 0
-        add_to(spec, targets)
-        with open(module, 'w', encoding='utf-8', newline='\n') as f:
-            f.write("'use strict';\n// written by tools/build_app.py on this head unit: the car's speed-limit and limiter signals, read-only\n"
-                    'module.exports = ' + json.dumps(targets, indent=1) + ';\n')
-        with open(manifest, 'w', encoding='utf-8', newline='\n') as f:
-            json.dump(spec, f, indent=2, ensure_ascii=False)
-        return sum(len(t['fields']) + len(t['events']) for t in targets)
-    except Exception as e:   # the app builds without them
-        with open(manifest, 'w', encoding='utf-8', newline='\n') as f:
-            f.write(original)
-        with open(module, 'w', encoding='utf-8', newline='\n') as f:
-            f.write("'use strict';\nmodule.exports = [];\n")
-        print('car signals not added: %s' % e)
-        return 0
+        final, targets, rejected, how, added = settle(spec, db, catalog)
+    except Exception as e:   # the app builds with what earlier versions installed with
+        final, targets, rejected, how, added = candidates(spec)[0], [], [], 'not settled: %s' % e, []
+    write_targets(module, targets, rejected, how, added)
+    if final.get('signals') != spec.get('signals'):
+        write_whole(manifest, json.dumps(final, indent=2, ensure_ascii=False) + '\n')
+    return {'added': sum(len(t['fields']) + len(t['events']) for t in targets) + len(added), 'targets': targets, 'rejected': rejected,
+            'trial': how, 'tried': added, 'signals': final.get('signals', {})}
 
 
 def main(argv):
@@ -144,11 +309,19 @@ def main(argv):
             targets = pick(json.load(f))
         print(json.dumps({'targets': targets, 'signals': add_to({}, targets)['signals']}))
         return 0
+    if len(argv) == 2 and argv[0] == '--prepare':
+        print(json.dumps(prepare(argv[1])))
+        return 0
     for app_id in [a for a in argv if not a.startswith('-')]:
-        if os.path.isfile(os.path.join(ROOT, 'apps', app_id, 'app.json')):
-            n = prepare(app_id)
-            if n:
-                print("%s: %d of this unit's speed-limit and limiter signals added, read-only" % (app_id, n))
+        adir = os.path.join(ROOT, 'apps', app_id)
+        if os.path.isfile(os.path.join(adir, 'app.json')):
+            try:
+                done = prepare(adir)
+            except Exception as e:   # app.json is as it was: what earlier versions installed with
+                done = None
+                print('%s: the car\'s signals were not settled (%s): built with what earlier versions installed with' % (app_id, e))
+            if done:
+                print('%s: %d car signals added, %d left out; %s' % (app_id, done['added'], len(done['rejected']), done['trial']))
     return subprocess.call([sys.executable, os.path.join(ROOT, 'kit', 'tools', 'build.py')] + argv, cwd=ROOT)
 
 

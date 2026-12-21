@@ -34,6 +34,11 @@ M Track starts with the car by itself from then on (Diagnostics → *Start with 
 
 The Store offers an update when this repository's app changes. Settings are kept (`data/settings.json`).
 
+**If the Store says an update failed** (`the app manager could not update … UPDATE_FAILED`): BMW's app manager
+refused the new version and the Store kept the one you had, which goes on working. That happened with 0.3.2, which
+asked for signals of the car that BMW's installer does not give. From 0.3.3 the build tries each such signal on the
+head unit first and leaves out what the installer would refuse; *Diagnostics → Car signals* shows what it did.
+
 **From a version before 0.3.0:** 0.3.0 has a new app id (`markwwd_mtrack`), so the Store lists it as a new app and
 the earlier one does not update to it. Remove the earlier **M Track** first (Store → M Track → Remove), then install
 the new one: two copies would both try to draw on the cluster. Its settings start from their defaults.

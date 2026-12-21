@@ -1,5 +1,34 @@
 # Changelog
 
+## M Track 0.3.3 (2026-12-21)
+
+**0.3.2 did not install on the G21.** BMW's app manager refused the update (`UPDATE_FAILED:
+generateSomeipInterfaces`) and the Store kept 0.3.1. The 0.3.2 build added the car's speed-limit interfaces as it
+found them in the unit's interface list, and BMW's interface generator, which the app manager runs at install, does
+not take all of them.
+
+- **The build tries each signal before it asks for it.** `app.json` "signals" is again exactly what 0.3.1 installed
+  with, and the kit's build reads nothing else. On the head unit, `tools/build_app.py` runs BMW's own interface
+  generator (the one the app manager runs; the kit's `oapgen` loads it from the unit's firmware) on the app's manifest
+  with one candidate added at a time, and adds only what generates. Candidates are the car's speed-limit signals and
+  `app.json` "signalsToTry" (the door switches and the Check Control messages' names, below). The trial has to prove
+  itself first: it must take what 0.3.1 installed with and refuse what 0.3.2 added. If it does not, or cannot run,
+  nothing is added and the app asks for exactly what 0.3.1 did.
+- **Diagnostics → Car signals says how that went**: the trial's result, what was added, and each signal left out
+  with the generator's own words. A photo of it tells what the car refuses.
+- **An open door shows.** With M Track on the cluster, opening a door showed nothing: BMW draws its door picture
+  under the panel. M Track now reads the door switches (`DoorsWindowsRoofMirrors`, read-only) and shows a message bar
+  between the brackets' feet, as the M cluster has it: DOOR OPEN and a small car with the open doors marked. With a
+  door open above 5 km/h, M Track gives way to BMW's display.
+- **Check Control messages by name.** A new message still makes M Track give way to BMW's pop-up for 15 s. Back
+  again, the bar shows the message's own name (from the cluster's `ccList`, accents dropped) for 20 s, and a warning
+  triangle stays in the bar's place for as long as any message is active (red for a red message).
+- **The same message again is new.** Since 0.2.1 a message with the id of the last one was taken as read back, so
+  a second identical message did not give way. Now only the first value after the app's start (the last message, read
+  back) is not new; every later one is.
+- A signal the build left out is not subscribed (the app looks in its own interface configs first).
+- Diagnostics' signal table shows all 29 rows (doors and the last message's name are new).
+
 ## M Track 0.3.2 (2026-12-21)
 
 The G21's interface list (Diagnostics → Car signals, 0.3.1) names signals for the recognized speed limit

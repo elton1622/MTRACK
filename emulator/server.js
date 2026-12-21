@@ -59,6 +59,7 @@ const IF = {
     FES: 'de.bmw.infotainment.drivingexcitement.FES', KIF: 'de.bmw.infotainment.KombiIF', ENV: 'de.bmw.infrastructure.EnvironmentalInformation',
     LIGHT: 'de.bmw.body.Light', CCM: 'de.bmw.infotainment.checkcontrol.CheckControlMaster', KI2: 'de.bmw.infotainment.KombiInterface_2',
     VEH: 'de.bmw.infotainment.vehicle.Vehicle', MD: 'de.bmw.infotainment.misc.MDrive', TPMS: 'de.bmw.infotainment.vehicle.TPMS',
+    DOORS: 'de.bmw.body.DoorsWindowsRoofMirrors',
 };
 const Car = {
     scenario: 'drive',       // drive (the diesel model loops) | parked | manual
@@ -96,7 +97,7 @@ const feedServer = net.createServer((s) => {
     });
     s.on('error', () => {});
     s.on('close', () => feedClients.delete(s));
-    lastFast = {};          // a new app hears speed and rpm at once
+    lastFast = {}; lastDoor = undefined;          // a new app hears speed, rpm and the doors at once
     sendSlow();
 });
 try { fs.unlinkSync(FEED_SOCK); } catch (e) { /* none */ }
@@ -159,6 +160,15 @@ function sendSlow() {
     feed(IF.VEH, 'statusDayNightChangeOver', { dayNightChangeOver: Car.dayNight });
     feed(IF.CCM, 'basicList', Car.ccList);
     feed(IF.LIGHT, 'IndicatorSteeringColumn', { operationColumnStalks: 0 });
+    doors();
+}
+// the doors' switches, as the car sends them: only when one changes
+let lastDoor;
+function doors() {
+    if (Car.door === lastDoor) return;
+    lastDoor = Car.door;
+    feed(IF.DOORS, 'CentralLockingSystemAndPanelStatus', { statusDoorSwitchDRD: Car.door ? 'TUERKONTAKT_OFFEN' : 'TUERKONTAKT_GESCHLOSSEN',
+        statusDoorSwitchPSD: 'TUERKONTAKT_GESCHLOSSEN', statusDoorSwitchDRDR: 'TUERKONTAKT_GESCHLOSSEN', statusDoorSwitchPSDR: 'TUERKONTAKT_GESCHLOSSEN' });
 }
 setInterval(sendFast, 50);
 setInterval(sendSlow, 500);
@@ -178,7 +188,10 @@ function ccMessage() {
     // basicList's entries as the car sends them: { ccmId, activeState }, AKTIV until INAKTIV
     const id = ccNext++;
     Car.ccList = Car.ccList.concat([{ ccmId: id, activeState: 'AKTIV' }]);
-    feed(IF.KI2, 'newCCMessage', { ccmId: id });
+    // the cluster's own name of the message (KombiInterface_2), as the car sends it
+    const named = { cCIdentifer: id, cCShortName: 'Tyre pressure: check', cCColor: 'YELLOW' };
+    feed(IF.KI2, 'ccList', { list: [named] });
+    feed(IF.KI2, 'newCCMessage', named);
     feed(IF.CCM, 'basicList', Car.ccList);
     setTimeout(() => {
         Car.ccList = Car.ccList.filter((e) => e.ccmId !== id);
@@ -251,6 +264,7 @@ function control(m) {
     else if (a === 'cold') Car.cold = !!m.value;
     else if (a === 'tyreLow') Car.tyreLow = !!m.value;
     else if (a === 'noSign') Car.sign = !m.value;       // BMW recognizes no speed limit: no sign under the panel
+    else if (a === 'door') { Car.door = !!m.value; doors(); }
     else if (a === 'lose') {
         Car.lost[m.value] = !!m.on;
         // the signal back: notified again at once (as a provider that returns), whether or not the value changed
@@ -276,7 +290,7 @@ setInterval(() => {
     if (!streams.size) return;
     const snap = cr.snapshot();
     const msg = JSON.stringify({ t: 'scene', scene: snap, car: { scenario: Car.scenario, mode: Car.mode, at: Car.at, dayNight: Car.dayNight, lost: Car.lost, cold: Car.cold,
-        tyreLow: !!Car.tyreLow, sign: Car.sign !== false, kill: fs.existsSync(killFile()), anims: cr.playAnims !== false, ccShown: Date.now() < (Car.ccPopupUntil || 0),
+        tyreLow: !!Car.tyreLow, sign: Car.sign !== false, door: !!Car.door, kill: fs.existsSync(killFile()), anims: cr.playAnims !== false, ccShown: Date.now() < (Car.ccPopupUntil || 0),
         sim: raw() }, app: appStatus, logs: logs.slice(-40), centre: NO_CENTRE ? null : 'http://localhost:' + CENTRE_PORT });
     if (msg === lastPush) return;
     lastPush = msg;

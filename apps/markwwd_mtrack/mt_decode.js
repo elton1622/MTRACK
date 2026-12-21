@@ -284,6 +284,46 @@ function ccCount(v) {
 }
 
 /**
+ * body.DoorsWindowsRoofMirrors.CentralLockingSystemAndPanelStatus: each door's switch (open: 1 or a name ending
+ * _OFFEN; the kit's ambient_config reads them so) -> { FL, FR, RL, RR } booleans, or null when none of the four
+ * is in the value. The car is left-hand drive: the driver's door is front left.
+ */
+const DOOR_FIELDS = { FL: 'statusDoorSwitchDRD', FR: 'statusDoorSwitchPSD', RL: 'statusDoorSwitchDRDR', RR: 'statusDoorSwitchPSDR' };
+function doors(v) {
+    if (!v || typeof v !== 'object') return null;
+    const out = {};
+    let any = false;
+    Object.keys(DOOR_FIELDS).forEach((c) => {
+        const x = enumOf(v[DOOR_FIELDS[c]]);
+        if (x !== undefined && x !== null) any = true;
+        out[c] = x === 1 || (typeof x === 'string' && /_OFFEN$|^OFFEN$|^OPEN$/.test(x));
+    });
+    return any ? out : null;
+}
+/** The open doors as a bit field for the cluster (1 FL, 2 FR, 4 RL, 8 RR). */
+function doorMask(d) { return d ? (d.FL ? 1 : 0) + (d.FR ? 2 : 0) + (d.RL ? 4 : 0) + (d.RR ? 8 : 0) : 0; }
+
+/**
+ * KombiInterface_2.ccList / newCCMessage: the Check Control messages' own names as the cluster has them, wherever
+ * they sit in the value: [{ id, name, color }] (cCIdentifer (sic) or cCIdentifier, cCShortName or cCName, cCColor;
+ * the kit's dtc_scanner reads them so). [] when the value holds none.
+ */
+function ccNames(v) {
+    const out = [];
+    const walk = (o, depth) => {
+        if (!o || typeof o !== 'object' || depth > 5) return;
+        if (Array.isArray(o)) { o.forEach((x) => walk(x, depth + 1)); return; }
+        const id = o.cCIdentifer !== undefined ? o.cCIdentifer : o.cCIdentifier, nm = o.cCShortName || o.cCName;
+        if (id !== undefined && id !== null && typeof nm === 'string' && nm.trim()) out.push({ id: String(id), name: nm.trim(), color: enumOf(o.cCColor) });
+        Object.keys(o).forEach((k) => walk(o[k], depth + 1));
+    };
+    walk(v, 0);
+    return out;
+}
+/** Whether a Check Control colour is the red one (1 or a name with RED / ROT), else amber. */
+function ccRed(color) { return color === 1 || (typeof color === 'string' && /RED|ROT/.test(color)); }
+
+/**
  * Vehicle.statusDayNightChangeOver.dayNightChangeOver: 'day' (TAG, 1), 'night' (NACHT, 2), null (0 KEINE_AENDERUNG
  * "no change", invalid: the caller keeps what it had).
  */
@@ -298,4 +338,5 @@ module.exports = {
     rpm, speed, engineTemps, gearbox, gearSelection, program, driveMode, engineType, tank, ambient,
     CORNERS, tyreUnit, tyreBar, tyrePressures, tyreTemps, anyCorner,
     toL100, bcAverage, bcTravel, clock, stalk, STALK_BC, bcSelection, ccEntries, ccCount, dayNight, MODE_NAMES,
+    doors, doorMask, ccNames, ccRed,
 };

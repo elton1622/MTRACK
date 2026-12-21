@@ -147,6 +147,32 @@ module.exports = {
         const n = v.uniforms.fuel.u_norm, e = Geo.gaugePoint(0, -1);
         assert.ok((e[0] - fp[0]) * n[0] + (e[1] - fp[1]) * n[1] > 0, 'the fill side is the empty side');
     },
+    'view: the message bar: a door or a message\'s name in plain letters that fit, the triangle, the mph line making room'() {
+        const P = C.PANELS.message;
+        const none = build(T0, { speed2: 'mph' });
+        assert.deepStrictEqual(none.uniforms.bg.u_msg, [0, 0, 0, 0]);
+        assert.deepStrictEqual([none.texts.msg.text, none.texts.speed2.text, none.texts.unit2.text], ['', '54', 'mph']);
+        const d = build(T0, { speed2: 'mph' }, { message: { text: 'DOOR OPEN', doors: 5, triangle: 0 } });
+        assert.deepStrictEqual(d.uniforms.bg.u_msg, [1, 5, 0, 0]);
+        assert.deepStrictEqual([d.texts.msg.text, d.texts.msg.scale, d.texts.speed2.text, d.texts.unit2.text], ['DOOR OPEN', 1, '', ''], 'the second speed makes room');
+        // the triangle alone (a message still active, its name no longer shown): no frame, the mph line stays
+        const tri = build(T0, { speed2: 'mph' }, { message: { text: '', doors: 0, triangle: 2 } });
+        assert.deepStrictEqual([tri.uniforms.bg.u_msg, tri.texts.speed2.text], [[0, 0, 2, 0], '54']);
+        // the car's own words: accents dropped, unknown letters as spaces, a long name smaller so it ends inside the frame
+        const long = build(T0, {}, { message: { text: 'Reifendruck pr\u00fcfen: \u00d6lstand \u2013 Stra\u00dfe \u4e2d gesperrt!', doors: 0, triangle: 1 } });
+        assert.strictEqual(long.texts.msg.text, 'Reifendruck prufen: Olstand Strasse gesp');
+        assert.ok(F.covers(F.lbl, long.texts.msg.text) && F.covers(F.lbl, 'DOOR OPEN') && F.covers(F.lbl, 'CHECK CONTROL MESSAGE'));
+        assert.ok(long.texts.msg.scale < 1 && long.texts.msg.scale >= 0.6);
+        assert.ok(F.width(F.lbl, long.texts.msg.text, P.cap, 0.6) * long.texts.msg.scale <= P.room + 0.5, 'inside the frame');
+        // the bar sits between the brackets\' feet, above BMW\'s bottom row, clear of BMW\'s sign and gear letter
+        const m = V.TEXT.msg.rect, SG = C.CAR.signWindow, g = C.CAR.gearWindow;
+        assert.ok(P.bottom <= C.CAR.stripY && P.top > 560, 'above BMW\'s bottom row');
+        assert.ok(P.cx - P.half > SG.cx + SG.r + 8, 'right of BMW\'s speed-limit sign');
+        assert.ok(P.cx + P.half < g.x - 8, 'left of BMW\'s gear letter');
+        assert.ok(P.iconX - 20 > P.cx - P.half && P.triX + 14 < P.cx + P.half, 'the car and the triangle inside the frame');
+        assert.ok(P.cx - P.room / 2 > P.iconX + 16 && P.cx + P.room / 2 < P.triX - 14, 'the text between the car and the triangle');
+        assert.ok(m.y >= P.top && m.y + m.h <= C.PANEL.h, 'the text layer under the frame\'s top');
+    },
     'view: no badge of M Track\'s own; the car\'s badge shows through a window nothing else covers'() {
         const bw = C.CAR.badgeWindow, v = build(T0);
         // panel places: the background works in panel coordinates and keeps the windows where BMW draws

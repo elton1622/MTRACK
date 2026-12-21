@@ -17,6 +17,9 @@ const PROVEN = {
     // TPMS: as cluster_themes (bimmer-lab) and Cockpit+ declare them; read through the getter (polled)
     statusTyrePressure: 'rs', statusTyreTemperature: 'rs', statusTargetTyrePressure: 'rs',
 };
+// app.json "signalsToTry": not yet seen to install on a car. The build on the head unit adds each only when BMW's own
+// interface generator takes it (tools/build_app.py); "signals" itself stays what 0.3.1 installed with.
+const TO_TRY = { ccList: 'rs', CentralLockingSystemAndPanelStatus: 's' };
 
 function jsFiles() { return fs.readdirSync(APP).filter((f) => /^(mt_.*|main)\.js$/.test(f) && !/^mt_font_/.test(f)); }
 
@@ -24,7 +27,7 @@ module.exports = {
     'identity: id, version, logging id, vendor'() {
         assert.strictEqual(app.id, 'markwwd_mtrack');
         assert.strictEqual(app.title, 'M Track');
-        assert.strictEqual(app.version, '0.3.2');
+        assert.strictEqual(app.version, '0.3.3');
         assert.ok(/^[A-Z0-9]{4}$/.test(app.loggingId));
         assert.strictEqual(app.vendor, 'markwwd');
         assert.strictEqual(app.autostart, true);
@@ -33,8 +36,15 @@ module.exports = {
         const fromCode = {};
         SUBSCRIPTIONS.forEach((s) => { fromCode[s[0]] = s[2].slice().sort(); });
         const fromApp = {};
-        Object.keys(app.signals).forEach((i) => { fromApp[i] = Object.keys(app.signals[i]).filter((f) => f[0] !== '_').sort(); });
+        [app.signals, app.signalsToTry].forEach((part) => Object.keys(part).forEach((i) => {
+            fromApp[i] = (fromApp[i] || []).concat(Object.keys(part[i]).filter((f) => f[0] !== '_')).sort();
+        }));
         assert.deepStrictEqual(fromApp, fromCode);
+        Object.keys(app.signalsToTry).forEach((i) => Object.keys(app.signalsToTry[i]).filter((f) => f[0] !== '_').forEach((f) => {
+            assert.strictEqual(app.signalsToTry[i][f], TO_TRY[f], f + ': to try, read-only');
+            assert.ok(!PROVEN[f] && !(app.signals[i] && app.signals[i][f]), f + ' is not in "signals" until a car installed with it');
+        }));
+        Object.keys(app.signals).forEach((i) => assert.ok(!('_unproven' in app.signals[i]), i));
         Object.keys(app.signals).forEach((i) => Object.keys(app.signals[i]).filter((f) => f[0] !== '_').forEach((f) => {
             assert.ok(PROVEN[f], 'no proven flag for ' + f);
             assert.strictEqual(app.signals[i][f], PROVEN[f], f);

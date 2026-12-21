@@ -68,7 +68,10 @@ class Engine extends EventEmitter {
         this.ccPrev = null;
         this.ccSeen = false;
         this.ccIds = null;         // ccmId -> true while active (null until the first list)
-        this.ccMsgKey = undefined; // the last newCCMessage value (a re-read of the same one is not new)
+        this.ccMsgSeen = false;    // a newCCMessage came (the first, soon after start, is the last message read back)
+        this.ccName = null;        // id -> { name, color }: the messages' names as the cluster has them
+        this.ccLast = null;        // { id, at }: the newest named message
+        this.doorState = null;     // { FL, FR, RL, RR } once the door switches came
         this.heldUntil = null;
         this.lastMode = undefined;
         this.started = 0;
@@ -218,19 +221,54 @@ class Engine extends EventEmitter {
                 if (num(n)) this.ccPrev = n;
                 break;
             }
-            // the kit reads the field again whenever its provider comes back: the same message read again is not new
+            // The kit reads the field once when it subscribes: that first value, soon after start, is the car's last
+            // message read back, not a new one. Every later one is new, the same message again too (a door opened
+            // a second time sends the same one).
             case 'newCCMessage': {
                 this.ccSeen = true;
-                let key;
-                try { key = JSON.stringify(v === undefined ? null : v); } catch (x) { key = String(v); }
-                if (key !== this.ccMsgKey) { this.ccNewAt = now; this.log.info('new Check Control message: M Track gives way'); }
-                this.ccMsgKey = key;
+                const first = !this.ccMsgSeen && now - this.started >= 0 && now - this.started < T.ccBaseMs;
+                this.ccMsgSeen = true;
+                this._ccNames(v, now);
+                if (!first) { this.ccNewAt = now; this.log.info('new Check Control message: M Track gives way'); }
+                break;
+            }
+            case 'ccList': this._ccNames(v, now); break;
+            // the doors' switches: an open door shows in the message bar; above walking pace BMW's display takes over
+            case 'CentralLockingSystemAndPanelStatus': {
+                const d = D.doors(v);
+                if (d) { this.doorState = d; t.set('doors', ['FL', 'FR', 'RL', 'RR'].filter((c) => d[c]).join(' ') || 'closed'); }
                 break;
             }
             default: break;
         }
         // a new rpm or speed while showing: draw it in the next tick (already at 30 a second)
         void polled;
+    }
+
+    /** The Check Control messages' names as the cluster has them (KombiInterface_2), kept by id; the newest named. */
+    _ccNames(v, now) {
+        const list = D.ccNames(v);
+        if (!list.length) return;
+        this.ccName = this.ccName || {};
+        list.forEach((x) => { this.ccName[x.id] = x; });
+        this.ccLast = { id: list[list.length - 1].id, at: now };
+        this.tele.set('ccText', list[list.length - 1].name.slice(0, 40));
+    }
+    /**
+     * What the message bar says: an open door (while it is open), else a Check Control message's own name for
+     * TIMING.msgShowMs after M Track came back from giving way to it; the triangle while any message is active.
+     */
+    _message(now) {
+        const mask = D.doorMask(this.doorState);
+        const active = num(this.tele.get('ccCount')) && this.tele.get('ccCount') > 0;
+        let text = '', red = false;
+        if (mask) text = 'DOOR OPEN';
+        else if (active && num(this.ccNewAt) && now - this.ccNewAt >= 0 && now - this.ccNewAt < T.ccHoldMs + T.msgShowMs) {
+            const m = this.ccLast && this.ccName && this.ccName[this.ccLast.id];
+            text = m ? m.name : 'CHECK CONTROL MESSAGE';
+            red = !!(m && D.ccRed(m.color));
+        }
+        return { text, doors: mask, triangle: active ? (red ? 2 : 1) : 0 };
     }
 
     _bcClick() {
@@ -284,6 +322,8 @@ class Engine extends EventEmitter {
         }
         const ccWaiting = !this.ccSeen && now - this.started >= 0 && now - this.started < T.ccWaitMs
             && !(num(this.ccSubAt) && (now - this.ccSubAt > T.ccReadMs || now < this.ccSubAt));
+        const sp = t.get('speed');
+        const doorMoving = D.doorMask(this.doorState) > 0 && num(sp) && sp > T.doorMovingKmh;
         const parked = this._parked();
         if (this.demo && (!parked || now - this.demo.start > T.demoMaxMs)) this.stopDemo(parked ? 'finished' : 'the car moved');
         if (this.test && !parked) { this.test = false; this.log.warn('test pattern stopped: the car moved'); }
@@ -297,6 +337,7 @@ class Engine extends EventEmitter {
             restore: this.restoreOn,
             ccActive,
             ccWaiting,
+            doorMoving,
             target: o.target,
             heldUntil: this.heldUntil,
             // a value the car marks invalid releases at once (not after the staleness timeout)
@@ -389,7 +430,7 @@ class Engine extends EventEmitter {
         return V.build({
             t, sc, cold, rpm: rpmShown, shift, mode: this.demo ? (t.mode || 'sport') : s.mode,
             bc: { page: this.pages.current(), index: this.pages.index(), count: this.pages.count() },
-            demo: !!this.demo, night, get: this.get,
+            demo: !!this.demo, night, get: this.get, message: this._message(now),
         });
     }
 
@@ -457,7 +498,7 @@ class Engine extends EventEmitter {
         const shift = this.prevLights.update(t.rpm, sc, cold, now, this.get('shiftFlash') !== false);
         const mode = this.demo ? (t.mode || 'sport') : t.mode;
         const view = V.build({ t, sc, cold, rpm: t.rpm, shift, mode, bc: { page: this.pages.current(), index: this.pages.index(), count: this.pages.count() },
-            demo: !!this.demo, night: false, get: this.get });
+            demo: !!this.demo, night: false, get: this.get, message: this._message(now) });
         return { view, t, sc, cold, rpm: t.rpm, shift, mode, get: this.get, speedText: require('./mt_format').speed(t.speed, this.get('speedCal')) };
     }
 

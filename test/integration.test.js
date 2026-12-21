@@ -113,7 +113,10 @@ module.exports = {
             assert.strictEqual(st.renderer.link, 'ready');
             assert.ok(st.renderer.features.text && st.renderer.features.values);
 
-            // a new Check Control message: hidden at once
+            // a new Check Control message (the first is the car's last one read back at start): hidden at once
+            r.src.feed('de.bmw.infotainment.KombiInterface_2', 'newCCMessage', { id: 0 });
+            await sleep(120);
+            assert.strictEqual(r.eng.status().showing, true, 'the message read back at start is not new');
             r.src.feed('de.bmw.infotainment.KombiInterface_2', 'newCCMessage', { id: 1 });
             const ccMs = await until(() => !r.eng.status().showing, 1000, 'gives way to Check Control');
             assert.strictEqual(r.eng.status().reason, 'cc');

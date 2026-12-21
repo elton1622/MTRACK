@@ -117,6 +117,7 @@ const TEXTS = [
     T('scaleUnit', 'lbl', 18, 609, 1312, 'left', 172, 0, 14),
     T('demo', 'lbl', 14, 243, 960, 'center', 300, 5, 8),
     T('unit', 'lbl', CE.unit.cap, CE.unit.baseline, CE.unit.x, 'left', 90, 0.5, 6),
+    T('msg', 'lbl', P.message.cap, P.message.baseline, P.message.cx, 'center', P.message.room + 20, 0.6, 40),
     T('speed2', 'num', CE.speed2.cap, CE.speed2.baseline, CE.speed2.x, 'center', 200, 0, 4),
     T('unit2', 'lbl', CE.unit2.cap, CE.unit2.baseline, CE.unit2.x, 'left', 70, 0.5, 4),
     T('off', 'lbl', P.off.cap, P.off.baseline, P.off.x, 'right', 80, 1.5, 4),
@@ -127,6 +128,7 @@ const TEXTS = [
 // with the layout (C.ZOOM), the bottom row keeps BMW's strip
 const GROUP = {};
 STRIP_TEXTS.forEach((t) => { GROUP[t.name] = null; });
+GROUP.msg = null;            // the message bar is a panel place, over the bottom row
 TYRE_TEXTS.concat(ENGINE_TEXTS).forEach((t) => { GROUP[t.name] = 'left'; });
 GROUP.tyreBar = 'left'; GROUP.tyreDeg = 'left';
 BC_TEXTS.concat(SETUP_TEXTS).forEach((t) => { GROUP[t.name] = 'right'; });
@@ -139,6 +141,13 @@ TEXTS.forEach((t) => {
 });
 const TEXT = {};
 TEXTS.forEach((t) => { TEXT[t.name] = t; });
+
+/** A message in the letters the label face has: accents dropped, anything else unknown as a space. */
+function plain(s) {
+    let x = String(s);
+    try { x = x.normalize('NFD').replace(/[\u0300-\u036f]/g, ''); } catch (e) { /* as it is */ }
+    return x.replace(/\u00df/g, 'ss').replace(/[^\x20-\x7e]/g, ' ').replace(/\s+/g, ' ').trim();
+}
 
 function palette(get) { return C.PALETTES[get('palette')] || C.PALETTES.track; }
 const rgba = (c, k) => [clamp(c[0] * k, 0, 1), clamp(c[1] * k, 0, 1), clamp(c[2] * k, 0, 1), 1];
@@ -303,7 +312,14 @@ function build(input) {
     TX.scaleUnit = { text: '1/min x1000', color: label };
     TX.demo = { text: input.demo ? 'DEMO' : '', color: accent };
     TX.unit = { text: 'km/h', color: unit };
-    const mph = get('speed2') === 'mph';
+    // the message bar: an open door, or a Check Control message's own name (plain letters, made to fit); the
+    // triangle while any message is active. The second speed line makes room for the bar.
+    const im = input.message || {};
+    const msgText = plain(im.text || '').slice(0, 40);
+    const msgW = F.width(F.lbl, msgText, P.message.cap, 0.6);
+    TX.msg = { text: msgText, color: value, scale: msgW > P.message.room ? Math.max(0.6, Math.floor(P.message.room / msgW * 100) / 100) : 1 };
+    U.bg.u_msg = [msgText ? 1 : 0, msgText ? (im.doors || 0) : 0, im.triangle || 0, 0];
+    const mph = get('speed2') === 'mph' && !msgText;
     TX.speed2 = { text: mph ? Fm.speed(num(t.speed) ? t.speed / 1.609344 : null, get('speedCal')) : '', color: value };
     TX.unit2 = { text: mph ? 'mph' : '', color: unit };
     TX.off = { text: hasRpm && input.rpm < 1 ? 'OFF' : '', color: label };

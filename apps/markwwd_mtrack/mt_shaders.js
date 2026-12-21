@@ -35,9 +35,10 @@ const HEAD = [
  */
 function background() {
     const W = C.WING, SU = C.PANELS.setup, ZL = G.zoomOf('left') || { k: 1, cx: 0, cy: 0 }, ZR = G.zoomOf('right') || ZL;
-    const SG = C.CAR.signWindow, LM = C.CAR.limWindow;
+    const SG = C.CAR.signWindow, LM = C.CAR.limWindow, MS = C.PANELS.message, midY = (MS.top + MS.bottom) / 2;
     const PUMP = [C.PANELS.strip.rangeX - 28, C.PANELS.strip.baseline - 23];      // the range's pump, top left
     return HEAD + `
+uniform vec4 u_msg;
 uniform vec3 u_base;
 uniform vec3 u_line;
 uniform vec4 u_gearWin;
@@ -131,6 +132,31 @@ void main() {
     float arrow = edge(max(max(${f(PUMP[0] - 11)} - pp.x, pp.x - ${f(PUMP[0] - 3)}), abs(pp.y - ${f(PUMP[1] + 16)}) - (${f(PUMP[0] - 3)} - pp.x) * 0.625));
     arrow = max(arrow, box(pp - vec2(${f(PUMP[0] - 12.5)}, ${f(PUMP[1] + 16)}), vec2(2.5, 1.5)));
     col = mix(col, vec3(0.98), arrow);
+    // The message bar (u_msg: shown, the open doors as bits 1 FL 2 FR 4 RL 8 RR, the triangle 1 amber 2 red): a frame
+    // open at the bottom between the brackets' feet, a car with its open doors, a warning triangle.
+    if (pp.y > ${f(MS.top - 2)} && pp.y < ${f(MS.bottom)} && abs(pp.x - ${f(MS.cx)}) < ${f(MS.half + 2)}) {
+        if (u_msg.x > 0.5) {
+            vec2 fq = abs(pp - vec2(${f(MS.cx)}, ${f(MS.top + 70)})) - vec2(${f(MS.half - MS.r)}, ${f(70 - MS.r)});
+            float fd = length(max(fq, vec2(0.0))) + min(max(fq.x, fq.y), 0.0) - ${f(MS.r)};
+            col = mix(col, u_line, edge(abs(fd) - 0.8) * 0.9);
+            vec2 c = (pp - vec2(${f(MS.iconX)}, ${f(midY)})) / 0.72;
+            if (u_msg.y > 0.5 && abs(c.x) < 20.0 && abs(c.y) < 23.0) {
+                if (abs(c.x) < 15.0) { uv = c + vec2(22.0, 114.0); paint = vec3(0.80, 0.83, 0.88); }
+                float front = step(c.y, 1.0), sx = sign(c.x);
+                float bit = sx < 0.0 ? mix(4.0, 1.0, front) : mix(8.0, 2.0, front);
+                vec2 h = vec2(sx * 8.5, mix(3.0, -7.0, front)), dv = vec2(sx * 7.0, 6.0);
+                vec2 pa = c - h;
+                float seg = length(pa - dv * clamp(dot(pa, dv) / dot(dv, dv), 0.0, 1.0));
+                col = mix(col, vec3(1.0, 0.62, 0.08), edge(seg - 1.5) * mod(floor(u_msg.y / bit), 2.0));
+            }
+        }
+        if (u_msg.z > 0.5) {
+            vec2 t = pp - vec2(${f(MS.triX)}, ${f(midY + 1)});
+            float td = max(t.y - 10.0, abs(t.x) * 0.866 - (t.y + 12.0) * 0.5);
+            float mark = max(edge(abs(td + 1.6) - 1.3), max(box(t - vec2(0.0, -0.5), vec2(1.3, 4.2)), box(t - vec2(0.0, 6.2), vec2(1.3, 1.3))) * step(td, -3.0));
+            col = mix(col, u_msg.z > 1.5 ? vec3(1.0, 0.20, 0.15) : vec3(1.0, 0.72, 0.10), mark * step(td, 0.6));
+        }
+    }
     col = mix(col, paint, texture2D(u_panel, uv / vec2(192.0, 256.0)).r);
     // BMW's gear letter, the car's own badge, BMW's AUTO H and (P) show through (M Track draws none of them)
     float a = win(pp, u_gearWin, 0.0) * win(pp, u_badgeWin, u_fade.y) * win(pp, u_holdWin, u_fade.z) * win(pp, u_parkWin, u_fade.w);

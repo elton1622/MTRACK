@@ -18,6 +18,11 @@ it should, and never shows numbers it does not have.
 - **Diagnostics → Car signals** reads the head unit's list of interfaces and, while its list is open, the car's
   speed-limit and limiter signals the build found there: getters and notifications only. It writes nothing to the car
   and calls no method.
+- **The message bar is M Track's own notice, never a replacement.** BMW's Check Control pop-up always comes first: M
+  Track gives way to it. The bar (an open door; afterwards the message's name; a triangle while a message is active)
+  only says what the car's own signals say, and shows nothing when they are missing. The door switches are read only
+  where the build on the head unit could add them (Diagnostics says so); without them an open door is not shown by M
+  Track, as before 0.3.3. BMW's telltales stay above everything.
 - **Nothing is written to the car.** Every signal is a read-only subscription or getter. There is no coding, no
   UDS (diagnostic) request, and no change to firmware or to other apps' configuration.
 
@@ -36,7 +41,8 @@ the conditions all hold again, it waits 1 s before showing.
 | cluster-render is not available | no service, or one without text layers (cluster-render < 0.9.0) | no |
 | The cluster refused part of the theme | an effect layer or asset in `error` (a shader the KOMBI did not compile, memory full) | no |
 | BMW display restored | Home → BMW display now, until Resume or the next driving-mode change | it is the switch |
-| A Check Control message | each new message (`newCCMessage`, or an entry of `basicList` that becomes active: `activeState` AKTIV) gives way for 15 s; setting *While any is active* gives way as long as any entry is active (until the car reports it INAKTIV) | strict option only |
+| A Check Control message | each new message (`newCCMessage`, the same message again too; only the first value after the app's start is the last message read back; or an entry of `basicList` that becomes active: `activeState` AKTIV) gives way for 15 s; setting *While any is active* gives way as long as any entry is active (until the car reports it INAKTIV) | strict option only |
+| A door is open while moving | a door switch reads open and the speed is above 5 km/h: BMW's display, until the door is closed | no |
 | Waiting for the Check Control signal | at start, until the Check Control list has come (at most 10 s, or 1.5 s after its interface subscribed) | no |
 | The cluster is showing a warning / BMW is using the cluster panel | the panel is locked, or parked behind BMW's content; M Track then waits 10 s before asking again | no |
 | No current vehicle speed | no valid `statusCarSpeed2` for 1 s (0.5 to 3 s; no saved value can go outside these bounds), or at once when the car marks it invalid | the time only |

@@ -111,9 +111,9 @@ Update, remove and recovery are covered in [docs/INSTALL.md](docs/INSTALL.md).
 
 ```sh
 npm install && npx playwright install chromium   # Playwright, for screenshots only
-npm test                                         # 101 unit and integration tests (also on Node 8.16.2)
+npm test                                         # 107 unit and integration tests (also on Node 8.16.2)
 npm run emu                                      # cluster http://localhost:8090, centre screen http://localhost:8077
-npm run shots                                    # 36 scenarios with expected decisions, screenshots/
+npm run shots                                    # 39 scenarios with expected decisions, screenshots/
 npm run build                                    # the Store's build, locally (inspection only: a placeholder SDK)
 ```
 
@@ -125,7 +125,7 @@ npm run build                                    # the Store's build, locally (i
 | [`kit`](kit) | the MGU App Kit (MIT), vendored unmodified ([kit/NOTICE.md](kit/NOTICE.md)) |
 | [`tools`](tools) | `build_app.py` (the Store's build entry), `bake_font.py` (glyph atlases), `make_icon.py` (the icon), font sources |
 | [`docs`](docs) | research, BC menu, safety, verification, install, emulator, architecture |
-| `mgu-repo.json` | how the Store builds the app (repo tree, `tools/build_app.py`, which runs the kit's `build.py`) |
+| `mgu-repo.json` | how the Store builds the app (repo tree, `tools/build_app.py`, which settles the car's signals on the head unit and runs the kit's `build.py`) |
 
 The head unit builds the app with its own BMW SDK. No BMW code is in this repository, and nothing deploys to a
 car automatically.

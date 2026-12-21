@@ -115,6 +115,26 @@ module.exports = {
         assert.strictEqual(D.dayNight({ dayNightChangeOver: 'KEINE_AENDERUNG' }), null);   // no change: kept by the engine
         assert.strictEqual(D.dayNight({}), null);
     },
+    'doors and the Check Control messages\' names as the car sends them'() {
+        const closed = { statusDoorSwitchDRD: 'TUERKONTAKT_GESCHLOSSEN', statusDoorSwitchPSD: 0, statusDoorSwitchDRDR: 'TUERKONTAKT_GESCHLOSSEN', statusDoorSwitchPSDR: 0 };
+        assert.deepStrictEqual(D.doors(closed), { FL: false, FR: false, RL: false, RR: false });
+        assert.strictEqual(D.doorMask(D.doors(closed)), 0);
+        const open = D.doors(Object.assign({}, closed, { statusDoorSwitchDRD: 'TUERKONTAKT_OFFEN', statusDoorSwitchPSDR: 1 }));
+        assert.deepStrictEqual(open, { FL: true, FR: false, RL: false, RR: true });
+        assert.strictEqual(D.doorMask(open), 1 + 8);
+        assert.strictEqual(D.doorMask(D.doors({ statusDoorSwitchPSD: 'OFFEN', statusDoorSwitchDRDR: 'OPEN' })), 2 + 4);
+        assert.strictEqual(D.doors({ somethingElse: 1 }), null);          // no switch in it: nothing known, nothing shown
+        assert.strictEqual(D.doors(null), null);
+        assert.strictEqual(D.doorMask(null), 0);
+        // KombiInterface_2: the names sit under cCIdentifer (sic) or cCIdentifier, cCShortName or cCName, wherever
+        assert.deepStrictEqual(D.ccNames({ list: [{ cCIdentifer: 41, cCShortName: ' Tyre pressure ', cCColor: 'YELLOW' }, { cCIdentifier: 7, cCName: 'Oil', cCColor: 1 }] }),
+            [{ id: '41', name: 'Tyre pressure', color: 'YELLOW' }, { id: '7', name: 'Oil', color: 1 }]);
+        assert.deepStrictEqual(D.ccNames({ cCIdentifer: 3, cCShortName: 'x' }), [{ id: '3', name: 'x', color: undefined }]);
+        assert.deepStrictEqual(D.ccNames({ cCIdentifer: 3, cCShortName: '  ' }), []);
+        assert.deepStrictEqual(D.ccNames([]), []);
+        assert.deepStrictEqual(D.ccNames('x'), []);
+        assert.ok(D.ccRed('RED') && D.ccRed(1) && D.ccRed('CC_ROT') && !D.ccRed('YELLOW') && !D.ccRed(undefined) && !D.ccRed(2));
+    },
     'the car-signal finder: speed-limit and limiter names from the unit\'s interface list, nothing else'() {
         const P = require(A + 'mt_probe'), fs = require('fs'), os = require('os'), path = require('path');
         const f = path.join(os.tmpdir(), 'mt-cat-' + process.pid + '.json');
@@ -197,6 +217,79 @@ module.exports = {
             Object.keys(e).forEach((k) => { if (k[0] !== '_') assert.ok(/^(r|s|rs)$/.test(e[k]), i + '.' + k + ' read-only'); });
             assert.ok(!e._methods, 'no methods');
         });
+    },
+    'the build adds a signal only when BMW\'s interface generator took it in a trial that can be trusted; else the app asks for what 0.3.1 did'() {
+        const cp = require('child_process'), fs = require('fs'), os = require('os'), path = require('path');
+        if (cp.spawnSync('python3', ['--version']).error) return;       // no Python here (the car's test run): the PC covers it
+        const app = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'apps', 'markwwd_mtrack', 'app.json'), 'utf8'));
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mt-prep-'));
+        // the unit's interface list: everything the app names, and the car's speed-limit interfaces
+        const db = { interfaces: {}, instanceIDs: {} };
+        [app.signals, app.signalsToTry].forEach((part) => Object.keys(part).forEach((i) => {
+            db.interfaces[i] = db.interfaces[i] || { fields: {} };
+            Object.keys(part[i]).filter((f) => f[0] !== '_').forEach((f) => { db.interfaces[i].fields[f] = { getter: 1, notifier: 1 }; });
+            db.instanceIDs[i] = { 1: 1 };
+        }));
+        const TSD = 'de.bmw.dass.driverassistanceapplications.TrafficSignDisplayControl', FAS = 'de.bmw.infotainment.fasus.FASuS', CCP = 'de.bmw.infotainment.navigation.adasng.CCP';
+        db.interfaces[TSD] = { fields: { displaySpeedLimit: { getter: 1, notifier: 1 } } };
+        db.interfaces[FAS] = { fields: { statusNextSpeedLimitRecognition: { getter: 1, notifier: 1 }, statusSLITextMessage: { notifier: 1 } } };
+        db.interfaces[CCP] = { events: [{ name: 'effectiveSpeedLimit' }] };
+        db.instanceIDs[TSD] = { 1: 1 }; db.instanceIDs[FAS] = { 1: 1 }; db.instanceIDs[CCP] = { Main_Instance: 7 };
+        const cat = path.join(dir, 'catalog.json'), gen = path.join(dir, 'gen.js');
+        fs.writeFileSync(cat, JSON.stringify(db));
+        // a stand-in for BMW's generator: refuses a manifest that names what FAKE_REFUSE matches; FAKE_DOWN: cannot run
+        fs.writeFileSync(gen, 'const fs = require("fs"); const a = process.argv.slice(2);\n'
+            + 'if (process.env.FAKE_DOWN) { console.error("Error: IFConfigGenerator not found"); process.exit(1); }\n'
+            + 'if (process.env.FAKE_REFUSE && new RegExp(process.env.FAKE_REFUSE).test(fs.readFileSync(a[1], "utf8"))) { console.error("TypeError: Cannot read property \'id\' of undefined\\n    at generate"); process.exit(1); }\n'
+            + 'fs.mkdirSync(a[3]); console.log("generated");\n');
+        const DOORS = 'de.bmw.body.DoorsWindowsRoofMirrors', KI2 = 'de.bmw.infotainment.KombiInterface_2';
+        const run = (env) => {
+            const adir = fs.mkdtempSync(path.join(dir, 'app-'));
+            fs.writeFileSync(path.join(adir, 'app.json'), JSON.stringify(app, null, 2));
+            const r = cp.spawnSync('python3', [path.join(__dirname, '..', 'tools', 'build_app.py'), '--prepare', adir],
+                { encoding: 'utf8', env: Object.assign({}, process.env, { MTRACK_PROBE_CATALOG: cat, MTRACK_DRYRUN: gen }, env) });
+            assert.strictEqual(r.status, 0, r.stderr);
+            const mod = path.join(adir, 'mt_probe_targets.js');
+            delete require.cache[require.resolve(mod)];
+            return { out: JSON.parse(r.stdout), signals: JSON.parse(fs.readFileSync(path.join(adir, 'app.json'), 'utf8')).signals, targets: require(mod) };
+        };
+        const readOnly = (signals) => Object.keys(signals).filter((i) => !app.signals[i]).forEach((i) => {
+            assert.ok(signals[i]._optional, i + ' optional');
+            Object.keys(signals[i]).forEach((k) => { if (k[0] !== '_') assert.ok(/^(r|s|rs)$/.test(signals[i][k]), i + '.' + k); });
+            assert.ok(!signals[i]._methods && !('_unproven' in signals[i]));
+        });
+        try {
+            // BMW's generator refuses one of the car's interfaces (as the app manager refused 0.3.2): that one is left out and named
+            const b = run({ FAKE_REFUSE: 'adasng\\.CCP' });
+            assert.deepStrictEqual(Object.keys(b.signals).filter((i) => !app.signals[i]).sort(), [DOORS, TSD, FAS].sort());
+            assert.strictEqual(b.signals[KI2].ccList, 'rs');
+            assert.deepStrictEqual(b.signals[DOORS], { CentralLockingSystemAndPanelStatus: 's', _optional: 'an open door in the message bar' });
+            readOnly(b.signals);
+            assert.deepStrictEqual(b.targets.map((t) => t.iface), [TSD, FAS]);
+            assert.deepStrictEqual(b.targets.added, [KI2 + '.ccList', DOORS]);
+            assert.deepStrictEqual(b.targets.rejected.map((x) => x.what), [CCP]);
+            assert.ok(/Cannot read property/.test(b.targets.rejected[0].why) && /^tried on this unit: \d+ runs/.test(b.targets.trial));
+            // one member of an interface, and the doors, refused: the rest of that interface stays
+            const c = run({ FAKE_REFUSE: 'statusSLITextMessage|DoorsWindowsRoofMirrors' });
+            assert.deepStrictEqual(c.signals[FAS], { statusNextSpeedLimitRecognition: 'rs', _instances: '1', _optional: c.signals[FAS]._optional });
+            assert.ok(!c.signals[DOORS] && c.signals[KI2].ccList === 'rs' && c.signals[CCP]._broadcasts[0] === 'effectiveSpeedLimit');
+            assert.deepStrictEqual(c.targets.rejected.map((x) => x.what).sort(), [DOORS, FAS + '.statusSLITextMessage'].sort());
+            // a trial that takes everything the app manager refused cannot be trusted; one that cannot run tells nothing:
+            // the app then asks for exactly what 0.3.1 installed with
+            [run({}), run({ FAKE_DOWN: '1' })].forEach((a, i) => {
+                assert.deepStrictEqual(a.signals, app.signals, 'signals untouched (' + i + ')');
+                assert.deepStrictEqual([a.targets.length, a.targets.added, a.out.added], [0, [], 0]);
+                assert.ok((i ? /^no trial on this unit/ : /not trusted, nothing added/).test(a.targets.trial), a.targets.trial);
+                assert.strictEqual(a.targets.rejected.length, 5, 'each candidate named as not tried');
+            });
+            // without the unit's interface list (a PC): nothing is touched
+            const pc = cp.spawnSync('python3', [path.join(__dirname, '..', 'tools', 'build_app.py'), '--prepare', dir],
+                { encoding: 'utf8', env: Object.assign({}, process.env, { MTRACK_PROBE_CATALOG: path.join(dir, 'none.json') }) });
+            assert.strictEqual(pc.stdout.trim(), 'null');
+        } finally {
+            const rm = (d) => { fs.readdirSync(d).forEach((f) => { const x = path.join(d, f); if (fs.statSync(x).isDirectory()) rm(x); else fs.unlinkSync(x); }); fs.rmdirSync(d); };
+            rm(dir);
+        }
     },
     'scale: diesel defaults are consistent'() {
         const sc = R.resolveScale(settings({}), 'diesel');

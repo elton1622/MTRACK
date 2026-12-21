@@ -31,7 +31,7 @@ const reset = [{ action: 'fault', value: 'stock', on: false }, { action: 'fault'
     { action: 'scenario', value: 'drive' }, { action: 'at', value: 20 }, app({ do: 'stopDemo' }), app({ do: 'untest' }), app({ do: 'resume' }),
     app({ do: 'set', key: 'bcMode', value: 'mtrack' }), app({ do: 'set', key: 'enabled', value: true }), app({ do: 'set', key: 'shiftFlash', value: true }),
     { action: 'tyreLow', value: false }, app({ do: 'set', key: 'leftBlock', value: 'tyres' }),
-    { action: 'noSign', value: false }, app({ do: 'set', key: 'carLim', value: false })];
+    { action: 'noSign', value: false }, app({ do: 'set', key: 'carLim', value: false }), { action: 'door', value: false }];
 
 // Return to the drive overview even if the previous scenario advanced the BC page.
 const otherPages = ['trip', 'range', 'dist', 'temps'];
@@ -50,6 +50,8 @@ const SCENARIOS = [
     ['sport-individual', [{ action: 'mode', value: 3 }, { action: 'at', value: 26.3 }, wait(2400)], { showing: true }, '23-sport-individual.png', 'SPORT INDIVIDUAL: the overview\'s long first line drawn smaller, inside the wing; BMW\'s speed-limit sign through its round window beside the left bracket'],
     ['no-sign', [{ action: 'noSign', value: true }, { action: 'at', value: 26.3 }, wait(2200)], { showing: true }, '24-no-sign.png', 'BMW recognizes no speed limit: the sign\'s window shows a short stroke of BMW\'s bottom line'],
     ['lim-assist', [app({ do: 'set', key: 'carLim', value: true }), { action: 'at', value: 26.3 }, wait(2400)], { showing: true }, '25-lim-assist.png', 'Setting "BMW\'s LIM ASSIST" on: its window in the tyre block (BMW\'s dial face shows grey around the symbol), the block\'s car and cross gone'],
+    ['door-open', [{ action: 'scenario', value: 'parked' }, wait(1200), { action: 'door', value: true }, wait(2000)], { showing: true }, '26-door-open.png', 'Parked, the driver\'s door open: the message bar between the brackets\' feet, the car with its open door'],
+    ['door-open-moving', [{ action: 'door', value: true }, { action: 'at', value: 26.3 }, wait(2200)], { showing: false, reason: 'door' }, null, 'A door open while moving: BMW\'s own display'],
     ['cold-engine', [{ action: 'cold', value: true }, { action: 'at', value: 26.3 }, wait(2500)], { showing: true }, '05-cold-engine.png', 'Cold engine (oil 32 °C): the brackets hatched amber past the cold limit; the shift point follows it'],
     ['bc-page-range', [{ action: 'bc' }, wait(1100), { action: 'bc' }, wait(1200)], { showing: true }, '06-bc-page-range.png', 'BC button pressed twice (read-only from the stalk signal): the M Track BC panel moves to RANGE'],
     ['bc-page-temps', [{ action: 'bc' }, wait(1100), { action: 'bc' }, wait(1100), { action: 'bc' }, wait(1100), { action: 'bc' }, wait(1200)], { showing: true }, '07-bc-page-temps.png', 'BC button pressed four times: TEMPERATURES'],
@@ -74,6 +76,7 @@ const SCENARIOS = [
     ['test-pattern', [{ action: 'scenario', value: 'parked' }, wait(1500), app({ do: 'test' }), wait(2500)], { showing: true }, '17-test-pattern.png', 'Parked test pattern: grid, hood line (X3 measurement), BMW strip, gear window, seat-belt light'],
     ['watchdog-fade', [{ action: 'scenario', value: 'parked' }, wait(2500), app({ do: 'watchdog' }), wait(3700)], { showing: true }, '18-watchdog-fade.png', 'Diagnostics > Watchdog test, parked: re-arming paused, so a KOMBI that plays renderer animations fades the theme out (the app still decides to show)'],
     ['check-control', [{ action: 'cc' }, wait(1200)], { showing: false, reason: 'cc' }, '11-check-control.png', 'A new Check Control message: M Track hides at once, the KOMBI\'s pop-up (drawn under the panel) shows'],
+    ['check-control-after', [{ action: 'cc' }, wait(17800)], { showing: true }, '27-check-control-after.png', 'After giving way for 15 s: M Track is back with the message\'s own name in the bar and the warning triangle (the triangle stays while the message is active)'],
 ];
 
 function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }

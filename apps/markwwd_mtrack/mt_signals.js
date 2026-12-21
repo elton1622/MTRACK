@@ -20,20 +20,25 @@ const C = require('./mt_config');
 
 const CC_IFACE = 'de.bmw.infotainment.checkcontrol.CheckControlMaster';
 
-/** [interface, instance, [fields]]: must match app.json "signals" (test/app_manifest.test.js checks it). */
+/**
+ * [interface, instance, [fields]]: must match app.json "signals" and "signalsToTry" (test/app_manifest.test.js checks
+ * it). What "signalsToTry" names is in the app's interface configs only where the build's trial on the head unit took
+ * it (tools/build_app.py): a field the configs lack is not subscribed.
+ */
 const SUBSCRIPTIONS = [
     ['de.bmw.infotainment.vehicle.Vehicle2', '1', ['statusCarSpeed2', 'statusVehiclePartType']],
     ['de.bmw.infotainment.vehicle.CDS', '1', ['statusEngineSpeed2', 'statusEngineTemperature']],
     ['de.bmw.infrastructure.VehicleInformation', '1', ['statusGearboxDrive', 'DataPowerTrain2']],
     ['de.bmw.infotainment.drivingexcitement.FES', '1', ['statusFESVehicleDynamicSwitchHMI']],
     [CC_IFACE, '1', ['basicList']],
-    ['de.bmw.infotainment.KombiInterface_2', '1', ['newCCMessage']],
+    ['de.bmw.infotainment.KombiInterface_2', '1', ['newCCMessage', 'ccList']],
     ['de.bmw.infotainment.KombiIF', '1', ['statusRangeTankStatus', 'statusBordcomputerAverage', 'statusBordcomputerTravelData', 'statusShowTimeDate', 'statusKombiSelection']],
     ['de.bmw.infrastructure.EnvironmentalInformation', '1', ['ExteriorTemperature']],
     ['de.bmw.body.Light', '1', ['IndicatorSteeringColumn']],
     ['de.bmw.infotainment.vehicle.Vehicle', '1', ['statusDayNightChangeOver']],
     ['de.bmw.infotainment.misc.MDrive', '1', ['dataDisplayGearbox']],
     ['de.bmw.infotainment.vehicle.TPMS', '1', ['statusTyrePressure', 'statusTyreTemperature', 'statusTargetTyrePressure']],
+    ['de.bmw.body.DoorsWindowsRoofMirrors', '1', ['CentralLockingSystemAndPanelStatus']],
 ];
 /**
  * Fields polled through their getter: speed and rpm when no notification came for a while; the tyres every
@@ -63,7 +68,9 @@ class Signals {
         for (let i = 0; i < SUBSCRIPTIONS.length && !this.stopped; i++) {
             const s = SUBSCRIPTIONS[i], iface = s[0];
             const handlers = {};
-            s[2].forEach((field) => {
+            const fields = this._inConfig(iface, s[2]);
+            if (!fields.length) { this.st[iface] = 'not in this build'; continue; }
+            fields.forEach((field) => {
                 handlers[field] = this.guard('signal ' + field, (v) => { this._heard(iface, field); this.onSignal(iface, field, v); });
             });
             this.st[iface] = 'waiting';
@@ -77,6 +84,14 @@ class Signals {
             }
         }
         this.log.info('signals: ' + Object.keys(this.st).map((k) => k.split('.').pop() + ' ' + this.st[k]).join(', '));
+    }
+    /** The fields the app's own config of an interface has (the kit's loadConfig); all of them when that cannot be told. */
+    _inConfig(iface, fields) {
+        if (typeof this.source.loadConfig !== 'function') return fields;
+        let known;
+        try { known = this.source.loadConfig(iface).fields; } catch (e) { return fields; }        // no config: watch says why
+        if (!known || typeof known !== 'object') return fields;
+        return fields.filter((f) => known[f]);
     }
     /**
      * A value came by itself: the provider answers again, so a back-off its getter's failures started ends now (else a

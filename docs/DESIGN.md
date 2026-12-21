@@ -170,6 +170,23 @@ M Track's layout, outside the right wing; a test keeps every M Track layer off i
 - **A long name.** The wing bows inward above and below its middle, so the overview's top line has the least room
   (`SETUP_ROOM`); a string wider than its room is scaled down to fit `PANELS.setup.inside` px inside the contour.
 
+## The message bar (0.3.3)
+
+On the M cluster a door or a Check Control message shows in a bar between the brackets' feet, above the bottom row,
+with a warning triangle at its right. BMW's own cluster draws its door picture under the panel, where M Track covers
+it, so M Track draws the bar itself (`PANELS.message`):
+
+- a rounded frame (r 14) open at the bottom, x 722-1198, top y 612, ending at y 656 above the bottom row: right of
+  BMW's speed-limit sign (its window ends at x 582), left of BMW's gear letter (x 1380), between the brackets' "0"s;
+- the text on the label face, centred at x 960, baseline 642, at most 330 px wide (a longer name is drawn smaller,
+  down to 60 %; past 40 letters it is cut). The car's own names are made plain first: accents dropped, ß as ss,
+  anything the face lacks as a space;
+- at the left (x 752) the small car from the panel art at 72 %, with a short amber stroke at each open door;
+- at the right (x 1168) the warning triangle, amber or red, while any Check Control message is active. The triangle
+  shows without the frame once the name's 20 s are over.
+
+The second speed line (mph) is not drawn while the bar's text shows: they share the place.
+
 ## Corrections (0.2.1)
 
 - **The badge window's defaults.** 0.2.0 moved `CAR.badgeWindow` to the measured place but left the settings'

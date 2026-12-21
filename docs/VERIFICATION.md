@@ -1,7 +1,7 @@
 # What is verified, and the parked car test
 
 M Track 0.1.0 and 0.1.2 ran on the car: the centre screen worked, the cluster did not show (the causes, fixed in 0.1.1 and
-0.1.3, are in CHANGELOG.md). 0.1.3 and 0.1.4 show on the G21 (December 20). 0.3.0 and 0.3.1 ran on the G21 (December 20 and 21). **0.3.2 (the car's speed-limit signals, found at build and read live in Diagnostics) has not run on a car yet.** Everything below marked *emulator* was tested on a computer with the
+0.1.3, are in CHANGELOG.md). 0.1.3 and 0.1.4 show on the G21 (December 20). 0.3.0 and 0.3.1 ran on the G21 (December 20 and 21). 0.3.2 did not install on the G21 (December 21): BMW's app manager refused the speed-limit signals its build added, and the Store kept 0.3.1. **0.3.3 (each signal tried against BMW's interface generator at build; an open door and Check Control messages in a message bar) has not run on a car yet.** Everything below marked *emulator* was tested on a computer with the
 app built exactly as the Store builds it, running on Node 8.16.2 (the head unit's version) in the MGU App Kit's
 stub head unit, against a stand-in for cluster-render and simulated signals. Everything marked *car* still needs
 the parked test below.
@@ -11,13 +11,15 @@ the parked test below.
 | Area | Emulator / tests | Needs the car |
 |---|---|---|
 | Package build (kit `build.py`, RHMI screens, manifest, signals) | built and parsed; flags match those other installed apps use | the Store's build on the head unit with its own oap-sdk; installation; the tile |
-| Node 8 compatibility | every app file compiled and the whole app run on Node 8.16.2; 101 automated tests on 8.16.2 and 22 | — |
-| cluster-render messages (assets, fonts, effect and text layers, uniforms, values, links, animations) | exact message stream checked against the protocol, layer and asset limits, field ranges, refs and frames as the real service checks them, pixel memory (about 1.35 MB of assets of 16 MB; 51 layers of 64, 52 with the test pattern) | the real service accepting every message (0.9.0+) |
+| Node 8 compatibility | every app file compiled and the whole app run on Node 8.16.2; 107 automated tests on 8.16.2 and 22 | — |
+| cluster-render messages (assets, fonts, effect and text layers, uniforms, values, links, animations) | exact message stream checked against the protocol, layer and asset limits, field ranges, refs and frames as the real service checks them, pixel memory (about 1.35 MB of assets of 16 MB; 52 layers of 64, 53 with the test pattern) | the real service accepting every message (0.9.0+) |
 | Shaders (GLSL ES 1.00) | compiled and drawn in WebGL 1; budgets inside the KOMBI marks (≤ 2 texture reads, ≤ 22 uniform vectors, small fixed loops, under 4,000 tokens) | the KOMBI's GPU compiling them, frame rate, no restarts (cluster-render's loss guard would quarantine) |
 | Text layers (distance-field fonts) | laid out as the service does, drawn in WebGL | the service's own SDF text shader on the KOMBI |
 | Geometry: 1920 × 720, hood line, BMW gear window, seat-belt light | every layer checked against the X3 measurements; test pattern | **the G21's real visible area** (photograph the test pattern) and where BMW's gear letter really sits |
 | Telltales above the theme | stand-in drawing only | that BMW's warning lights show over M Track |
 | Check Control pop-ups | M Track hides at once on a new message (15 s); `basicList` entries `{ ccmId, activeState }` as BMW's own apps read them | the signal (`CheckControlMaster.basicList`, `KombiInterface_2.newCCMessage`) on this car |
+| The app installs (0.3.3) | the build's trial with a stand-in for BMW's generator: one that refuses an interface (that one is left out and named), one that takes everything or cannot run (nothing added: the manifest is the one 0.3.1 builds on the same unit, compared whole) | **that it installs**; what Diagnostics → Car signals says the trial did |
+| An open door, a message's name | the door switches and `ccList` as other apps read them: the bar, the car with its doors, giving way above 5 km/h; a name's letters made plain and made to fit | that this unit's build takes `DoorsWindowsRoofMirrors` and `ccList`, their values on this car, and where BMW's own door picture is |
 | KOMBI warning lock, BMW taking the panel | M Track hides and backs off | the target states the real service reports |
 | Speed / rpm loss | released within 1 s / 1.5 s, at once when marked invalid; getters polled (the emulator sends them only on change) | the car's notification rate and getters |
 | Driving modes (FES) | ECO PRO, COMFORT, SPORT, SPORT INDIVIDUAL, SPORT+, ADAPTIVE mapped; defaults as specified | the values a G21 320d sends for each mode |
@@ -72,6 +74,16 @@ the cluster with a phone. Write down what Diagnostics says at each step.
 
 Only after all of this works parked, try a short drive in SPORT on an empty road, with a passenger watching
 the cluster. Never change settings while driving.
+
+## After installing 0.3.3
+
+- **Diagnostics → Car signals**, first page: photograph the green `Build:` and `Added:` lines and every amber
+  `left out:` line. They say whether BMW's interface generator could be run on this head unit and what it refused.
+- **A door, parked** (M Track showing, engine running or ignition on, in P): open the driver's door. The bar DOOR OPEN
+  with the car and its door should show between the brackets' feet; Diagnostics' `doors` row reads `FL`. Try each
+  door. If nothing shows, photograph Diagnostics (the `doors` row and the Car signals page).
+- **A Check Control message** (for example the washer fluid or a tyre pressure reset): BMW's pop-up first; when M
+  Track is back, the message's name in the bar and the triangle.
 
 ## The speed-limit sign and LIM ASSIST (0.3.1)
 

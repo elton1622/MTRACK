@@ -150,6 +150,9 @@ const PANELS = {
     // right: the odometer over a hairline, the BC page's two title lines, two rows
     bc: { odo: { x: 1396, baseline: 294 }, rule: [1393, 1698, 312], title: { x: 1465, rows: [356, 396] }, labelX: 1465, valueX: 1520, rows: [450, 501],
         labelCap: 12, valueCap: 24, unitCap: 15, titleCap: 16 },
+    // the message bar between the brackets' feet, over the bottom row (panel px, not zoomed): a frame open at the
+    // bottom, a car with its open doors at its left end, the message, a warning triangle at its right end
+    message: { cx: 960, half: 238, top: 612, bottom: 656, r: 14, baseline: 642, cap: 17, room: 330, iconX: 752, triX: 1168 },
     // right, the drive overview: four rows of an icon, a line of text and slanted level bars, inside the right wing
     // `inside`: how far a line's end stays inside the wing's contour (a longer string is drawn smaller)
     setup: { x: 1474, iconX: 1433, top: 231, rowH: 60, barY: 54, pitch: 78, bar: 72, barH: 4.4, rows: [268, 328, 388, 448], inside: 12 },
@@ -191,6 +194,9 @@ const TIMING = {
     tyrePollMs: 10000,        // and for the tyres this often
     pollBackoffMs: 2000,
     ccHoldMs: 15000,         // a new Check Control message: M Track gives way this long
+    ccBaseMs: 10000,         // the first newCCMessage this soon after start is the car's last one read back, not a new one
+    msgShowMs: 20000,        // then its name shows in the message bar this long; after that the triangle alone
+    doorMovingKmh: 5,        // a door open above this speed: BMW's own display
     ccWaitMs: 10000,         // at start, wait at most this long for the Check Control list
     ccReadMs: 1500,          // ... or this long after its interface subscribed (an empty list may never come)
     heldBackoffMs: 10000,    // BMW took the panel: ask again after this
