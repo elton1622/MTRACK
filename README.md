@@ -38,17 +38,13 @@ from photos of the real cluster ([docs/DESIGN.md](docs/DESIGN.md)) and redrawn b
   (on a G21 with the M Sport cluster, its M mark), as it does for BMW's gear letter. Position and on/off in Appearance.
 - **BMW's AUTO H and parking brake** at the top right, through a second window: the car's own indicators.
 
-### G21 Touring door graphic
+### Door notice
 
-![M Track with the front left door open](screenshots/29-g21-front.png)
+Choose **Diagnostics → While a door is open → BMW car + M Track notice** to keep BMW's car and show the
+[English “Door open.” notice](screenshots/29-door-notice.png) below it. The screenshot uses the emulator's
+stand-in for the car. The default **BMW's door picture** keeps BMW's localized notice.
 
-While parked, choose **Diagnostics → While a door is open → G21 Touring graphic**. The silver Touring shows
-the open door in red, with a matching overhead icon and the speed above. [See the rear right view](screenshots/30-g21-rear.png).
-The artwork assumes left-hand drive. It needs the optional door switches. BMW keeps priority for warnings,
-more than one open door and speeds above 5 km/h with a door open.
-
-**BMW's door picture** remains the default. Use it for BMW's localized message and rear seat-belt overview.
-The custom illustration does not reproduce those elements. Test on a parked car first.
+While parked, check that only one notice is visible, the seat-belt overview is clear and the icon matches each open door.
 
 ### Engine off, in P
 
@@ -123,7 +119,7 @@ Update, remove and recovery are covered in [docs/INSTALL.md](docs/INSTALL.md).
 
 ```sh
 npm install && npx playwright install chromium   # Playwright, for screenshots only
-npm test                                         # unit and integration tests
+npm test                                         # 114 unit and integration tests (also on Node 8.16.2)
 npm run emu                                      # cluster http://localhost:8090, centre screen http://localhost:8077
 npm run shots                                    # 41 scenarios with expected decisions, screenshots/
 npm run build                                    # the Store's build, locally (inspection only: a placeholder SDK)

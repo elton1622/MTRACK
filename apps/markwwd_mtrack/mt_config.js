@@ -165,13 +165,13 @@ const PANELS = {
     // quarter circle (`r`) and fading; the warning triangle above the line's right end; under the line, in the bottom
     // row in place of the mode, the car with its open doors (`icon`, the panel art's 28 x 54 car) and the message
     message: { cx: 960, half: 248, y: 629, r: 13, baseline: 683, cap: 20, room: 340, icon: [756, 681], tri: [1187, 600], triK: 1.35 },
+    // The G21 notice fits just inside the two "0"s. Reserve the right end for the warning triangle.
+    doorNotice: { top: 588, cx: 936, half: 238, lip: 598, icon: [739, 652], baseline: 664, tri: [1199, 618], text: 'Door open.' },
     // M Track's own speed-limit sign where the M cluster has it: on the left wing's bottom edge, its centre just above
     // the contour (panel px; the wing's bottom edge is at y 575 at this size). `ring`: the red ring's inner and outer
     // radius as parts of r
     limit: { cx: 341, cy: 571, r: 40, ring: [0.70, 0.95], cap: 24, cap3: 19 },
-    // G21 atlas frame in panel pixels, centred between the rev brackets. The reflection fades below it.
-    doorCar: { x: 740, y: 282, w: 440, h: 220 },
-    // The small speed above either door picture.
+    // the speed while BMW's door picture has the middle: small, above it (as BMW's own readout is, beside it)
     doorSpeed: { x: 960, baseline: 240, cap: 40, unitCap: 17, gap: 12 },
     // right, the drive overview: four rows of an icon, a line of text and slanted level bars, inside the right wing
     // `inside`: how far a line's end stays inside the wing's contour (a longer string is drawn smaller)

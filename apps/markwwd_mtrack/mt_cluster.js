@@ -184,10 +184,6 @@ class ClusterOut extends EventEmitter {
         const panel = S.panelSheet();
         const art = add('panel', cr.asset({ target, format: 'r8', w: panel.w, h: panel.h, sampling: 'bilinear' }));
         cr.pixels(art, null, panel.data);
-        // One texture for all four doors. Changes of side or row only update u_msg.
-        const dc = C.PANELS.doorCar;
-        const doors = add('doors', cr.asset({ target, format: 'rgba8', w: dc.w, h: 3 * dc.h, sampling: 'bilinear' }));
-        cr.pixels(doors, null, require('./mt_door_art').pixels());
         // sheets (filled by sheets())
         V.EFFECTS.forEach((e) => {
             if (e.sheet) add('sheet:' + e.sheet, cr.asset({ target, format: 'r8', w: e.rect.w, h: e.rect.h * (e.shader === 'gauge' ? 2 : 1), sampling: 'bilinear' }));
@@ -203,10 +199,7 @@ class ClusterOut extends EventEmitter {
             cr.uniform(ref, 'u_alive', [1]);
             cr.uniform(ref, 'u_bright', [1]);
             if (e.sheet) cr.bind(ref, 'u_sheet', this.refs['sheet:' + e.sheet]);
-            if (e.name === 'bg') {
-                cr.bind(ref, 'u_panel', art);
-                cr.bind(ref, 'u_doors', doors);
-            }
+            if (e.name === 'bg') cr.bind(ref, 'u_panel', art);
             if (e.atlas) cr.bind(ref, 'u_atlas', fn.asset);
             if (this.alive) cr.link(ref, 'u_alive', this.alive);
             this.enabled[e.name] = true;
@@ -290,7 +283,7 @@ class ClusterOut extends EventEmitter {
         // which layers may show at all (shift lights off, BMW's strip)
         const en = Object.assign({}, this.enabled);
         en.shift = view.show.shift !== false;
-        en.centre = view.show.centre !== false;          // either door picture has the middle
+        en.centre = view.show.centre !== false;          // BMW's door picture has the middle
         V.STRIP_TEXTS.forEach((k) => { en[k] = view.show.strip !== false; });
         let changed = false;
         Object.keys(en).forEach((k) => { if (this.enabled[k] !== en[k]) { this.enabled[k] = en[k]; changed = true; } });

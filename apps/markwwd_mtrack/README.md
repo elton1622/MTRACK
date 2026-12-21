@@ -27,7 +27,7 @@ signals). 0.3.3 to 0.3.6, which try each signal first, have not run on a car yet
 | Shift lights | on/off, first light, shift point, flash, gear flash, colours, light-up lead |
 | BC widgets | BC button (M Track panel / BMW's BC peek / off), peek time, pages, left block (tyres or two readouts), readouts; the BC signal's status |
 | Driving modes | follow the driving mode; ECO PRO, COMFORT, SPORT, SPORT INDIVIDUAL, SPORT+, ADAPTIVE; no-signal fallback |
-| Diagnostics | the decision, the renderer, every signal, start with the car, Check Control rule, door view (including the optional G21 Touring graphic), speed timeout, watchdog, instant switching; test pattern, BMW display now, watchdog test |
+| Diagnostics | the decision, the renderer, every signal, start with the car, Check Control rule, speed timeout, watchdog, instant switching; test pattern, BMW display now, watchdog test |
 | About | version, safety, credits |
 
 ## Files

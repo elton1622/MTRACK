@@ -17,28 +17,30 @@ const hex2 = (v) => { const n = Math.max(0, Math.min(255, Math.round(v * 255)));
 const hex = (c, k, a) => '#' + hex2(c[0] * (k || 1)) + hex2(c[1] * (k || 1)) + hex2(c[2] * (k || 1)) + (a !== undefined ? hex2(a) : '');
 const num = (v) => typeof v === 'number' && isFinite(v);
 
-// The head unit uses the kit's image recorder, not the cluster's shader.
-// Cache just the last view and keep the same image id as doors change.
-let lastDoor = 0;
-function drawDoor(cv, mask, x, y, k) {
-    const id = 21, car = C.PANELS.doorCar, w = car.w, h = car.h;
-    if (lastDoor !== mask) {
-        const pixels = require('./mt_door_art').pixels();
-        const frame = Buffer.alloc(w * h * 4);
-        const row = mask === 2 ? 2 * h : mask >= 4 ? h : 0, flip = mask === 2 || mask === 8;
-        for (let j = 0; j < h; j++) {
-            for (let i = 0; i < w; i++) {
-                const src = ((row + j) * w + (flip ? w - 1 - i : i)) * 4, dst = (j * w + i) * 4;
-                // The kit's software renderer treats image() as opaque.
-                const a = pixels[src + 3] / 255;
-                for (let c = 0; c < 3; c++) frame[dst + c] = pixels[src + c] * a + (c === 2 ? 4 : 3) * (1 - a);
-                frame[dst + 3] = 255;
-            }
-        }
-        require('./kit/record').setImage(id, w, h, frame);
-        lastDoor = mask;
+// The head-unit preview can show the notice but cannot sample the factory car underneath.
+function doorNotice(cv, P, k, msg) {
+    const n = C.PANELS.doorNotice, lip = P(n.cx - n.half, n.lip), ink = '#ffffff';
+    cv.card(lip[0], lip[1], n.half * 2 * k, (720 - n.lip) * k, 18 * k,
+        [[0, '#797981'], [0.46, '#3c3b42'], [1, '#030304']]);
+    const edge = [];
+    for (let x = -n.half; x <= n.half; x += 7) {
+        const d = Math.max(0, Math.abs(x) - n.half + 49);
+        edge.push(P(n.cx + x, n.lip + 0.0085 * d * d));
     }
-    cv.image(id, x, y, w * k, h * k);
+    cv.polyline(edge, Math.max(1, 5 * k), ink);
+    const label = P(n.cx, n.baseline), icon = P(n.icon[0], n.icon[1]);
+    cv.text(n.text, label[0], label[1], 35 * k, ink, { font: 'bold', literal: true, align: 'center' });
+    cv.roundRect(icon[0] - 12 * k, icon[1] - 26 * k, 24 * k, 52 * k, 5 * k, ink);
+    [-13, 12].forEach((dy) => cv.fillRect(icon[0] - 8 * k, icon[1] + dy * k, 16 * k, 5 * k, '#24242a'));
+    [1, 2, 4, 8].forEach((bit, i) => {
+        if (!(msg[1] & bit)) return;
+        const s = i % 2 ? 1 : -1, y = icon[1] + (i < 2 ? -11 : 2) * k;
+        cv.line(icon[0] + s * 12 * k, y, icon[0] + s * 23 * k, y + 8 * k, 5 * k, ink);
+    });
+    const t = P(n.tri[0], n.tri[1]), color = msg[2] === 3 ? '#ff3326' : msg[2] === 2 ? '#ffb819' : ink;
+    const top = [t[0], t[1] - 17 * k];
+    cv.polyline([top, [t[0] - 18 * k, t[1] + 14 * k], [t[0] + 18 * k, t[1] + 14 * k], top], 3.5 * k, color);
+    cv.text('!', t[0], t[1] + 8 * k, 21 * k, color, { align: 'center', font: 'bold', literal: true });
 }
 
 function draw(cv, x0, y0, k, m) {
@@ -153,12 +155,8 @@ function draw(cv, x0, y0, k, m) {
             }
         });
         if (bgU.u_msg[0] === 3) {
-            const car = C.PANELS.doorCar, pos = P(car.x, car.y);
-            drawDoor(cv, bgU.u_msg[1], pos[0], pos[1], k);
-            const bar = C.PANELS.message, lip = P(bar.cx - bar.half, bar.y - 15);
-            cv.roundRect(lip[0], lip[1], 2 * bar.half * k, 102 * k, 12 * k, '#24252d');
-            cv.fillRect(lip[0] + 8, lip[1], 2 * bar.half * k - 16, 2, '#e6e7ea');
-        } else if (view.show.centre !== false) {
+            doorNotice(cv, P, k, bgU.u_msg);
+        } else {
             // gear, setup bars, rule, speed
             const gg = V.gearGlyphs(m.t || {});
             const gp = PC(CE.gear.x, CE.gear.baseline), spd = PC(CE.speed.x, CE.speed.baseline);

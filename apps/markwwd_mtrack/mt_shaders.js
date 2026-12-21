@@ -35,7 +35,8 @@ const HEAD = [
  */
 function background() {
     const W = C.WING, SU = C.PANELS.setup, ZL = G.zoomOf('left') || { k: 1, cx: 0, cy: 0 }, ZR = G.zoomOf('right') || ZL;
-    const SG = C.CAR.signWindow, LM = C.CAR.limWindow, MS = C.PANELS.message, LS = C.PANELS.limit, DW = C.CAR.doorWindow, DC = C.PANELS.doorCar;
+    const SG = C.CAR.signWindow, LM = C.CAR.limWindow, MS = C.PANELS.message, LS = C.PANELS.limit, DW = C.CAR.doorWindow;
+    const DN = C.PANELS.doorNotice;
     const PUMP = [C.PANELS.strip.rangeX - 28, C.PANELS.strip.baseline - 23];      // the range's pump, top left
     return HEAD + `
 uniform vec4 u_msg;
@@ -53,7 +54,6 @@ uniform vec4 u_setup;
 uniform float u_mSetup;
 uniform vec4 u_wheels;
 uniform sampler2D u_panel;
-uniform sampler2D u_doors;
 float edge(float d) { return 1.0 - smoothstep(-0.55, 0.55, d); }
 float box(vec2 p, vec2 h) { return edge(max(abs(p.x) - h.x, abs(p.y) - h.y)); }
 // a window onto the KOMBI's own drawing under the panel (x, y, w, h; w 0: closed): 0 inside, 1 outside, the edge
@@ -133,63 +133,67 @@ void main() {
     float arrow = edge(max(max(${f(PUMP[0] - 11)} - pp.x, pp.x - ${f(PUMP[0] - 3)}), abs(pp.y - ${f(PUMP[1] + 16)}) - (${f(PUMP[0] - 3)} - pp.x) * 0.625));
     arrow = max(arrow, box(pp - vec2(${f(PUMP[0] - 12.5)}, ${f(PUMP[1] + 16)}), vec2(2.5, 1.5)));
     col = mix(col, vec3(0.98), arrow);
-    // u_msg.x: 0 normal, 1 message, 2 BMW windows, 3 G21 graphic and message.
-    bool touring = u_msg.x > 2.5;
-    bool bar = abs(u_msg.x - 1.0) < 0.5 || touring;
-    if (touring) {
-        // Driver, rear, passenger. The passenger cabin has no steering wheel.
-        vec2 car = (pp - vec2(${f(DC.x)}, ${f(DC.y)})) / vec2(${f(DC.w)}, ${f(DC.h)});
-        if (u_msg.y == 2.0 || u_msg.y == 8.0) car.x = 1.0 - car.x;
-        // The wheel contact line recedes towards the nose. Reflect only the first few pixels below it.
-        float below = car.y - (0.665 + 0.46 * car.x);
-        float opacity = below <= 0.0 ? 1.0 : 0.24 * (1.0 - smoothstep(0.0, 0.18, below));
-        car.y -= 2.0 * max(0.0, below);
-        if (car.x >= 0.0 && car.x < 1.0 && car.y >= 0.0 && car.y < 1.0 && opacity > 0.0) {
-            float row = u_msg.y == 2.0 ? 2.0 : step(4.0, u_msg.y);
-            vec4 body = texture2D(u_doors, vec2(car.x, (car.y + row) / 3.0));
-            // Lift the red glass and painted door without brightening the rear lamps.
-            float red = smoothstep(0.06, 0.24, body.r - max(body.g, body.b)) * step(car.x, 0.56);
-            body.rgb = mix(body.rgb, vec3(1.0, body.g * 1.22, body.b), red * 0.82);
-            col = mix(col, body.rgb, body.a * opacity);
+    // The message bar, as the M cluster's (u_msg: x 1 shown, 2 BMW's own door picture through its windows instead;
+    // y the open doors as bits 1 FL 2 FR 4 RL 8 RR, z the warning triangle 1 white 2 amber 3 red, w M Track's own
+    // speed-limit sign): a line between the brackets' "0"s whose ends turn down and fade, the triangle above its right
+    // end, the car with its open doors under it in the bottom row.
+    // Style 3 retains the KOMBI car, but draws the notice here. The other styles keep their existing bar.
+    bool notice = u_msg.x > 2.5;
+    vec2 mq = vec2(abs(pp.x - ${f(MS.cx)}), pp.y - ${f(MS.y)});
+    if (notice && pp.y >= ${f(DN.top)} && mq.x < ${f(DW.bottom.w / 2)}) {
+        // Shallow curved shoulders, chrome lip, dark seam, then a soft graphite face.
+        float xBar = abs(pp.x - ${f(DN.cx)});
+        float shoulder = max(0.0, xBar - ${f(DN.half - 49)});
+        float depth = pp.y - ${f(DN.lip)} - 0.0085 * shoulder * shoulder;
+        float side = 1.0 - smoothstep(${f(DN.half - 16)}, ${f(DN.half)}, xBar);
+        float sheen = 0.32 * (1.0 - smoothstep(4.0, 132.0, depth));
+        sheen += 0.13 * (1.0 - smoothstep(0.0, 75.0, depth)) * (1.0 - smoothstep(25.0, 245.0, xBar));
+        col += vec3(0.95, 0.94, 1.04) * sheen * side * smoothstep(3.0, 7.0, depth);
+        float rim = edge(abs(depth) - 2.9) * (1.0 - smoothstep(0.0, 23.0, shoulder - 26.0));
+        col = mix(col, vec3(1.0, 0.99, 0.96) - vec3(0.08 * depth), rim);
+        // The caption is baked into the panel sheet with a heavier weight than the readouts.
+        vec2 label = pp - vec2(${f(DN.cx)}, ${f(DN.baseline)});
+        if (abs(label.x) < 84.0 && label.y > -35.0 && label.y < 14.0) {
+            uv = vec2(96.0, 301.0) + label * vec2(1.12, 1.0);
+            paint = vec3(1.0);
         }
     }
-    // Message bar between the brackets.
-    // y the open doors as bits 1 FL 2 FR 4 RL 8 RR, z the warning triangle 1 white 2 amber 3 red, w M Track's own
-    // speed-limit sign. A line between the brackets' "0"s whose ends turn down and fade, the triangle above its right
-    // end, the car with its open doors under it in the bottom row.
-    vec2 mq = vec2(abs(pp.x - ${f(MS.cx)}), pp.y - ${f(MS.y)});
-    if (mq.x < ${f(MS.half + 2)} && mq.y > -65.0) {
-        if (bar) {
-            // Silver top edge and a graphite gradient behind the G21 notice.
-            if (touring) {
-                float inset = max(0.0, mq.x - ${f(MS.half - 42)});
-                mq.y += 15.0 - 0.010 * inset * inset;
-                float gloss = (1.0 - smoothstep(0.0, 101.0, mq.y)) * (1.0 - smoothstep(210.0, 250.0, mq.x));
-                col += vec3(0.30, 0.31, 0.35) * gloss * smoothstep(0.0, 5.0, mq.y);
-                col = mix(col, vec3(0.98), edge(abs(mq.y) - 2.3) * gloss);
-            }
+    if (mq.x < ${f(DW.bottom.w / 2)} && mq.y > -52.0) {
+        bool compact = abs(u_msg.x - 1.0) < 0.5 && mq.x < ${f(MS.half + 2)};
+        if (compact) {
             float ex = mq.x - ${f(MS.half - MS.r)};
             float ld = ex > 0.0 ? abs(length(vec2(ex, mq.y - ${f(MS.r)})) - ${f(MS.r)}) + step(${f(MS.r)}, mq.y) * 9.0 : abs(mq.y);
-            if (!touring) col = mix(col, u_line, edge(ld - 1.5) * (1.0 - smoothstep(${f(MS.r * 0.35)}, ${f(MS.r)}, mq.y) * step(0.0, ex)));
+            col = mix(col, u_line, edge(ld - 1.5) * (1.0 - smoothstep(${f(MS.r * 0.35)}, ${f(MS.r)}, mq.y) * step(0.0, ex)));
             // the plate under the line: a faint sheen fading down
             col += vec3(0.055, 0.060, 0.070) * step(1.0, mq.y) * (1.0 - smoothstep(1.0, 20.0, mq.y)) * (1.0 - smoothstep(${f(MS.half - 60)}, ${f(MS.half - MS.r)}, mq.x));
-            vec2 c = pp - vec2(${f(MS.icon[0])}, ${f(MS.icon[1])});
+        }
+        if (notice || compact) {
+            vec2 c = pp - (notice ? vec2(${f(DN.icon[0])}, ${f(DN.icon[1])}) : vec2(${f(MS.icon[0])}, ${f(MS.icon[1])}));
             if (u_msg.y > 0.5 && abs(c.x) < 26.0 && abs(c.y) < 28.0) {
-                if (abs(c.x) < 14.5) { uv = c + (touring ? vec2(175.0, 70.0) : vec2(26.0, 196.0)); paint = vec3(0.90, 0.91, 0.93); }
+                if (abs(c.x) < 14.5) { uv = c + (notice ? vec2(175.0, 70.0) : vec2(26.0, 196.0)); paint = notice ? vec3(1.0) : vec3(0.90, 0.91, 0.93); }
                 // an open door: a stroke from its hinge out and back (the front doors above the middle, the rear below)
                 float front = step(c.y, 0.0), sx = sign(c.x);
                 float bit = sx < 0.0 ? mix(4.0, 1.0, front) : mix(8.0, 2.0, front);
                 vec2 pa = c - vec2(sx * 12.5, mix(2.0, -11.5, front)), dv = vec2(sx * 10.0, 8.5);
                 float seg = length(pa - dv * clamp(dot(pa, dv) / dot(dv, dv), 0.0, 1.0));
-                col = mix(col, vec3(0.95), edge(seg - (touring ? 2.4 : 1.25)) * mod(floor(u_msg.y / bit), 2.0));
+                col = mix(col, vec3(0.95), edge(seg - (notice ? 2.5 : 1.25)) * mod(floor(u_msg.y / bit), 2.0));
             }
         }
         if (u_msg.z > 0.5) {
-            vec2 t = (pp - vec2(${f(MS.tri[0])}, ${f(MS.tri[1])})) / ${f(MS.triK)};
-            if (touring) t.y += 8.0;
+            vec2 t = notice ? (pp - vec2(${f(DN.tri[0])}, ${f(DN.tri[1])})) / 1.77
+                            : (pp - vec2(${f(MS.tri[0])}, ${f(MS.tri[1])})) / ${f(MS.triK)};
             float td = max(t.y - 10.0, abs(t.x) * 0.866 - (t.y + 12.0) * 0.5);
             float mark = max(edge(abs(td + 1.5) - 1.0), max(box(t - vec2(0.0, -0.5), vec2(1.1, 4.0)), box(t - vec2(0.0, 6.0), vec2(1.1, 1.1))) * step(td, -3.0));
-            col = mix(col, u_msg.z > 2.5 ? vec3(1.0, 0.20, 0.15) : (u_msg.z > 1.5 ? vec3(1.0, 0.72, 0.10) : u_line), mark * step(td, 0.5));
+            if (notice) {
+                // Round the three corners and separate the dot from the exclamation stroke.
+                vec2 q = vec2(abs(t.x), t.y);
+                vec2 slope = vec2(10.0, 17.5);
+                vec2 v = q - vec2(0.0, -9.5);
+                float slant = length(v - slope * clamp(dot(v, slope) / dot(slope, slope), 0.0, 1.0));
+                float base = length(q - vec2(min(q.x, 10.0), 8.0));
+                mark = max(edge(min(slant, base) - 1.05), max(box(t + vec2(0.0, 1.0), vec2(1.05, 3.0)), edge(length(t - vec2(0.0, 4.3)) - 1.2)));
+            }
+            col = mix(col, u_msg.z > 2.5 ? vec3(1.0, 0.20, 0.15) : (u_msg.z > 1.5 ? vec3(1.0, 0.72, 0.10) : (notice ? vec3(1.0) : u_line)), mark * (notice ? 1.0 : step(td, 0.5)));
         }
     }
     // M Track's own speed-limit sign, where the M cluster has it: a white disc in a red ring (the figure is a text layer)
@@ -198,7 +202,7 @@ void main() {
         col = mix(col, vec3(0.96), edge(sr - ${f(LS.r)}));
         col = mix(col, vec3(0.86, 0.06, 0.08), edge(abs(sr - ${f(LS.r * (LS.ring[0] + LS.ring[1]) / 2)}) - ${f(LS.r * (LS.ring[1] - LS.ring[0]) / 2)}));
     }
-    col = mix(col, paint, texture2D(u_panel, uv / vec2(192.0, 256.0)).r);
+    col = mix(col, paint, texture2D(u_panel, uv / vec2(192.0, 320.0)).r);
     // BMW's gear letter, the car's own badge, BMW's AUTO H and (P) show through (M Track draws none of them)
     float a = win(pp, u_gearWin, 0.0) * win(pp, u_badgeWin, u_fade.y) * win(pp, u_holdWin, u_fade.z) * win(pp, u_parkWin, u_fade.w);
     // and, where u_fade.x says so (1: the sign, 2: LIM ASSIST, 3: both), BMW's recognized speed-limit sign through a
@@ -206,9 +210,12 @@ void main() {
     if (mod(u_fade.x, 2.0) > 0.5) a *= smoothstep(${f(SG.r - SG.fade)}, ${f(SG.r)}, length(pp - vec2(${f(SG.cx)}, ${f(SG.cy)})));
     if (u_fade.x > 1.5) a *= win(pp, vec4(${f(LM.x)}, ${f(LM.y)}, ${f(LM.w)}, ${f(LM.h)}), ${f(LM.fade)});
     // BMW's own door picture (the car in 3D, the seat-belt overview, its message bar) through two windows while a door is open
-    if (abs(u_msg.x - 2.0) < 0.5) a *= win(pp, vec4(${f(DW.top.x)}, ${f(DW.top.y)}, ${f(DW.top.w)}, ${f(DW.top.h)}), ${f(DW.fade)}) * win(pp, vec4(${f(DW.bottom.x)}, ${f(DW.bottom.y)}, ${f(DW.bottom.w)}, ${f(DW.bottom.h)}), ${f(DW.fade)});
+    if (u_msg.x > 1.5) a *= win(pp, vec4(${f(DW.top.x)}, ${f(DW.top.y)}, ${f(DW.top.w)}, ${f(DW.top.h)}), ${f(DW.fade)}) * win(pp, vec4(${f(DW.bottom.x)}, ${f(DW.bottom.y)}, ${f(DW.bottom.w)}, ${f(DW.bottom.h)}), ${f(DW.fade)});
+    // Cover BMW's original notice, even when the rest of the bottom row belongs to BMW.
+    if (notice && mq.x < ${f(DW.bottom.w / 2)}) a = max(a, smoothstep(${f(DN.top - 3)}, ${f(DN.top)}, pp.y));
     // BMW's own bottom row (setting): open, but for M Track's message while one shows
-    if (u_strip < 0.5 && pp.y >= ${f(C.CAR.stripY)} && (!bar || mq.x > ${f(MS.half)})) a = 0.0;
+    bool keepBar = notice ? (pp.x >= 675.0 && pp.x <= 1226.0) : (abs(u_msg.x - 1.0) < 0.5 && mq.x <= ${f(MS.half)});
+    if (u_strip < 0.5 && pp.y >= ${f(C.CAR.stripY)} && !keepBar) a = 0.0;
     gl_FragColor = vec4(col * u_bright, a * u_alive);
 }
 `;

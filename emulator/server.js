@@ -167,9 +167,8 @@ let lastDoor;
 function doors() {
     if (Car.door === lastDoor) return;
     lastDoor = Car.door;
-    const state = (bit) => Car.door & bit ? 'TUERKONTAKT_OFFEN' : 'TUERKONTAKT_GESCHLOSSEN';
-    feed(IF.DOORS, 'CentralLockingSystemAndPanelStatus', { statusDoorSwitchDRD: state(1),
-        statusDoorSwitchPSD: state(2), statusDoorSwitchDRDR: state(4), statusDoorSwitchPSDR: state(8) });
+    feed(IF.DOORS, 'CentralLockingSystemAndPanelStatus', { statusDoorSwitchDRD: Car.door ? 'TUERKONTAKT_OFFEN' : 'TUERKONTAKT_GESCHLOSSEN',
+        statusDoorSwitchPSD: 'TUERKONTAKT_GESCHLOSSEN', statusDoorSwitchDRDR: 'TUERKONTAKT_GESCHLOSSEN', statusDoorSwitchPSDR: 'TUERKONTAKT_GESCHLOSSEN' });
 }
 setInterval(sendFast, 50);
 setInterval(sendSlow, 500);
@@ -267,7 +266,7 @@ function control(m) {
     else if (a === 'cold') Car.cold = !!m.value;
     else if (a === 'tyreLow') Car.tyreLow = !!m.value;
     else if (a === 'noSign') Car.sign = !m.value;       // BMW recognizes no speed limit: no sign under the panel
-    else if (a === 'door') { Car.door = Number(m.value) & 15; doors(); }
+    else if (a === 'door') { Car.door = !!m.value; doors(); }
     else if (a === 'lose') {
         Car.lost[m.value] = !!m.on;
         // the signal back: notified again at once (as a provider that returns), whether or not the value changed

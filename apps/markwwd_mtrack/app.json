@@ -1040,12 +1040,12 @@
       "default": "window",
       "options": [
         [
-          "g21",
-          "G21 Touring graphic"
-        ],
-        [
           "window",
           "BMW's door picture"
+        ],
+        [
+          "notice",
+          "BMW car + M Track notice"
         ],
         [
           "bmw",

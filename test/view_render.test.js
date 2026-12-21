@@ -217,6 +217,23 @@ module.exports = {
         assert.ok(ds.y + ds.h <= DW.top.y + 14 && DS.baseline < DW.top.y - 20, 'the small speed above BMW\'s picture');
         assert.ok(DS.baseline - DS.cap > bw.y + bw.h + 20, 'and under the car\'s badge');
     },
+    'notice keeps the BMW picture layout, shows the warning severity and occupies only the lower strip'() {
+        const door = { doors: 1, triangle: 3, text: 'Door open' };
+        ['bmw', 'mtrack'].forEach((strip) => {
+            const view = (mode) => build(T0, { strip, speed2: 'mph' }, { message: Object.assign({ view: mode }, door) });
+            const a = view('window'), b = view('notice');
+            assert.deepStrictEqual(b.uniforms.bg.u_msg, [3, 1, 3, 0]);
+            b.uniforms.bg.u_msg = a.uniforms.bg.u_msg;
+            assert.deepStrictEqual(b, a, 'only the background notice changes');
+        });
+        const n = C.PANELS.doorNotice, w = C.CAR.doorWindow.bottom;
+        assert.ok(n.top > 502 && n.lip > n.top && n.baseline < 695);
+        assert.ok(n.cx - n.half >= w.x && n.cx + n.half < n.tri[0] - 20 && n.tri[0] + 20 < w.x + w.w);
+        const sh = S.panelSheet();
+        assert.ok(sh.data.slice(256 * sh.w).some((c) => c === 255), 'caption has solid strokes');
+        assert.strictEqual(sh.data[50 * sh.w + 175], 255, 'solid bonnet');
+        assert.strictEqual(sh.data[59 * sh.w + 175], 0, 'windscreen cutout');
+    },
     'view: M Track\'s own speed-limit sign on the left wing\'s bottom edge; BMW\'s window closes while it shows'() {
         const L = C.PANELS.limit, SG = C.CAR.signWindow;
         const v = build(T0, {}, { limit: 50 });

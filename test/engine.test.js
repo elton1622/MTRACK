@@ -213,31 +213,25 @@ module.exports = {
         b.run(C.TIMING.showHoldMs + 300, 0, 'D');
         assert.strictEqual(b.eng.decision.show, true);
     },
-    'G21 graphic follows each switch, closes cleanly and yields for multiple doors or motion'() {
-        const r = rig({ doorView: 'g21', speed2: 'mph', strip: 'bmw' });
+    'BMW car with M Track notice tracks every open switch and releases above walking pace'() {
+        const r = rig({ doorView: 'notice' });
         r.show(0, 'P');
-        const set = (open) => {
-            r.feed(DOORS, 'CentralLockingSystemAndPanelStatus', door(open));
-            r.run(300, 0, 'P');
-            return r.eng.previewModel().view;
-        };
-        ['DRD', 'PSD', 'DRDR', 'PSDR'].forEach((key, i) => {
-            const v = set({ [key]: 1 });
+        for (let mask = 1; mask <= 15; mask++) {
+            const switches = {};
+            ['DRD', 'PSD', 'DRDR', 'PSDR'].forEach((key, i) => { if (mask & (1 << i)) switches[key] = 1; });
+            r.feed(DOORS, 'CentralLockingSystemAndPanelStatus', door(switches));
+            r.run(100, 0, 'P');
+            const v = r.eng.previewModel().view;
             assert.ok(r.eng.decision.show);
-            assert.deepStrictEqual(v.uniforms.bg.u_msg, [3, 1 << i, 1, 0]);
-            assert.deepStrictEqual([v.show.centre, v.texts.doorSpeed.text, v.texts.doorUnit.text, v.texts.msg.text],
-                [false, '0', 'km/h', 'Door open.']);
-            ['speed2', 'unit2', 'unit', 'off', 'mode'].forEach((k) => assert.strictEqual(v.texts[k].text, ''));
-        });
-        const closed = set({});
-        assert.deepStrictEqual([closed.show.centre, closed.texts.msg.text, closed.texts.doorSpeed.text], [true, '', '']);
-        set({ DRD: 1, PSDR: 1 });
-        assert.strictEqual(r.eng.decision.reason, 'door');
-        set({ PSD: 1 });
-        r.run(C.TIMING.showHoldMs + 200, 0, 'P');
-        assert.ok(r.eng.decision.show);
+            assert.deepStrictEqual(v.uniforms.bg.u_msg, [3, mask, 1, 0]);
+            assert.strictEqual(v.show.centre, false);
+        }
         r.run(300, C.TIMING.doorMovingKmh + 1, 'D');
         assert.strictEqual(r.eng.decision.reason, 'door');
+        r.feed(DOORS, 'CentralLockingSystemAndPanelStatus', door({}));
+        r.run(C.TIMING.showHoldMs + 300, 0, 'P');
+        const closed = r.eng.previewModel().view;
+        assert.deepStrictEqual([closed.uniforms.bg.u_msg[0], closed.show.centre, closed.texts.doorSpeed.text], [0, true, '']);
     },
     'a Check Control message: its own name in the bar once M Track is back, the triangle while it is active'() {
         const r = rig();
