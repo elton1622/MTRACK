@@ -55,7 +55,7 @@ function create(path, log) {
             demo: () => e.startDemo(), stopDemo: () => e.stopDemo('stopped'), restore: () => e.restore(), resume: () => e.resume(),
             test: () => e.testPattern(true), untest: () => e.testPattern(false), bc: () => e.simulateBc(), watchdog: () => e.watchdogTest(),
             set: () => s && s.set(u.key, u.value), tab: () => attached.page && attached.page.goTab && attached.page.goTab(u.value),
-            carSignals: () => { if (attached.page && attached.page.carSignals) { attached.page.carSignals(); attached.page.kick(); } },
+            carSignals: () => { if (attached.page && attached.page.carSignals) { attached.page.carSignals(u.value); attached.page.kick(); } },
         }[u.do];
         if (act) { const r = act(); if (r) log.warn('emulator ui ' + u.do + ': ' + r); }
     }

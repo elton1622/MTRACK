@@ -202,9 +202,12 @@ function startApp() {
     const catalog = path.join(DATA, 'sample-interfaces.json');
     fs.writeFileSync(catalog, JSON.stringify({ interfaces: {
         'de.bmw.infotainment.vehicle.Vehicle2': { fields: { statusCarSpeed2: { getter: 1, notifier: 1 }, statusVehiclePartType: { getter: 1 } } },
-        'de.example.driverassistance.SpeedLimitInfo': { fields: { statusSpeedLimit: { getter: 1, notifier: 1 }, statusSpeedLimitUnit: { getter: 1 } } },
+        'de.example.driverassistanceapplications.TrafficSignDisplayControl': { fields: { displaySpeedLimit: { getter: 1, notifier: 1 }, displayForesight: { getter: 1, notifier: 1 }, displayColor: { getter: 1 } } },
+        'de.example.fasus.FASuS': { fields: { statusNextSpeedLimitRecognition: { getter: 1, notifier: 1 }, statusRoadSignConfigStatus: { getter: 1, notifier: 1 }, statusSLITextMessage: { getter: 1, notifier: 1 } } },
+        'de.example.navigation.adasng.CCP': { events: [{ name: 'effectiveSpeedLimit' }, { name: 'speedLimitUnit' }, { name: 'variableSpeedLimitSign' }] },
         'de.example.driverassistance.CruiseControl': { fields: { statusLimiterActive: { notifier: 1 }, statusSetSpeed: { getter: 1, notifier: 1 }, statusDistance: { getter: 1 } } },
-    }, instanceIDs: {} }));
+    }, instanceIDs: { 'de.example.driverassistanceapplications.TrafficSignDisplayControl': { 1: 1 }, 'de.example.fasus.FASuS': { 1: 1 },
+        'de.example.navigation.adasng.CCP': { Main_Instance: 7 }, 'de.example.driverassistance.CruiseControl': { 1: 1 } } }));
     const env = Object.assign({}, process.env, { MTRACK_CR_SOCKET: CR_SOCK, MTRACK_EMU_FEED: FEED_SOCK, MTRACK_SOMEIP_CATALOG: catalog });
     if (NO_CENTRE) {
         const b = spawn('python3', [path.join(ROOT, 'kit', 'tools', 'build.py'), APP_ID], { cwd: ROOT });

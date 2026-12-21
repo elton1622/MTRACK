@@ -40,7 +40,8 @@
 | `mt_smooth.js` | the blades' spring and the shift lights' optional look-ahead |
 | `mt_format.js`, `mt_readouts.js` | how each readout is written (speed, clock, units) and the BC / side-block readouts |
 | `mt_sim.js` | the deterministic diesel model (demo and emulator) |
-| `mt_probe.js` | Diagnostics → Car signals: reads the head unit's own interface list for names that may carry the speed limit (read-only) |
+| `mt_probe.js`, `mt_probe_targets.js` | Diagnostics → Car signals: the names in the head unit's own interface list that may carry the speed limit, and the live values of those the build found (read-only, only while the list is open) |
+| `tools/build_app.py` | the Store's build entry: on a head unit adds the car's speed-limit signals it finds by name, then runs the kit's build |
 | `mt_emufeed.js` | emulator only, loaded only when `MTRACK_EMU_FEED` is set |
 | `cluster_render_client.js` | cluster-render's own Node client (vendored, unmodified, MPL-2.0) |
 

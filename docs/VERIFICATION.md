@@ -1,7 +1,7 @@
 # What is verified, and the parked car test
 
 M Track 0.1.0 and 0.1.2 ran on the car: the centre screen worked, the cluster did not show (the causes, fixed in 0.1.1 and
-0.1.3, are in CHANGELOG.md). 0.1.3 and 0.1.4 show on the G21 (December 20). 0.3.0 ran on the G21 (December 20: the theme, the badge, AUTO H and the (P) as intended). **0.3.1 (the dials' edge line, the sign's window, the long name) has not run on a car yet.** Everything below marked *emulator* was tested on a computer with the
+0.1.3, are in CHANGELOG.md). 0.1.3 and 0.1.4 show on the G21 (December 20). 0.3.0 and 0.3.1 ran on the G21 (December 20 and 21). **0.3.2 (the car's speed-limit signals, found at build and read live in Diagnostics) has not run on a car yet.** Everything below marked *emulator* was tested on a computer with the
 app built exactly as the Store builds it, running on Node 8.16.2 (the head unit's version) in the MGU App Kit's
 stub head unit, against a stand-in for cluster-render and simulated signals. Everything marked *car* still needs
 the parked test below.
@@ -11,7 +11,7 @@ the parked test below.
 | Area | Emulator / tests | Needs the car |
 |---|---|---|
 | Package build (kit `build.py`, RHMI screens, manifest, signals) | built and parsed; flags match those other installed apps use | the Store's build on the head unit with its own oap-sdk; installation; the tile |
-| Node 8 compatibility | every app file compiled and the whole app run on Node 8.16.2; 99 automated tests on 8.16.2 and 22 | — |
+| Node 8 compatibility | every app file compiled and the whole app run on Node 8.16.2; 101 automated tests on 8.16.2 and 22 | — |
 | cluster-render messages (assets, fonts, effect and text layers, uniforms, values, links, animations) | exact message stream checked against the protocol, layer and asset limits, field ranges, refs and frames as the real service checks them, pixel memory (about 1.35 MB of assets of 16 MB; 51 layers of 64, 52 with the test pattern) | the real service accepting every message (0.9.0+) |
 | Shaders (GLSL ES 1.00) | compiled and drawn in WebGL 1; budgets inside the KOMBI marks (≤ 2 texture reads, ≤ 22 uniform vectors, small fixed loops, under 4,000 tokens) | the KOMBI's GPU compiling them, frame rate, no restarts (cluster-render's loss guard would quarantine) |
 | Text layers (distance-field fonts) | laid out as the service does, drawn in WebGL | the service's own SDF text shader on the KOMBI |
@@ -78,8 +78,9 @@ the cluster. Never change settings while driving.
 - With a limit recognized, BMW's sign shows whole in its round window left of the left bracket's foot (the test
   pattern outlines the window in cyan). If it is cut or off-centre, photograph it.
 - *Appearance → BMW's LIM ASSIST* on: the symbol in the tyre block. Photograph it with the assist on and off.
-- **Diagnostics → Car signals:** photograph the list. It names the signals that may carry the limit, which M Track
-  needs to draw the sign and LIMIT where the M cluster has them.
+- **Diagnostics → Car signals:** with a limit shown on BMW's display, photograph every page of **Live values**
+  (once more with the limiter on, and with LIM ASSIST on), then every page of **Names**. They say which signal
+  carries the limit and how, which M Track needs to draw the sign and LIMIT where the M cluster has them.
 
 ## What to send back
 

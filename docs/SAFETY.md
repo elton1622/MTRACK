@@ -15,7 +15,9 @@ it should, and never shows numbers it does not have.
   beside it has a window too (*Appearance → BMW's AUTO H* can close that one, never the (P)'s).
 - **BMW's recognized speed-limit sign** shows through a round window at the foot of the left rev bracket, drawn by the
   car as always (M Track never draws a limit of its own). LIM ASSIST's window is an option (*Appearance*).
-- **Diagnostics → Car signals** only reads a file on the head unit (its list of interfaces). It subscribes to nothing.
+- **Diagnostics → Car signals** reads the head unit's list of interfaces and, while its list is open, the car's
+  speed-limit and limiter signals the build found there: getters and notifications only. It writes nothing to the car
+  and calls no method.
 - **Nothing is written to the car.** Every signal is a read-only subscription or getter. There is no coding, no
   UDS (diagnostic) request, and no change to firmware or to other apps' configuration.
 

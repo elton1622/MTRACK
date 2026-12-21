@@ -1,5 +1,19 @@
 # Changelog
 
+## M Track 0.3.2 (2026-12-21)
+
+The G21's interface list (Diagnostics → Car signals, 0.3.1) names signals for the recognized speed limit
+(`TrafficSignDisplayControl`, `FASuS`, `CCP` and others). This version reads them, so the next can draw the sign and
+LIMIT where the M cluster has them.
+
+- **The build finds them on the head unit.** Which interfaces a car has, and their full names, differ between cars
+  and firmware versions, so `tools/build_app.py` (now the Store's build entry) looks them up by name in the unit's own
+  interface list and adds them to the app's signals: read-only (getters and notifications, never a setter or a
+  method), marked optional, and checked again by the kit's build. Anything unexpected and it builds as before.
+- **Diagnostics → Car signals** has two lists, a page at a time: **Live values** (each of those signals with the
+  newest value the car sent, as it came) and **Names** (every related name with its full interface name; 0.3.1 cut
+  them short). The signals are subscribed only while the list is open.
+
 ## M Track 0.3.1 (2026-12-20)
 
 From photos of 0.3.0 on the G21.

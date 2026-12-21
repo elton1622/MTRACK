@@ -111,7 +111,7 @@ Update, remove and recovery are covered in [docs/INSTALL.md](docs/INSTALL.md).
 
 ```sh
 npm install && npx playwright install chromium   # Playwright, for screenshots only
-npm test                                         # 99 unit and integration tests (also on Node 8.16.2)
+npm test                                         # 101 unit and integration tests (also on Node 8.16.2)
 npm run emu                                      # cluster http://localhost:8090, centre screen http://localhost:8077
 npm run shots                                    # 36 scenarios with expected decisions, screenshots/
 npm run build                                    # the Store's build, locally (inspection only: a placeholder SDK)
@@ -123,9 +123,9 @@ npm run build                                    # the Store's build, locally (i
 | [`emulator`](emulator) | stand-in cluster-render, simulated signals, the WebGL cluster page, scenario runner ([docs/EMULATOR.md](docs/EMULATOR.md)) |
 | [`test`](test) | dependency-free tests, Node 8 and current Node |
 | [`kit`](kit) | the MGU App Kit (MIT), vendored unmodified ([kit/NOTICE.md](kit/NOTICE.md)) |
-| [`tools`](tools) | `bake_font.py` (glyph atlases), `make_icon.py` (the icon), font sources |
+| [`tools`](tools) | `build_app.py` (the Store's build entry), `bake_font.py` (glyph atlases), `make_icon.py` (the icon), font sources |
 | [`docs`](docs) | research, BC menu, safety, verification, install, emulator, architecture |
-| `mgu-repo.json` | how the Store builds the app (repo tree, the kit's `build.py`) |
+| `mgu-repo.json` | how the Store builds the app (repo tree, `tools/build_app.py`, which runs the kit's `build.py`) |
 
 The head unit builds the app with its own BMW SDK. No BMW code is in this repository, and nothing deploys to a
 car automatically.

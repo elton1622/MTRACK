@@ -17,7 +17,7 @@
         "idrive7-renderd": "2.1.7"
       },
       "build": {
-        "python": "kit/tools/build.py",
+        "python": "tools/build_app.py",
         "args": [
           "{id}"
         ],

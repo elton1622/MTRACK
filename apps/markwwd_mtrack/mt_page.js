@@ -14,6 +14,8 @@ const M = require('./mt_modes');
 const Gd = require('./mt_guard');
 const Pv = require('./mt_preview');
 const Probe = require('./mt_probe');
+let Targets = [];
+try { Targets = require('./mt_probe_targets'); if (!Array.isArray(Targets)) Targets = []; } catch (e) { Targets = []; }
 
 const W = 1600, H = 520;
 const COL = {
@@ -42,7 +44,8 @@ class Page {
         this.ctx = ctx; this.eng = eng;
         this.tab = 'home';
         this.picker = null;
-        this.overlay = null;       // { title, lines, foot }: a list over the page (Diagnostics > Car signals)
+        this.overlay = null;       // { mode, page, title, lines }: a list over the page (Diagnostics > Car signals)
+        this.live = null;          // mt_probe.Live: the car's speed-limit signals, read only while that list is open
         this.note = '';
         this.noteAt = 0;
         const g = eng && eng.guard ? eng.guard.guard : (n, fn) => fn;
@@ -56,7 +59,7 @@ class Page {
         if (ctx.onLayout) ctx.onLayout(() => this.kick());
     }
     kick() { if (this.loop && this.loop.kick) this.loop.kick(); }
-    goTab(id) { if (TABS.some((t) => t[0] === id)) { this.tab = id; this.picker = null; this.overlay = null; this.kick(); } }
+    goTab(id) { if (TABS.some((t) => t[0] === id)) { this.tab = id; this.picker = null; this.closeOverlay(); } }
     get(k) { return this.ctx.settings.get(k); }
     set(k, v) { this.ctx.settings.set(k, v); this.kick(); }
     flash(msg) { this.note = msg; this.noteAt = Date.now(); this.kick(); }
@@ -108,7 +111,7 @@ class Page {
             cv.text(tb[1], x + 20, y + 29, 19, sel ? '#ffffff' : COL.text, { font: sel ? 'bold' : 'label', literal: true });
             const v = this.railValue(tb[0], st);
             if (v) cv.text(v, x + w - 14, y + 28, 14, sel ? COL.accentHi : COL.faint, { align: 'right', literal: true });
-            cv.target(x, y, w, h, () => { this.tab = tb[0]; this.picker = null; this.overlay = null; this.kick(); }, 'tab:' + tb[0], 10);
+            cv.target(x, y, w, h, () => { this.tab = tb[0]; this.picker = null; this.closeOverlay(); }, 'tab:' + tb[0], 10);
         });
     }
     railValue(id, st) {
@@ -193,32 +196,60 @@ class Page {
         cv.target(0, 36, W, bottom, () => { this.picker = null; this.kick(); }, 'pick:close');
     }
 
-    /** A list over the page; a tap or a press anywhere closes it. */
-    drawOverlay(cv, bottom) {
-        const o = this.overlay, x = 60, y = 46, w = W - 120, h = bottom - 56;
-        cv.fillRect(0, 36, W, bottom - 36 + 8, '#000000c8');
-        this.card(cv, x, y, w, h);
-        cv.text(o.title, x + 24, y + 34, 19, '#ffffff', { font: 'bold', literal: true });
-        const per = Math.floor((h - 96) / 20), colW = (w - 48) / 2;
-        o.lines.slice(0, per * 2).forEach((l, i) => {
-            const c = Math.floor(i / per), r = i % per;
-            cv.text(String(l).slice(0, 70), x + 24 + c * colW, y + 66 + r * 20, 15, l[0] === '>' ? COL.accentHi : COL.text, { literal: true });
-        });
-        const more = o.lines.length - per * 2;
-        cv.text((more > 0 ? more + ' more in the app log. ' : '') + (o.foot || ''), x + 24, y + h - 16, 14, COL.faint, { literal: true });
-        cv.target(0, 36, W, bottom, () => { this.overlay = null; this.kick(); }, 'overlay:close');
-    }
     /**
-     * Diagnostics > Car signals: the names in this head unit's own interface list that may carry the recognized
-     * speed limit or the limiter's state (mt_probe.js: one file read, nothing subscribed). For a photo.
+     * Diagnostics > Car signals, over the page. Two lists, a page at a time, each made to be photographed:
+     *   live    the newest value of each speed-limit and limiter signal the build found on this head unit
+     *           (mt_probe.Live: read-only, subscribed only while this list is open)
+     *   names   every related name in the head unit's own interface list, with its full interface name
      */
-    carSignals() {
-        const res = Probe.find(), lines = Probe.lines(res);
+    drawOverlay(cv, bottom) {
+        const o = this.overlay, x = 40, y = 44, w = W - 80, h = bottom - 52, CH = 150;
+        cv.fillRect(0, 36, W, bottom - 36 + 8, '#000000d8');
+        this.card(cv, x, y, w, h);
+        let lines, title;
+        if (o.mode === 'live') {
+            const n = this.live ? this.live.targets.length : 0;
+            title = 'Car signals, live values' + (this.live && this.live.ready < n ? ' (reading ' + this.live.ready + ' of ' + n + ' interfaces)' : '');
+            lines = n ? this.live.lines(CH) : ['This build has none of the car\'s speed-limit signals (they are added when the app is built on the head unit).',
+                'Photograph the Names list instead.'];
+        } else {
+            title = o.title;
+            lines = o.lines;
+        }
+        const per = Math.max(4, Math.floor((h - 122) / 20)), pages = Math.max(1, Math.ceil(lines.length / per));
+        if (o.page >= pages) o.page = 0;
+        cv.text(title + '   \u00b7   page ' + (o.page + 1) + ' of ' + pages, x + 22, y + 32, 18, '#ffffff', { font: 'bold', literal: true });
+        lines.slice(o.page * per, (o.page + 1) * per).forEach((l, i) => {
+            cv.text(String(l).slice(0, CH + 8), x + 22, y + 60 + i * 20, 14, l[0] === '>' ? COL.accentHi : COL.text, { literal: true });
+        });
+        const by = y + h - 54;
+        this.button(cv, x + 22, by, 190, 42, o.mode === 'live' ? 'Names' : 'Live values', () => this.carSignals(o.mode === 'live' ? 'names' : 'live'), 'sigmode', '');
+        this.button(cv, x + 224, by, 170, 42, 'Next page', () => { o.page = (o.page + 1) % pages; }, 'signext', pages > 1 ? 'primary' : '');
+        this.button(cv, x + 406, by, 130, 42, 'Close', () => this.closeOverlay(), 'sigclose', '');
+        cv.text('Photograph every page. Nothing is sent to the car: these are read only, and only while this list is open.', x + 556, by + 27, 14, COL.faint, { literal: true });
+    }
+    closeOverlay() {
+        if (this.live) this.live.stop();
+        this.overlay = null;
+        this.kick();
+    }
+    /** Opens the list: mode 'live' (when the build found signals) or 'names'. */
+    carSignals(mode) {
         const log = this.ctx.log;
-        if (!res.ok) { this.overlay = { title: 'Car signals', lines: [res.error, Probe.CATALOG], foot: 'Tap to close.' }; if (log) log.warn('car signals: ' + res.error); return; }
-        if (log) { log.info('car signals: ' + res.hits.length + ' of ' + res.interfaces + ' interfaces'); lines.forEach((l) => log.info('car signal ' + l)); }
-        this.overlay = { title: 'Car signals that may carry the speed limit or the limiter (' + res.hits.length + ' in ' + res.interfaces + ' interfaces)',
-            lines: lines.length ? lines : ['None of this car\'s interface names look related.'], foot: 'Photograph this list. Tap to close.' };
+        if (!this.live) this.live = new Probe.Live({ signals: this.ctx.signals, targets: Targets, log });
+        const m = mode || (Targets.length ? 'live' : 'names');
+        if (m === 'live') {
+            this.overlay = { mode: 'live', page: 0 };
+            if (Targets.length) this.live.start().then(null, (e) => { if (log) log.warn('car signals: ' + e); });
+            return;
+        }
+        this.live.stop();
+        const res = Probe.find();
+        if (!res.ok) { this.overlay = { mode: 'names', page: 0, title: 'Car signals', lines: [res.error, Probe.CATALOG] }; if (log) log.warn('car signals: ' + res.error); return; }
+        const lines = Probe.grouped(res, 150);
+        if (log && !this.namesLogged) { this.namesLogged = true; log.info('car signals: ' + res.hits.length + ' in ' + res.interfaces + ' interfaces'); lines.forEach((l) => log.info('car signal ' + l)); }
+        this.overlay = { mode: 'names', page: 0, title: 'Car signals by name (' + res.hits.length + ' in ' + res.interfaces + ' interfaces)',
+            lines: lines.length ? lines : ['None of this car\'s interface names look related.'] };
     }
 
     /* ---------------- tabs ---------------- */

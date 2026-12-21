@@ -24,7 +24,7 @@ module.exports = {
     'identity: id, version, logging id, vendor'() {
         assert.strictEqual(app.id, 'markwwd_mtrack');
         assert.strictEqual(app.title, 'M Track');
-        assert.strictEqual(app.version, '0.3.1');
+        assert.strictEqual(app.version, '0.3.2');
         assert.ok(/^[A-Z0-9]{4}$/.test(app.loggingId));
         assert.strictEqual(app.vendor, 'markwwd');
         assert.strictEqual(app.autostart, true);
@@ -82,7 +82,13 @@ module.exports = {
         assert.strictEqual(c.path, 'apps/markwwd_mtrack');
         assert.deepStrictEqual(c.mguHmi, ['ID7']);
         assert.ok(c.requires && c.requires['cluster-render'], 'requires cluster-render');
-        assert.strictEqual(c.build.python, 'kit/tools/build.py');
+        // the Store runs M Track's own entry, which runs the kit's build (and the kit's folders are what it reads)
+        assert.strictEqual(c.build.python, 'tools/build_app.py');
+        const entry = fs.readFileSync(path.join(ROOT, c.build.python), 'utf8');
+        assert.ok(/kit', 'tools', 'build\.py'/.test(entry), 'runs the kit\'s build');
+        assert.ok(c.build.shared.indexOf('kit/tools') >= 0);
+        // the app itself declares none of the car's speed-limit signals: the build finds them on the unit
+        assert.deepStrictEqual(require(path.join(APP, 'mt_probe_targets.js')), []);
         assert.strictEqual(c.build.output, 'dist/{id}@{version}.tgz');
         c.build.shared.forEach((p) => assert.ok(fs.existsSync(path.join(ROOT, p)), p));
         assert.ok(fs.existsSync(path.join(ROOT, c.path, 'icon.png')));

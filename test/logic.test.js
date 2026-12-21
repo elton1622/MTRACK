@@ -137,6 +137,67 @@ module.exports = {
         assert.strictEqual(none.ok, false);
         assert.ok(/cannot be read/.test(none.error) && none.hits.length === 0);
     },
+    async 'live car signals: read only while open, the newest value kept, an interface that fails said so'() {
+        const P = require(A + 'mt_probe');
+        const subs = [], handlers = {};
+        const signals = {
+            watch: (iface, inst, h) => {
+                if (/Broken/.test(iface)) return Promise.resolve({ error: 'no such instance', shutdown: () => Promise.resolve() });
+                handlers[iface] = h;
+                const sub = { proxy: { iface }, closed: false, shutdown: () => { sub.closed = true; return Promise.resolve(); } };
+                subs.push(sub);
+                return Promise.resolve(sub);
+            },
+            on: (p, name, fn) => { handlers[p.iface + '#' + name] = fn; return Promise.resolve(); },
+        };
+        const targets = [
+            { iface: 'de.x.TrafficSignDisplayControl', instance: '1', fields: { displaySpeedLimit: 'rs' }, events: [] },
+            { iface: 'de.x.CCP', instance: 'Main_Instance', fields: {}, events: ['effectiveSpeedLimit'] },
+            { iface: 'de.x.Broken', instance: '1', fields: { statusSpeedLimitX: 'r' }, events: [] },
+        ];
+        const live = new P.Live({ signals, targets, log: null });
+        await live.start();
+        assert.strictEqual(live.ready, 3);
+        handlers['de.x.TrafficSignDisplayControl'].displaySpeedLimit({ speedLimit: 50, unit: 'KMH' });
+        handlers['de.x.TrafficSignDisplayControl'].displaySpeedLimit({ speedLimit: 90, unit: 'KMH' });
+        handlers['de.x.CCP#effectiveSpeedLimit']({ value: 90, list: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] });
+        const lines = live.lines(150);
+        assert.ok(/^TrafficSignDisplayControl\.displaySpeedLimit {2}x2 {2}\{"speedLimit":90,"unit":"KMH"\}$/.test(lines[0]), lines[0]);
+        assert.ok(/CCP\.effectiveSpeedLimit \[event\] {2}x1/.test(lines[1]) && /11 in all/.test(lines[1]), lines[1]);
+        assert.ok(/Broken\.statusSpeedLimitX {2}x0 {2}\(no such instance\)/.test(lines[2]), lines[2]);
+        live.stop();
+        assert.ok(subs.every((s) => s.closed), 'every subscription closed with the list');
+        // a long value wraps, three lines at most
+        assert.ok(P.wrap('x'.repeat(400), 150, '      ').length === 3 && P.show(undefined) === '(nothing yet)');
+    },
+    'the build finds the car\'s speed-limit signals on the head unit: read-only, optional, never the bulk or the setters'() {
+        const cp = require('child_process'), fs = require('fs'), os = require('os'), path = require('path');
+        if (cp.spawnSync('python3', ['--version']).error) return;       // no Python here (the car's test run): the PC covers it
+        const f = path.join(os.tmpdir(), 'mt-unit-' + process.pid + '.json');
+        fs.writeFileSync(f, JSON.stringify({ interfaces: {
+            'de.bmw.infotainment.vehicle.Vehicle2': { fields: { statusCarSpeed2: { getter: 1, notifier: 1 } } },
+            'de.bmw.dass.driverassistanceapplications.TrafficSignDisplayControl': { fields: { displaySpeedLimit: { getter: 1, notifier: 1 }, displayColor: { getter: 1 }, controlIt: { setter: 1 } } },
+            'de.bmw.infotainment.fasus.FASuS': { fields: { statusNextSpeedLimitRecognition: { getter: 1, notifier: 1 }, statusSLITextMessage: { notifier: 1 }, statusParkAssist: { getter: 1 }, statusDCCLimiter: { getter: 1 } } },
+            'de.bmw.infotainment.navigation.adasng.CCP': { events: [{ name: 'effectiveSpeedLimit' }, { name: 'curvature' }] },
+            'de.bmw.infotainment.navigation.ADAS': { fields: { speedLimitProfileNavGraph2: { getter: 1, setter: 1 } } },
+            'de.bmw.infotainment.x.NoInstance': { fields: { statusSpeedLimitX: { getter: 1 } } },
+        }, instanceIDs: { 'de.bmw.dass.driverassistanceapplications.TrafficSignDisplayControl': { 1: 1 }, 'de.bmw.infotainment.fasus.FASuS': { 1: 1 },
+            'de.bmw.infotainment.navigation.adasng.CCP': { Main_Instance: 7 }, 'de.bmw.infotainment.navigation.ADAS': { 1: 1 } } }));
+        const r = cp.spawnSync('python3', [path.join(__dirname, '..', 'tools', 'build_app.py'), '--pick', f], { encoding: 'utf8' });
+        fs.unlinkSync(f);
+        assert.strictEqual(r.status, 0, r.stderr);
+        const out = JSON.parse(r.stdout);
+        assert.deepStrictEqual(out.targets.map((t) => t.iface.split('.').pop()), ['TrafficSignDisplayControl', 'FASuS', 'CCP']);
+        assert.deepStrictEqual(out.targets[0].fields, { displayColor: 'r', displaySpeedLimit: 'rs' });       // the setter-only field left out
+        assert.deepStrictEqual(out.targets[1].fields, { statusDCCLimiter: 'r', statusNextSpeedLimitRecognition: 'rs', statusSLITextMessage: 's' });
+        assert.deepStrictEqual([out.targets[2].instance, out.targets[2].events], ['Main_Instance', ['effectiveSpeedLimit']]);
+        Object.keys(out.signals).forEach((i) => {
+            const e = out.signals[i];
+            assert.ok(e._optional && e._instances, i + ' optional, with its instance');
+            Object.keys(e).forEach((k) => { if (k[0] !== '_') assert.ok(/^(r|s|rs)$/.test(e[k]), i + '.' + k + ' read-only'); });
+            assert.ok(!e._methods, 'no methods');
+        });
+    },
     'scale: diesel defaults are consistent'() {
         const sc = R.resolveScale(settings({}), 'diesel');
         assert.deepStrictEqual(sc, { profile: 'diesel', max: 6000, redline: 5000, warn: 4200, shiftStart: 3000, shiftPoint: 4400 });
