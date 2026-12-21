@@ -35,7 +35,7 @@ const HEAD = [
  */
 function background() {
     const W = C.WING, SU = C.PANELS.setup, ZL = G.zoomOf('left') || { k: 1, cx: 0, cy: 0 }, ZR = G.zoomOf('right') || ZL;
-    const SG = C.CAR.signWindow, LM = C.CAR.limWindow, MS = C.PANELS.message, midY = (MS.top + MS.bottom) / 2;
+    const SG = C.CAR.signWindow, LM = C.CAR.limWindow, MS = C.PANELS.message, LS = C.PANELS.limit;
     const PUMP = [C.PANELS.strip.rangeX - 28, C.PANELS.strip.baseline - 23];      // the range's pump, top left
     return HEAD + `
 uniform vec4 u_msg;
@@ -132,30 +132,40 @@ void main() {
     float arrow = edge(max(max(${f(PUMP[0] - 11)} - pp.x, pp.x - ${f(PUMP[0] - 3)}), abs(pp.y - ${f(PUMP[1] + 16)}) - (${f(PUMP[0] - 3)} - pp.x) * 0.625));
     arrow = max(arrow, box(pp - vec2(${f(PUMP[0] - 12.5)}, ${f(PUMP[1] + 16)}), vec2(2.5, 1.5)));
     col = mix(col, vec3(0.98), arrow);
-    // The message bar (u_msg: shown, the open doors as bits 1 FL 2 FR 4 RL 8 RR, the triangle 1 amber 2 red): a frame
-    // open at the bottom between the brackets' feet, a car with its open doors, a warning triangle.
-    if (pp.y > ${f(MS.top - 2)} && pp.y < ${f(MS.bottom)} && abs(pp.x - ${f(MS.cx)}) < ${f(MS.half + 2)}) {
+    // The message bar, as the M cluster's (u_msg: x shown, y the open doors as bits 1 FL 2 FR 4 RL 8 RR, z the warning
+    // triangle 1 white 2 amber 3 red, w M Track's own speed-limit sign): a line between the brackets' "0"s whose ends
+    // turn down and fade, the triangle above its right end, the car with its open doors under it in the bottom row.
+    vec2 mq = vec2(abs(pp.x - ${f(MS.cx)}), pp.y - ${f(MS.y)});
+    if (mq.x < ${f(MS.half + 2)} && mq.y > -52.0) {
         if (u_msg.x > 0.5) {
-            vec2 fq = abs(pp - vec2(${f(MS.cx)}, ${f(MS.top + 70)})) - vec2(${f(MS.half - MS.r)}, ${f(70 - MS.r)});
-            float fd = length(max(fq, vec2(0.0))) + min(max(fq.x, fq.y), 0.0) - ${f(MS.r)};
-            col = mix(col, u_line, edge(abs(fd) - 0.8) * 0.9);
-            vec2 c = (pp - vec2(${f(MS.iconX)}, ${f(midY)})) / 0.72;
-            if (u_msg.y > 0.5 && abs(c.x) < 20.0 && abs(c.y) < 23.0) {
-                if (abs(c.x) < 15.0) { uv = c + vec2(22.0, 114.0); paint = vec3(0.80, 0.83, 0.88); }
-                float front = step(c.y, 1.0), sx = sign(c.x);
+            float ex = mq.x - ${f(MS.half - MS.r)};
+            float ld = ex > 0.0 ? abs(length(vec2(ex, mq.y - ${f(MS.r)})) - ${f(MS.r)}) + step(${f(MS.r)}, mq.y) * 9.0 : abs(mq.y);
+            col = mix(col, u_line, edge(ld - 1.5) * (1.0 - smoothstep(${f(MS.r * 0.35)}, ${f(MS.r)}, mq.y) * step(0.0, ex)));
+            // the plate under the line: a faint sheen fading down
+            col += vec3(0.055, 0.060, 0.070) * step(1.0, mq.y) * (1.0 - smoothstep(1.0, 20.0, mq.y)) * (1.0 - smoothstep(${f(MS.half - 60)}, ${f(MS.half - MS.r)}, mq.x));
+            vec2 c = pp - vec2(${f(MS.icon[0])}, ${f(MS.icon[1])});
+            if (u_msg.y > 0.5 && abs(c.x) < 26.0 && abs(c.y) < 28.0) {
+                if (abs(c.x) < 14.5) { uv = c + vec2(26.0, 196.0); paint = vec3(0.90, 0.91, 0.93); }
+                // an open door: a stroke from its hinge out and back (the front doors above the middle, the rear below)
+                float front = step(c.y, 0.0), sx = sign(c.x);
                 float bit = sx < 0.0 ? mix(4.0, 1.0, front) : mix(8.0, 2.0, front);
-                vec2 h = vec2(sx * 8.5, mix(3.0, -7.0, front)), dv = vec2(sx * 7.0, 6.0);
-                vec2 pa = c - h;
+                vec2 pa = c - vec2(sx * 12.5, mix(2.0, -11.5, front)), dv = vec2(sx * 10.0, 8.5);
                 float seg = length(pa - dv * clamp(dot(pa, dv) / dot(dv, dv), 0.0, 1.0));
-                col = mix(col, vec3(1.0, 0.62, 0.08), edge(seg - 1.5) * mod(floor(u_msg.y / bit), 2.0));
+                col = mix(col, vec3(0.95), edge(seg - 1.25) * mod(floor(u_msg.y / bit), 2.0));
             }
         }
         if (u_msg.z > 0.5) {
-            vec2 t = pp - vec2(${f(MS.triX)}, ${f(midY + 1)});
+            vec2 t = (pp - vec2(${f(MS.tri[0])}, ${f(MS.tri[1])})) / ${f(MS.triK)};
             float td = max(t.y - 10.0, abs(t.x) * 0.866 - (t.y + 12.0) * 0.5);
-            float mark = max(edge(abs(td + 1.6) - 1.3), max(box(t - vec2(0.0, -0.5), vec2(1.3, 4.2)), box(t - vec2(0.0, 6.2), vec2(1.3, 1.3))) * step(td, -3.0));
-            col = mix(col, u_msg.z > 1.5 ? vec3(1.0, 0.20, 0.15) : vec3(1.0, 0.72, 0.10), mark * step(td, 0.6));
+            float mark = max(edge(abs(td + 1.5) - 1.0), max(box(t - vec2(0.0, -0.5), vec2(1.1, 4.0)), box(t - vec2(0.0, 6.0), vec2(1.1, 1.1))) * step(td, -3.0));
+            col = mix(col, u_msg.z > 2.5 ? vec3(1.0, 0.20, 0.15) : (u_msg.z > 1.5 ? vec3(1.0, 0.72, 0.10) : u_line), mark * step(td, 0.5));
         }
+    }
+    // M Track's own speed-limit sign, where the M cluster has it: a white disc in a red ring (the figure is a text layer)
+    float sr = length(pp - vec2(${f(LS.cx)}, ${f(LS.cy)}));
+    if (u_msg.w > 0.5 && sr < ${f(LS.r + 2)}) {
+        col = mix(col, vec3(0.96), edge(sr - ${f(LS.r)}));
+        col = mix(col, vec3(0.86, 0.06, 0.08), edge(abs(sr - ${f(LS.r * (LS.ring[0] + LS.ring[1]) / 2)}) - ${f(LS.r * (LS.ring[1] - LS.ring[0]) / 2)}));
     }
     col = mix(col, paint, texture2D(u_panel, uv / vec2(192.0, 256.0)).r);
     // BMW's gear letter, the car's own badge, BMW's AUTO H and (P) show through (M Track draws none of them)
@@ -164,7 +174,8 @@ void main() {
     // round window and its LIM ASSIST symbol through one in the tyre block
     if (mod(u_fade.x, 2.0) > 0.5) a *= smoothstep(${f(SG.r - SG.fade)}, ${f(SG.r)}, length(pp - vec2(${f(SG.cx)}, ${f(SG.cy)})));
     if (u_fade.x > 1.5) a *= win(pp, vec4(${f(LM.x)}, ${f(LM.y)}, ${f(LM.w)}, ${f(LM.h)}), ${f(LM.fade)});
-    if (u_strip < 0.5 && pp.y >= ${f(C.CAR.stripY)}) a = 0.0;
+    // BMW's own bottom row (setting): open, but for the message while one shows
+    if (u_strip < 0.5 && pp.y >= ${f(C.CAR.stripY)} && (u_msg.x < 0.5 || mq.x > ${f(MS.half)})) a = 0.0;
     gl_FragColor = vec4(col * u_bright, a * u_alive);
 }
 `;

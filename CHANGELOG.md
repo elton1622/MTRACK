@@ -1,5 +1,26 @@
 # Changelog
 
+## M Track 0.3.4 (2026-12-21)
+
+The door message and the speed-limit sign, against two photos of BMW's own M cluster (one with a door open, one of
+the left wing with a recognized limit).
+
+- **The door message as the M cluster draws it.** 0.3.3's framed box was not it. Now: a line between the brackets'
+  "0"s, at their lower half, whose ends turn down and fade; under it, in the bottom row where the mode stands
+  otherwise, the car in plan view with each open door swung out, and the message (*Door open*, or a Check Control
+  message's own name); the warning triangle above the line's right end, beside the right "0" (white for a door, amber
+  or red while a Check Control message is active). The mode and OFF make room while it shows.
+- **M Track's own speed-limit sign where the M cluster has it**: on the left wing's bottom edge, between the fuel
+  dial and the bracket. The car draws its own sign under the panel at its own place and that cannot be moved, so M
+  Track has to draw the sign itself, and for that it must read the limit from the car. The sign is drawn and placed
+  (the demo shows it: 50, 90, 120); while it shows, BMW's window is closed. **On the road BMW's own sign still shows
+  at BMW's place**: how this car says a limit is not known yet, and M Track draws no limit it is not sure of.
+- **The car's speed-limit signals are recorded.** The signals the build added are now read in the background
+  (read-only, 20 s after the start), and each change is kept with the time and the car's speed: *Diagnostics → Car
+  signals → History*, saved across restarts. After a drive past a few signs, one photo of that list (parked) tells
+  the format, and the next version draws the sign from it. These signals were never subscribed on this car before:
+  a start that ends while they are being subscribed leaves them alone the next time (until the list is opened).
+
 ## M Track 0.3.3 (2026-12-21)
 
 **0.3.2 did not install on the G21.** BMW's app manager refused the update (`UPDATE_FAILED:

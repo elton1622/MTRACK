@@ -27,6 +27,9 @@ const { Telemetry } = require('./mt_telemetry');
 const { Spring, Lead } = require('./mt_smooth');
 const { DieselSim } = require('./mt_sim');
 const Sg = require('./mt_signals');
+const Probe = require('./mt_probe');
+let Targets = [];
+try { Targets = require('./mt_probe_targets'); if (!Array.isArray(Targets)) Targets = []; } catch (e) { Targets = []; }
 const { Signals } = Sg;
 const { ClusterOut } = require('./mt_cluster');
 
@@ -90,6 +93,7 @@ class Engine extends EventEmitter {
         this.pages.set(this._pageList());
         this.sig = new Signals({ source: this.source, log: this.log, guard: this.guard.guard, onSignal: (i, f, v, polled) => this._signal(i, f, v, polled) });
         this.sig.start().catch((e) => this.log.error('signals: ' + e));
+        this._probeSetup();
         if (this.settings.onChange) this.settings.onChange(this.guard.guard('settings', (k) => this._setting(k)));
         this.killPath = path.join(this.dataDir, C.FILES.kill);
         this.killTimer = setInterval(this.guard.guard('kill file', () => this._checkKill()), T.killPollMs);
@@ -114,8 +118,48 @@ class Engine extends EventEmitter {
         if (this.killTimer) clearInterval(this.killTimer);
         this.timer = this.killTimer = null;
         if (this.sig) this.sig.stop();
+        if (this.probeTimer) clearTimeout(this.probeTimer);
+        this.probeTimer = null;
+        if (this.probe) this.probe.stop();
         if (this.out) this.out.stop();
         this.out = null;
+    }
+
+    /* ---------------- the car's speed-limit signals (read and recorded, for Diagnostics > Car signals) ---------------- */
+    /**
+     * The signals the build added on this head unit are read in the background, a while after the start, and their
+     * changes recorded (mt_probe.Live): nothing of the theme depends on them yet. They were never subscribed before
+     * on this car, so a mark is left in the data folder while they are; a start that finds the mark (the app ended
+     * while subscribing them) leaves them alone until Car signals is opened by hand.
+     */
+    _probeSetup() {
+        const targets = this.probeTargets || Targets;
+        this.probe = new Probe.Live({ signals: this.source, targets, log: this.log, file: path.join(this.dataDir, C.FILES.history), speed: () => this.tele.get('speed') });
+        this.probeMark = path.join(this.dataDir, C.FILES.probeMark);
+        this.probeOff = '';
+        if (!targets.length || !this.source || typeof this.source.watch !== 'function') return;
+        let marked = false;
+        try { marked = fs.existsSync(this.probeMark); } catch (e) { marked = true; }
+        if (marked) {
+            this.probeOff = 'Not read since the start: the app ended last time while these were being subscribed. Opening this list reads them.';
+            this.log.warn('car signals: not subscribed at this start (the last start ended while subscribing them)');
+            return;
+        }
+        this.probeTimer = setTimeout(this.guard.guard('car signals', () => { this.probeTimer = null; this.startProbe(); }), T.probeDelayMs);
+        if (this.probeTimer.unref) this.probeTimer.unref();
+    }
+    /** Subscribes them now (also from Diagnostics > Car signals). */
+    startProbe() {
+        if (!this.probe || this.probe.running || this.stopped || !this.probe.targets.length) return;
+        if (this.probeTimer) { clearTimeout(this.probeTimer); this.probeTimer = null; }
+        try { fs.writeFileSync(this.probeMark, String(this.now())); } catch (e) { /* no mark: read anyway */ }
+        this.probeOff = '';
+        const done = () => {
+            if (this.stopped) return;
+            this.probeTimer = setTimeout(() => { this.probeTimer = null; try { fs.unlinkSync(this.probeMark); } catch (e) { /* gone */ } }, T.probeSettleMs);
+            if (this.probeTimer.unref) this.probeTimer.unref();
+        };
+        this.probe.start().then(done, (e) => { this.log.warn('car signals: ' + e); done(); });
     }
 
     /** The supervisor's loop. It always goes on: a tick that throws is counted by the guard and the next one runs. */
@@ -256,19 +300,27 @@ class Engine extends EventEmitter {
     }
     /**
      * What the message bar says: an open door (while it is open), else a Check Control message's own name for
-     * TIMING.msgShowMs after M Track came back from giving way to it; the triangle while any message is active.
+     * TIMING.msgShowMs after M Track came back from giving way to it. The triangle: 2 (amber) or 3 (red, when the
+     * newest named message is a red one) while any Check Control message is active, else 1 (white) with a door open.
      */
     _message(now) {
         const mask = D.doorMask(this.doorState);
         const active = num(this.tele.get('ccCount')) && this.tele.get('ccCount') > 0;
-        let text = '', red = false;
-        if (mask) text = 'DOOR OPEN';
-        else if (active && num(this.ccNewAt) && now - this.ccNewAt >= 0 && now - this.ccNewAt < T.ccHoldMs + T.msgShowMs) {
-            const m = this.ccLast && this.ccName && this.ccName[this.ccLast.id];
-            text = m ? m.name : 'CHECK CONTROL MESSAGE';
-            red = !!(m && D.ccRed(m.color));
-        }
-        return { text, doors: mask, triangle: active ? (red ? 2 : 1) : 0 };
+        const m = active && this.ccLast && this.ccName ? this.ccName[this.ccLast.id] : null;
+        let text = '';
+        if (mask) text = 'Door open';
+        else if (active && num(this.ccNewAt) && now - this.ccNewAt >= 0 && now - this.ccNewAt < T.ccHoldMs + T.msgShowMs) text = m ? m.name : 'Check Control message';
+        return { text, doors: mask, triangle: active ? (m && D.ccRed(m.color) ? 3 : 2) : (mask ? 1 : 0) };
+    }
+    /**
+     * The speed limit M Track draws itself, at the M cluster's place: only the demo's for now. The car's own
+     * signals for it are recorded (Diagnostics > Car signals > History) until their format is known; until then
+     * BMW's own sign shows through its window.
+     */
+    _limit(now) {
+        if (!this.demo) return null;
+        const s = Math.floor(Math.max(0, now - this.demo.start) / 6000) % 3;
+        return [50, 90, 120][s];
     }
 
     _bcClick() {
@@ -430,7 +482,7 @@ class Engine extends EventEmitter {
         return V.build({
             t, sc, cold, rpm: rpmShown, shift, mode: this.demo ? (t.mode || 'sport') : s.mode,
             bc: { page: this.pages.current(), index: this.pages.index(), count: this.pages.count() },
-            demo: !!this.demo, night, get: this.get, message: this._message(now),
+            demo: !!this.demo, night, get: this.get, message: this._message(now), limit: this._limit(now),
         });
     }
 
@@ -498,7 +550,7 @@ class Engine extends EventEmitter {
         const shift = this.prevLights.update(t.rpm, sc, cold, now, this.get('shiftFlash') !== false);
         const mode = this.demo ? (t.mode || 'sport') : t.mode;
         const view = V.build({ t, sc, cold, rpm: t.rpm, shift, mode, bc: { page: this.pages.current(), index: this.pages.index(), count: this.pages.count() },
-            demo: !!this.demo, night: false, get: this.get, message: this._message(now) });
+            demo: !!this.demo, night: false, get: this.get, message: this._message(now), limit: this._limit(now) });
         return { view, t, sc, cold, rpm: t.rpm, shift, mode, get: this.get, speedText: require('./mt_format').speed(t.speed, this.get('speedCal')) };
     }
 

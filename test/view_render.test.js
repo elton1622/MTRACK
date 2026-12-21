@@ -147,31 +147,63 @@ module.exports = {
         const n = v.uniforms.fuel.u_norm, e = Geo.gaugePoint(0, -1);
         assert.ok((e[0] - fp[0]) * n[0] + (e[1] - fp[1]) * n[1] > 0, 'the fill side is the empty side');
     },
-    'view: the message bar: a door or a message\'s name in plain letters that fit, the triangle, the mph line making room'() {
+    'view: the message bar as the M cluster\'s: the text in the mode\'s place under the line, the triangle in OFF\'s place'() {
         const P = C.PANELS.message;
         const none = build(T0, { speed2: 'mph' });
         assert.deepStrictEqual(none.uniforms.bg.u_msg, [0, 0, 0, 0]);
-        assert.deepStrictEqual([none.texts.msg.text, none.texts.speed2.text, none.texts.unit2.text], ['', '54', 'mph']);
-        const d = build(T0, { speed2: 'mph' }, { message: { text: 'DOOR OPEN', doors: 5, triangle: 0 } });
-        assert.deepStrictEqual(d.uniforms.bg.u_msg, [1, 5, 0, 0]);
-        assert.deepStrictEqual([d.texts.msg.text, d.texts.msg.scale, d.texts.speed2.text, d.texts.unit2.text], ['DOOR OPEN', 1, '', ''], 'the second speed makes room');
-        // the triangle alone (a message still active, its name no longer shown): no frame, the mph line stays
-        const tri = build(T0, { speed2: 'mph' }, { message: { text: '', doors: 0, triangle: 2 } });
-        assert.deepStrictEqual([tri.uniforms.bg.u_msg, tri.texts.speed2.text], [[0, 0, 2, 0], '54']);
+        assert.deepStrictEqual([none.texts.msg.text, none.texts.mode.text, none.texts.speed2.text], ['', 'SPORT', '54']);
+        const d = build(Object.assign({}, T0, { rpm: 0 }), { speed2: 'mph' }, { message: { text: 'Door open', doors: 5, triangle: 1 } });
+        assert.deepStrictEqual(d.uniforms.bg.u_msg, [1, 5, 1, 0]);
+        assert.deepStrictEqual([d.texts.msg.text, d.texts.msg.scale, d.texts.mode.text, d.texts.off.text], ['Door open', 1, '', ''], 'the mode and OFF make room');
+        assert.strictEqual(d.texts.speed2.text, '54', 'the second speed stays: the line runs under it');
+        assert.strictEqual(build(Object.assign({}, T0, { rpm: 0 })).texts.off.text, 'OFF');
+        // the triangle alone (a message still active, its name no longer shown): no line, the mode stays
+        const tri = build(T0, {}, { message: { text: '', doors: 0, triangle: 3 } });
+        assert.deepStrictEqual([tri.uniforms.bg.u_msg, tri.texts.mode.text], [[0, 0, 3, 0], 'SPORT']);
         // the car's own words: accents dropped, unknown letters as spaces, a long name smaller so it ends inside the frame
         const long = build(T0, {}, { message: { text: 'Reifendruck pr\u00fcfen: \u00d6lstand \u2013 Stra\u00dfe \u4e2d gesperrt!', doors: 0, triangle: 1 } });
         assert.strictEqual(long.texts.msg.text, 'Reifendruck prufen: Olstand Strasse gesp');
-        assert.ok(F.covers(F.lbl, long.texts.msg.text) && F.covers(F.lbl, 'DOOR OPEN') && F.covers(F.lbl, 'CHECK CONTROL MESSAGE'));
+        assert.ok(F.covers(F.lbl, long.texts.msg.text) && F.covers(F.lbl, 'Door open') && F.covers(F.lbl, 'Check Control message'));
         assert.ok(long.texts.msg.scale < 1 && long.texts.msg.scale >= 0.6);
-        assert.ok(F.width(F.lbl, long.texts.msg.text, P.cap, 0.6) * long.texts.msg.scale <= P.room + 0.5, 'inside the frame');
-        // the bar sits between the brackets\' feet, above BMW\'s bottom row, clear of BMW\'s sign and gear letter
-        const m = V.TEXT.msg.rect, SG = C.CAR.signWindow, g = C.CAR.gearWindow;
-        assert.ok(P.bottom <= C.CAR.stripY && P.top > 560, 'above BMW\'s bottom row');
+        assert.ok(F.width(F.lbl, long.texts.msg.text, P.cap, 0.4) * long.texts.msg.scale <= P.room + 0.5, 'inside its room');
+        // as measured on BMW\'s M cluster: the line between the brackets\' "0"s at their lower half, the triangle above
+        // its right end, the car and the text under it in the bottom row; clear of BMW\'s sign, gear letter and belt light
+        const m = V.TEXT.msg.rect, SG = C.CAR.signWindow, g = C.CAR.gearWindow, n0 = S.numeralPos(0, -1), zc = Geo.zoomOf('centre');
+        const zero = Geo.placeRect(zc, { x: n0.x, y: n0.baseline - C.BRACKET.numeral.cap, w: F.width(F.track, '0', C.BRACKET.numeral.cap, 0), h: C.BRACKET.numeral.cap });
+        assert.ok(P.y > zero.y + zero.h / 2 && P.y < zero.y + zero.h + 4, 'the line at the lower half of the "0"s (' + P.y + ' in ' + Math.round(zero.y) + '-' + Math.round(zero.y + zero.h) + ')');
+        assert.ok(P.cx - P.half > zero.x + zero.w + 8 && P.cx - P.half < zero.x + zero.w + 60, 'its end just inside the "0"');
         assert.ok(P.cx - P.half > SG.cx + SG.r + 8, 'right of BMW\'s speed-limit sign');
         assert.ok(P.cx + P.half < g.x - 8, 'left of BMW\'s gear letter');
-        assert.ok(P.iconX - 20 > P.cx - P.half && P.triX + 14 < P.cx + P.half, 'the car and the triangle inside the frame');
-        assert.ok(P.cx - P.room / 2 > P.iconX + 16 && P.cx + P.room / 2 < P.triX - 14, 'the text between the car and the triangle');
-        assert.ok(m.y >= P.top && m.y + m.h <= C.PANEL.h, 'the text layer under the frame\'s top');
+        assert.ok(P.tri[1] + 16 * P.triK < P.y && P.tri[0] + 14 * P.triK < P.cx + P.half, 'the triangle above the line, inside its end');
+        assert.ok(P.icon[1] - 27 > P.y + P.r && P.icon[1] + 27 <= C.PANEL.h - 10 && P.icon[0] - 24 > P.cx - P.half, 'the car under the line, on the panel');
+        assert.ok(P.icon[0] - 24 > 626 + 20, 'clear of BMW\'s seat-belt light');
+        assert.ok(P.cx - P.room / 2 > P.icon[0] + 24, 'the text clear of the car');
+        assert.ok(m.y > P.y + 4 && m.y + m.h <= C.PANEL.h, 'the text layer under the line');
+    },
+    'view: M Track\'s own speed-limit sign on the left wing\'s bottom edge; BMW\'s window closes while it shows'() {
+        const L = C.PANELS.limit, SG = C.CAR.signWindow;
+        const v = build(T0, {}, { limit: 50 });
+        assert.deepStrictEqual([v.uniforms.bg.u_msg[3], v.uniforms.bg.u_fade[0], v.texts.limit.text, v.texts.limit.scale], [1, 0, '50', 1]);
+        const three = build(T0, {}, { limit: 120 });
+        assert.ok(three.texts.limit.text === '120' && three.texts.limit.scale < 1, 'three figures smaller');
+        assert.ok(F.width(F.lbl, '120', L.cap, 0) * three.texts.limit.scale < 2 * L.r * L.ring[0] - 4, 'inside the ring');
+        assert.ok(F.width(F.lbl, '90', L.cap, 0) < 2 * L.r * L.ring[0] - 8);
+        // no limit known, or one that is no sign's figure: BMW's own sign through its window, as before
+        [undefined, null, 0, 3, 400, NaN, '50'].forEach((x) => {
+            const b = build(T0, {}, { limit: x });
+            assert.deepStrictEqual([b.uniforms.bg.u_msg[3], b.uniforms.bg.u_fade[0], b.texts.limit.text], [0, 1, ''], String(x));
+        });
+        assert.strictEqual(build(T0, { carSign: false }, {}).uniforms.bg.u_fade[0], 0);
+        // the place: centred on the wing's bottom contour (within a few px), clear of the dial, the tyre figures, the bottom row
+        const edge = Geo.placeRect(Geo.zoomOf('left'), { x: 0, y: C.WING.bottom, w: 1, h: 1 }).y;
+        assert.ok(Math.abs(L.cy - edge) <= 6, 'on the wing\'s bottom edge (' + Math.round(edge) + ')');
+        const dial = V.EFFECTS.filter((e) => e.name === 'fuel')[0].place;
+        assert.ok(L.cx - L.r > dial.x + dial.w + 4, 'right of the fuel dial');
+        assert.ok(L.cx + L.r < SG.cx - SG.r, 'left of where BMW draws its own');
+        assert.ok(L.cy + L.r < C.PANELS.strip.baseline - C.PANELS.strip.cap - 20, 'above the bottom row');
+        ['pRL', 'tRL', 'pRR', 'tRR'].forEach((k) => { const r = V.TEXT[k].place; assert.ok(r.y + r.h < L.cy - L.r + 12 || r.x > L.cx + L.r || r.x + r.w < L.cx - L.r, k); });
+        const r = V.TEXT.limit.rect;
+        assert.ok(inside(r) && Math.abs(r.x + r.w / 2 - L.cx) <= 1, 'the figure\'s layer centred on the sign');
     },
     'view: no badge of M Track\'s own; the car\'s badge shows through a window nothing else covers'() {
         const bw = C.CAR.badgeWindow, v = build(T0);

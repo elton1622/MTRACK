@@ -15,9 +15,13 @@ it should, and never shows numbers it does not have.
   beside it has a window too (*Appearance → BMW's AUTO H* can close that one, never the (P)'s).
 - **BMW's recognized speed-limit sign** shows through a round window at the foot of the left rev bracket, drawn by the
   car as always (M Track never draws a limit of its own). LIM ASSIST's window is an option (*Appearance*).
-- **Diagnostics → Car signals** reads the head unit's list of interfaces and, while its list is open, the car's
-  speed-limit and limiter signals the build found there: getters and notifications only. It writes nothing to the car
-  and calls no method.
+- **Diagnostics → Car signals** reads the head unit's list of interfaces and the car's speed-limit and limiter
+  signals the build found there: getters and notifications only. It writes nothing to the car and calls no method.
+  From 0.3.4 those signals are read in the background (from 20 s after the start) and their changes recorded in the
+  app's data folder; nothing on the cluster depends on them yet. A start that ends while they are being subscribed
+  leaves them alone at the next one.
+- **M Track draws no speed limit it is not sure of.** Its own sign shows only from a limit it has as a number; until
+  this car's signal is decoded that is the demo's alone, and on the road BMW's own sign shows through its window.
 - **The message bar is M Track's own notice, never a replacement.** BMW's Check Control pop-up always comes first: M
   Track gives way to it. The bar (an open door; afterwards the message's name; a triangle while a message is active)
   only says what the car's own signals say, and shows nothing when they are missing. The door switches are read only

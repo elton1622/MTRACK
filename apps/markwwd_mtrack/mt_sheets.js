@@ -221,6 +221,12 @@ function panelSheet() {
         const half = y < 111 ? 7 - (y - 102) * 0.25 : y > 120 ? 5 + (y - 120) * 0.3 : 0;
         for (let x = 15; x < 29; x++) if (Math.abs(x + 0.5 - 22) < half) sh.data[y * sh.w + x] = 45;
     }
+    // The message bar's car, as BMW's door picture: a plan view in outline, 28 x 54 about (26, 196), the windscreen and
+    // rear window as strokes, the roof a soft plate. The background's shader adds the open doors.
+    sh.poly([[20, 170], [32, 170], [37, 174], [38.5, 184], [38.5, 213], [37, 219], [32, 222], [20, 222], [15, 219], [13.5, 213], [13.5, 184], [15, 174], [20, 170]], 2.3);
+    sh.poly([[17.5, 186], [26, 183.5], [34.5, 186]], 2.1);
+    sh.poly([[18.5, 211], [26, 213], [33.5, 211]], 2.0);
+    for (let y = 191; y < 207; y++) for (let x = 19; x < 33; x++) sh.data[y * sh.w + x] = Math.max(sh.data[y * sh.w + x], 62);
     // Drive mode, transmission, oil and tank pictograms, centres 60 px apart.
     const x = 85;
     for (let i = 0; i < 32; i++) {

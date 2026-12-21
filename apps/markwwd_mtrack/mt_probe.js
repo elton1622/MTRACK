@@ -8,7 +8,7 @@
  * installer checks every app against) and picks the names that look related, for Diagnostics > Car signals: a photo
  * of that list says which signal a later version can read.
  *
- * Read-only. find() reads one file. Live subscribes, only while its list is open, to the signals the build found on
+ * Read-only. find() reads one file. Live subscribes (in the background, a while after the app's start) to the signals the build found on
  * this head unit (mt_probe_targets.js): getters and notifications, never a setter or a method.
  *
  *   find(file) -> { ok, error, interfaces, hits: [{ iface, name, kind, access, strong, instances }] }   (strong first)
@@ -100,25 +100,83 @@ function show(v) {
 }
 
 /**
- * The live values of the signals the build found. Subscribed only between start() and stop() (the list open), one
- * interface after another, as the native binding wants; a handler only keeps the newest value and counts.
+ * The values of the signals the build found, read only (getters and notifications, as the kit's watch does it; never
+ * a setter or a method). Subscribed between start() and stop(), one interface after another, as the native binding
+ * wants. A handler keeps the newest value and counts; a value that differs from the one before is also kept as a
+ * change, with the time and the car's speed then (the last `keep` per signal, saved to `file`), so that after a drive
+ * the list tells how the car says a speed limit: History, in Diagnostics > Car signals.
+ *   new Live({ signals, targets, log, file, speed: () => km/h or null, clock: () => 'hh:mm:ss', keep, lookMs })
  */
 class Live {
     constructor(o) {
         this.signals = o.signals; this.log = o.log; this.targets = o.targets || [];
+        this.file = o.file || null; this.speed = o.speed || (() => null); this.keep = o.keep || 8;
+        this.lookMs = o.lookMs === undefined ? 250 : o.lookMs;
+        this.clock = o.clock || (() => { const d = new Date(), p = (n) => (n < 10 ? '0' : '') + n; return p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds()); });
         this.rows = []; this.subs = []; this.running = false; this.ready = 0; this.gen = 0;
+        this.saved = {}; this.dirty = false; this.saveTimer = null;
+        if (this.file) {
+            try {
+                const d = JSON.parse(fs.readFileSync(this.file, 'utf8'));
+                if (d && d.v === 1 && d.rows && typeof d.rows === 'object') this.saved = d.rows;
+            } catch (e) { /* none yet */ }
+        }
+        this.targets.forEach((t) => {
+            Object.keys(t.fields || {}).forEach((name) => this.rows.push(this._row(t.iface, name, 'field')));
+            (t.events || []).forEach((name) => this.rows.push(this._row(t.iface, name, 'event')));
+        });
     }
+    _row(iface, name, kind) {
+        const old = this.saved[iface + '.' + name];
+        const hist = Array.isArray(old) ? old.filter((h) => h && typeof h.text === 'string').slice(-this.keep) : [];
+        return { iface, name, kind, n: 0, value: undefined, error: '', hist, last: hist.length ? hist[hist.length - 1].text : null, seen: 0, pending: false };
+    }
+    /** A value came. A signal that comes many times a second is looked at four times a second at most (the rest only counted). */
+    _got(r, v) {
+        r.n++; r.value = v;
+        const t = Date.now();
+        if (t - r.seen < this.lookMs && t >= r.seen) { r.pending = true; return; }
+        r.seen = t; r.pending = false;
+        this._note(r, v);
+    }
+    _settle() { this.rows.forEach((r) => { if (r.pending) { r.pending = false; this._note(r, r.value); } }); }
+    _note(r, v) {
+        const text = show(v).slice(0, 240);
+        if (text === r.last) return;
+        r.last = text;
+        const sp = this.speed();
+        r.hist.push({ at: this.clock(), sp: typeof sp === 'number' && isFinite(sp) ? Math.round(sp) : null, text });
+        while (r.hist.length > this.keep) r.hist.shift();
+        this.dirty = true;
+        if (this.file && !this.saveTimer) {
+            this.saveTimer = setTimeout(() => { this.saveTimer = null; this.save(true); }, 60000);
+            if (this.saveTimer.unref) this.saveTimer.unref();
+        }
+    }
+    /**
+     * Writes the changes kept so far: a whole file, replaced in one step. `later`: without holding the app up (the
+     * minute's save while driving); else before returning (the app stopping).
+     */
+    save(later) {
+        this._settle();
+        if (!this.file || !this.dirty) return;
+        this.dirty = false;
+        const rows = {};
+        this.rows.forEach((r) => { if (r.hist.length) rows[r.iface + '.' + r.name] = r.hist; });
+        const text = JSON.stringify({ v: 1, rows }), tmp = this.file + '.new';
+        const failed = (e) => { if (e && this.log) this.log.warn('car signals: history not saved: ' + e.message); };
+        if (later) { fs.writeFile(tmp, text, (e) => (e ? failed(e) : fs.rename(tmp, this.file, failed))); return; }
+        try { fs.writeFileSync(tmp, text); fs.renameSync(tmp, this.file); } catch (e) { failed(e); }
+    }
+    /** Forgets the changes kept (a new drive to record). */
+    clear() { this.rows.forEach((r) => { r.hist = []; r.last = null; }); this.dirty = true; this.save(); }
     start() {
-        if (this.running) return Promise.resolve();
+        if (this.running) return this.started || Promise.resolve();
         this.running = true; this.ready = 0;
         const gen = ++this.gen;
-        this.rows = [];
-        this.targets.forEach((t) => {
-            Object.keys(t.fields || {}).forEach((name) => this.rows.push({ iface: t.iface, name, kind: 'field', n: 0, value: undefined, error: '' }));
-            (t.events || []).forEach((name) => this.rows.push({ iface: t.iface, name, kind: 'event', n: 0, value: undefined, error: '' }));
-        });
+        this.rows.forEach((r) => { r.n = 0; r.value = undefined; r.error = ''; });
         const row = (iface, name) => this.rows.filter((r) => r.iface === iface && r.name === name)[0];
-        const got = (r) => (v) => { r.n++; r.value = v; };
+        const got = (r) => (v) => this._got(r, v);
         const one = (t) => {
             const handlers = {};
             Object.keys(t.fields || {}).forEach((name) => { handlers[name] = got(row(t.iface, name)); });
@@ -137,12 +195,15 @@ class Live {
         };
         let chain = Promise.resolve();
         this.targets.forEach((t) => { chain = chain.then(() => (gen === this.gen && this.running ? one(t) : null)); });
+        this.started = chain;
         return chain;
     }
     stop() {
         this.running = false; this.gen++;
         this.subs.forEach((s) => { try { if (s && s.shutdown) s.shutdown(); } catch (e) { /* closing */ } });
         this.subs = [];
+        if (this.saveTimer) { clearTimeout(this.saveTimer); this.saveTimer = null; }
+        this.save();
     }
     /** One signal a line (two where its value is long): interface.member, how many came, the newest value. */
     lines(width) {
@@ -150,6 +211,19 @@ class Live {
         this.rows.forEach((r) => {
             const head = r.iface.split('.').slice(-1)[0] + '.' + r.name + (r.kind === 'event' ? ' [event]' : '') + '  x' + r.n + '  ';
             wrap(head + (r.error ? '(' + r.error + ')' : show(r.value)), width, '      ').slice(0, 3).forEach((l) => out.push(l));
+        });
+        return out;
+    }
+    /** Each signal's changes, oldest first: the time, the car's speed then, the value (two lines where it is long). */
+    history(width) {
+        this._settle();
+        const out = [];
+        this.rows.forEach((r) => {
+            if (!r.hist.length) return;
+            out.push('> ' + r.iface.split('.').slice(-1)[0] + '.' + r.name + (r.kind === 'event' ? ' [event]' : ''));
+            r.hist.forEach((h) => {
+                wrap('  ' + h.at + '  ' + (h.sp === null ? '  -' : (h.sp < 10 ? '  ' : h.sp < 100 ? ' ' : '') + h.sp) + ' km/h  ' + h.text, width, '                      ').slice(0, 2).forEach((l) => out.push(l));
+            });
         });
         return out;
     }

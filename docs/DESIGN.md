@@ -170,22 +170,39 @@ M Track's layout, outside the right wing; a test keeps every M Track layer off i
 - **A long name.** The wing bows inward above and below its middle, so the overview's top line has the least room
   (`SETUP_ROOM`); a string wider than its room is scaled down to fit `PANELS.setup.inside` px inside the contour.
 
-## The message bar (0.3.3)
+## The message bar (0.3.3, redrawn in 0.3.4)
 
-On the M cluster a door or a Check Control message shows in a bar between the brackets' feet, above the bottom row,
-with a warning triangle at its right. BMW's own cluster draws its door picture under the panel, where M Track covers
-it, so M Track draws the bar itself (`PANELS.message`):
+BMW's own cluster draws its door picture under the panel, where M Track covers it, so M Track draws the message
+itself (`PANELS.message`). 0.3.4 follows a photo of BMW's M cluster with a door open (an X4 M; the brackets' "0"s
+at x 188 and 685, y 987 of the photo, 1.16 panel px per photo px between them):
 
-- a rounded frame (r 14) open at the bottom, x 722-1198, top y 612, ending at y 656 above the bottom row: right of
-  BMW's speed-limit sign (its window ends at x 582), left of BMW's gear letter (x 1380), between the brackets' "0"s;
-- the text on the label face, centred at x 960, baseline 642, at most 330 px wide (a longer name is drawn smaller,
-  down to 60 %; past 40 letters it is cut). The car's own names are made plain first: accents dropped, ß as ss,
-  anything the face lacks as a space;
-- at the left (x 752) the small car from the panel art at 72 %, with a short amber stroke at each open door;
-- at the right (x 1168) the warning triangle, amber or red, while any Check Control message is active. The triangle
-  shows without the frame once the name's 20 s are over.
+| On the photo | Photo px | Here (panel px) |
+|---|---|---|
+| the line: flat, its ends turning down a quarter circle and fading | x 232-660, y 993, ends down to 1003 | x 712-1208, y 629 (the lower half of the "0"s, which span y 610-640), r 13 |
+| the warning triangle, outlined, above the line's right end | centre (640, 968), 28 wide | centre (1187, 600), 34 wide |
+| the car in plan view, the open door swung out from its hinge | centre (265, 1038), 47 high | centre (756, 681), 54 high |
+| the message, centred under the line | centre y 1030 | centre x 960, baseline 683, capitals 20 px |
 
-The second speed line (mph) is not drawn while the bar's text shows: they share the place.
+- The text is on the label face, at most 340 px wide (a longer name is drawn smaller, down to 60 %; past 40 letters
+  it is cut). The car's own names are made plain first: accents dropped, ß as ss, anything the face lacks as a space.
+- The car is a 28 × 54 outline in the panel art; the shader adds a stroke per open door from its hinge, out and back.
+- The triangle is white with a door open, amber while a Check Control message is active, red for a red message. It
+  shows without the line once a message's name has had its 20 s.
+- The mode (bottom row, centre) is not drawn while the message shows, and OFF (beside the right "0") not while the
+  triangle does: they share those places, as on BMW's.
+- With *BMW's bottom row* (setting), the row is opened but for the line's width while a message shows.
+
+## M Track's own speed-limit sign (0.3.4)
+
+On BMW's M cluster the recognized limit sits on the left wing's bottom edge, between the fuel dial and the bracket
+(a photo of the left side: the sign's centre on the wing's contour, about a third of the way from the dial's "0" to
+the bracket's "0", between the range and the clock below it). `PANELS.limit`: centre (341, 571), r 40: the wing's
+bottom edge is at y 575 at this size. A white disc in a red ring (0.70 to 0.95 r) from the background's shader, the
+figure a text layer in the label face (24 px capitals, 19 px for three figures).
+
+The KOMBI draws its own sign under the panel at BMW's place (`CAR.signWindow`) and a window cannot move it. So M
+Track's sign needs the limit as a number, and shows only when it has one (`build({ limit })`; BMW's window is then
+closed). Until the car's signal for it is decoded only the demo has one.
 
 ## Corrections (0.2.1)
 

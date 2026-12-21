@@ -150,9 +150,15 @@ const PANELS = {
     // right: the odometer over a hairline, the BC page's two title lines, two rows
     bc: { odo: { x: 1396, baseline: 294 }, rule: [1393, 1698, 312], title: { x: 1465, rows: [356, 396] }, labelX: 1465, valueX: 1520, rows: [450, 501],
         labelCap: 12, valueCap: 24, unitCap: 15, titleCap: 16 },
-    // the message bar between the brackets' feet, over the bottom row (panel px, not zoomed): a frame open at the
-    // bottom, a car with its open doors at its left end, the message, a warning triangle at its right end
-    message: { cx: 960, half: 238, top: 612, bottom: 656, r: 14, baseline: 642, cap: 17, room: 330, iconX: 752, triX: 1168 },
+    // the message bar, as the M cluster has it (panel px, not zoomed; measured on a photo of BMW's M cluster with a
+    // door open, docs/DESIGN.md): a line between the brackets' "0"s at their lower half, each end turning down a
+    // quarter circle (`r`) and fading; the warning triangle above the line's right end; under the line, in the bottom
+    // row in place of the mode, the car with its open doors (`icon`, the panel art's 28 x 54 car) and the message
+    message: { cx: 960, half: 248, y: 629, r: 13, baseline: 683, cap: 20, room: 340, icon: [756, 681], tri: [1187, 600], triK: 1.35 },
+    // M Track's own speed-limit sign where the M cluster has it: on the left wing's bottom edge, its centre just above
+    // the contour (panel px; the wing's bottom edge is at y 575 at this size). `ring`: the red ring's inner and outer
+    // radius as parts of r
+    limit: { cx: 341, cy: 571, r: 40, ring: [0.70, 0.95], cap: 24, cap3: 19 },
     // right, the drive overview: four rows of an icon, a line of text and slanted level bars, inside the right wing
     // `inside`: how far a line's end stays inside the wing's contour (a longer string is drawn smaller)
     setup: { x: 1474, iconX: 1433, top: 231, rowH: 60, barY: 54, pitch: 78, bar: 72, barH: 4.4, rows: [268, 328, 388, 448], inside: 12 },
@@ -192,6 +198,8 @@ const TIMING = {
     rpmStaleMs: 1500,
     pollAfterMs: 200,         // ask the car for speed / rpm when no notification came for this long
     tyrePollMs: 10000,        // and for the tyres this often
+    probeDelayMs: 20000,      // the car's speed-limit signals are subscribed this long after the start (the theme first)
+    probeSettleMs: 10000,     // and count as subscribed safely once the app still runs this long after
     pollBackoffMs: 2000,
     ccHoldMs: 15000,         // a new Check Control message: M Track gives way this long
     ccBaseMs: 10000,         // the first newCCMessage this soon after start is the car's last one read back, not a new one
@@ -212,7 +220,8 @@ const TIMING = {
 };
 
 /** Filenames in the app's data folder. */
-const FILES = { kill: 'DISABLE' };
+/** In the app's data folder: the kill file; the car's speed-limit signals' changes; a mark while those are subscribed. */
+const FILES = { kill: 'DISABLE', history: 'car_signals.json', probeMark: 'car_signals.starting' };
 
 /** cluster-render: the socket (overridable only for the emulator) and the version this app needs. */
 const RENDERER = {

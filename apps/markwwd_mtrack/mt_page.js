@@ -60,7 +60,6 @@ class Page {
         this.tab = 'home';
         this.picker = null;
         this.overlay = null;       // { mode, page, title, lines }: a list over the page (Diagnostics > Car signals)
-        this.live = null;          // mt_probe.Live: the car's speed-limit signals, read only while that list is open
         this.note = '';
         this.noteAt = 0;
         const g = eng && eng.guard ? eng.guard.guard : (n, fn) => fn;
@@ -212,21 +211,30 @@ class Page {
     }
 
     /**
-     * Diagnostics > Car signals, over the page. Two lists, a page at a time, each made to be photographed:
-     *   live    the newest value of each speed-limit and limiter signal the build found on this head unit
-     *           (mt_probe.Live: read-only, subscribed only while this list is open)
-     *   names   every related name in the head unit's own interface list, with its full interface name
+     * Diagnostics > Car signals, over the page. Three lists, a page at a time, each made to be photographed:
+     *   live      the newest value of each speed-limit and limiter signal the build found on this head unit
+     *   history   each of those signals' changes since they were first read, with the time and the car's speed then
+     *             (recorded in the background, mt_probe.Live: after a drive past a few signs it tells how the car
+     *             says a limit)
+     *   names     every related name in the head unit's own interface list, with its full interface name
+     * All read only.
      */
     drawOverlay(cv, bottom) {
         const o = this.overlay, x = 40, y = 44, w = W - 80, h = bottom - 52, CH = 150;
+        const live = this.live();
         cv.fillRect(0, 36, W, bottom - 36 + 8, '#000000d8');
         this.card(cv, x, y, w, h);
         let lines, title;
+        const none = ['This build reads none of the car\'s speed-limit signals (see the Build lines above).', 'Photograph the Names list instead.'];
+        const off = this.eng && this.eng.probeOff ? ['! ' + this.eng.probeOff] : [];
         if (o.mode === 'live') {
-            const n = this.live ? this.live.targets.length : 0;
-            title = 'Car signals, live values' + (this.live && this.live.ready < n ? ' (reading ' + this.live.ready + ' of ' + n + ' interfaces)' : '');
-            lines = n ? this.live.lines(CH) : ['This build has none of the car\'s speed-limit signals (they are added when the app is built on the head unit).',
-                'Photograph the Names list instead.'];
+            const n = live.targets.length;
+            title = 'Car signals, live values' + (live.running && live.ready < n ? ' (reading ' + live.ready + ' of ' + n + ' interfaces)' : '');
+            lines = n ? off.concat(live.lines(CH)) : none;
+        } else if (o.mode === 'history') {
+            const hl = live.history(CH);
+            title = 'Car signals, history (each change, with the time and the car\'s speed)';
+            lines = !live.targets.length ? none : off.concat(hl.length ? hl : ['Nothing recorded yet. Drive past a few speed-limit signs, then photograph this list while parked.']);
         } else {
             title = o.title;
             lines = o.lines;
@@ -239,27 +247,38 @@ class Page {
             cv.text(String(l).slice(0, CH + 8), x + 22, y + 60 + i * 20, 14, l[0] === '>' ? COL.accentHi : l[0] === '#' ? COL.green : l[0] === '!' ? COL.accent : COL.text, { literal: true });
         });
         const by = y + h - 54;
-        this.button(cv, x + 22, by, 190, 42, o.mode === 'live' ? 'Names' : 'Live values', () => this.carSignals(o.mode === 'live' ? 'names' : 'live'), 'sigmode', '');
-        this.button(cv, x + 224, by, 170, 42, 'Next page', () => { o.page = (o.page + 1) % pages; }, 'signext', pages > 1 ? 'primary' : '');
-        this.button(cv, x + 406, by, 130, 42, 'Close', () => this.closeOverlay(), 'sigclose', '');
-        cv.text('Photograph every page. Nothing is sent to the car: these are read only, and only while this list is open.', x + 556, by + 27, 14, COL.faint, { literal: true });
+        let bx = x + 22;
+        [['live', 'Live values', 150], ['history', 'History', 120], ['names', 'Names', 110]].forEach((m) => {
+            this.button(cv, bx, by, m[2], 42, m[1], () => this.carSignals(m[0]), 'sig' + m[0], o.mode === m[0] ? 'primary' : '');
+            bx += m[2] + 10;
+        });
+        this.button(cv, bx, by, 140, 42, 'Next page', () => { o.page = (o.page + 1) % pages; }, 'signext', '');
+        this.button(cv, bx + 150, by, 110, 42, 'Close', () => this.closeOverlay(), 'sigclose', '');
+        cv.text('Photograph every page. Read only: nothing is sent to the car.', bx + 280, by + 27, 14, COL.faint, { literal: true });
     }
     closeOverlay() {
-        if (this.live) this.live.stop();
         this.overlay = null;
         this.kick();
     }
-    /** Opens the list: mode 'live' (when the build found signals) or 'names'. */
+    /** The engine's reader of the car's speed-limit signals (one of its own only if the engine did not start). */
+    live() {
+        if (this.eng && this.eng.probe) return this.eng.probe;
+        if (!this.ownLive) this.ownLive = new Probe.Live({ signals: this.ctx.signals, targets: Targets, log: this.ctx.log });
+        return this.ownLive;
+    }
+    /** Opens a list: 'live' (when the build found signals), 'history' or 'names'. */
     carSignals(mode) {
-        const log = this.ctx.log;
-        if (!this.live) this.live = new Probe.Live({ signals: this.ctx.signals, targets: Targets, log });
-        const m = mode || (Targets.length ? 'live' : 'names');
-        if (m === 'live') {
-            this.overlay = { mode: 'live', page: 0 };
-            if (Targets.length) this.live.start().then(null, (e) => { if (log) log.warn('car signals: ' + e); });
+        const log = this.ctx.log, live = this.live();
+        const m = mode || (live.targets.length ? 'live' : 'names');
+        if (m === 'live' || m === 'history') {
+            this.overlay = { mode: m, page: 0 };
+            // read them now if they are not read yet (the background start is still ahead, or was left out)
+            if (live.targets.length && !live.running) {
+                if (this.eng && this.eng.startProbe) this.eng.startProbe();
+                else live.start().then(null, (e) => { if (log) log.warn('car signals: ' + e); });
+            }
             return;
         }
-        this.live.stop();
         const res = Probe.find();
         if (!res.ok) { this.overlay = { mode: 'names', page: 0, title: 'Car signals', lines: [res.error, Probe.CATALOG] }; if (log) log.warn('car signals: ' + res.error); return; }
         const lines = Probe.grouped(res, 150);

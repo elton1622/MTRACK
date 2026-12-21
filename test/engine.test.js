@@ -169,9 +169,9 @@ module.exports = {
         r.feed(DOORS, 'CentralLockingSystemAndPanelStatus', door({ DRD: 'TUERKONTAKT_OFFEN', PSDR: 1 }));
         r.run(300, 0, 'D');
         assert.strictEqual(r.eng.decision.show, true, 'standing with a door open: M Track stays, with the bar');
-        assert.deepStrictEqual(r.eng._message(r.now()), { text: 'DOOR OPEN', doors: 1 + 8, triangle: 0 });
+        assert.deepStrictEqual(r.eng._message(r.now()), { text: 'Door open', doors: 1 + 8, triangle: 1 });
         const pv = r.eng.previewModel().view;
-        assert.deepStrictEqual([pv.texts.msg.text, pv.uniforms.bg.u_msg], ['DOOR OPEN', [1, 9, 0, 0]], 'the view is given the message');
+        assert.deepStrictEqual([pv.texts.msg.text, pv.uniforms.bg.u_msg], ['Door open', [1, 9, 1, 0]], 'the view is given the message');
         assert.strictEqual(r.eng.status().telemetry.filter((row) => row[0] === 'doors')[0][2], 'FL RR');
         r.run(300, C.TIMING.doorMovingKmh + 3, 'D');
         assert.strictEqual(r.eng.decision.show, false);
@@ -194,9 +194,12 @@ module.exports = {
         assert.strictEqual(r.eng.decision.reason, 'cc', 'BMW\'s display first');
         r.run(C.TIMING.ccHoldMs + C.TIMING.showHoldMs + 200, 52);
         assert.strictEqual(r.eng.decision.show, true);
-        assert.deepStrictEqual(r.eng._message(r.now()), { text: 'Reifendruck pr\u00fcfen', doors: 0, triangle: 1 });
+        assert.deepStrictEqual(r.eng._message(r.now()), { text: 'Reifendruck pr\u00fcfen', doors: 0, triangle: 2 });
         r.run(C.TIMING.msgShowMs, 52);
-        assert.deepStrictEqual(r.eng._message(r.now()), { text: '', doors: 0, triangle: 1 }, 'the name goes, the triangle stays');
+        assert.deepStrictEqual(r.eng._message(r.now()), { text: '', doors: 0, triangle: 2 }, 'the name goes, the amber triangle stays');
+        r.feed(DOORS, 'CentralLockingSystemAndPanelStatus', door({ PSD: 1 }));
+        assert.deepStrictEqual(r.eng._message(r.now()), { text: 'Door open', doors: 2, triangle: 2 }, 'a door too: its text, the message\'s triangle');
+        r.feed(DOORS, 'CentralLockingSystemAndPanelStatus', door({}));
         r.feed(CCM, 'basicList', [{ ccmId: 41, activeState: 'INAKTIV' }]);
         r.go(10);
         assert.strictEqual(r.eng._message(r.now()).triangle, 0);
@@ -207,12 +210,77 @@ module.exports = {
         red.feed(CCM, 'basicList', [{ ccmId: 7, activeState: 'AKTIV' }]);
         red.feed(KI2, 'newCCMessage', { cCIdentifier: 7, cCName: 'Engine oil pressure', cCColor: 'RED' });
         red.run(C.TIMING.ccHoldMs + C.TIMING.showHoldMs + 200, 52);
-        assert.deepStrictEqual(red.eng._message(red.now()), { text: 'Engine oil pressure', doors: 0, triangle: 2 });
+        assert.deepStrictEqual(red.eng._message(red.now()), { text: 'Engine oil pressure', doors: 0, triangle: 3 });
         const bare = rig();
         bare.show();
         bare.feed(CCM, 'basicList', [{ ccmId: 9, activeState: 'AKTIV' }]);
         bare.run(C.TIMING.ccHoldMs + C.TIMING.showHoldMs + 300, 52);
-        assert.deepStrictEqual(bare.eng._message(bare.now()), { text: 'CHECK CONTROL MESSAGE', doors: 0, triangle: 1 });
+        assert.deepStrictEqual(bare.eng._message(bare.now()), { text: 'Check Control message', doors: 0, triangle: 2 });
+    },
+    'the speed limit M Track draws itself: only the demo\'s until the car\'s signal is known; BMW\'s sign shows otherwise'() {
+        const r = rig();
+        r.show(0, 'P');
+        assert.strictEqual(r.eng._limit(r.now()), null);
+        let v = r.eng.previewModel().view;
+        assert.deepStrictEqual([v.uniforms.bg.u_msg[3], v.uniforms.bg.u_fade[0], v.texts.limit.text], [0, 1, ''], 'driving: BMW\'s own sign through its window');
+        assert.strictEqual(r.eng.startDemo(), '');
+        v = r.eng.previewModel().view;
+        assert.deepStrictEqual([v.uniforms.bg.u_msg[3], v.uniforms.bg.u_fade[0], v.texts.limit.text], [1, 0, '50'], 'the demo: M Track\'s sign, BMW\'s window closed');
+        r.run(6100, 0, 'P');
+        assert.strictEqual(r.eng.previewModel().view.texts.limit.text, '90');
+        r.eng.stopDemo();
+        assert.strictEqual(r.eng.previewModel().view.uniforms.bg.u_msg[3], 0);
+    },
+    async 'the car\'s speed-limit signals are read in the background, after the theme; a start that died subscribing them leaves them alone'() {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mt-pr-'));
+        const mark = path.join(dir, C.FILES.probeMark);
+        const handlers = {};
+        const source = {
+            watch: (iface, inst, h) => { handlers[iface] = h; return Promise.resolve({ available: true, proxy: { iface }, shutdown: () => Promise.resolve() }); },
+            on: (p, name, fn) => { handlers[p.iface + '#' + name] = fn; return Promise.resolve(); },
+        };
+        const targets = [{ iface: 'de.x.TrafficSignDisplayControl', instance: '1', fields: { displaySpeedLimit: 'rs' }, events: ['signChanged'] }];
+        const make = () => {
+            const v = {};
+            app.settings.forEach((s) => { v[s.key] = s.default; });
+            const eng = new Engine({ log: quiet, settings: { get: (k) => v[k], set() {}, onChange() {} }, signals: source, dataDir: dir, Out: FakeOut });
+            eng.probeTargets = targets;
+            return eng;
+        };
+        const saved = [C.TIMING.probeDelayMs, C.TIMING.probeSettleMs];
+        C.TIMING.probeDelayMs = 30; C.TIMING.probeSettleMs = 30;
+        try {
+            const a = make();
+            a.start();
+            assert.strictEqual(a.probe.running, false, 'not at once: the theme\'s own signals first');
+            await sleep(60);
+            assert.strictEqual(a.probe.running, true);
+            assert.ok(fs.existsSync(mark), 'marked while they are subscribed');
+            handlers['de.x.TrafficSignDisplayControl'].displaySpeedLimit({ limit: 10 });
+            handlers['de.x.TrafficSignDisplayControl#signChanged']({ sign: 'A' });
+            await sleep(80);
+            assert.ok(!fs.existsSync(mark), 'the app went on running: the mark is gone');
+            a.stop();
+            const kept = JSON.parse(fs.readFileSync(path.join(dir, C.FILES.history), 'utf8'));
+            assert.deepStrictEqual(Object.keys(kept.rows).sort(), ['de.x.TrafficSignDisplayControl.displaySpeedLimit', 'de.x.TrafficSignDisplayControl.signChanged']);
+            // a start that finds the mark (the last one ended while subscribing): left alone until the list is opened
+            fs.writeFileSync(mark, '1');
+            const b = make();
+            b.start();
+            await sleep(80);
+            assert.strictEqual(b.probe.running, false);
+            assert.ok(/ended last time/.test(b.probeOff));
+            assert.strictEqual(b.probe.history(120).length, 4, 'what was recorded before is still listed (two signals, a change each)');
+            b.startProbe();                                   // Diagnostics > Car signals opened
+            assert.strictEqual(b.probe.running, true);
+            assert.strictEqual(b.probeOff, '');
+            await sleep(80);
+            assert.ok(!fs.existsSync(mark));
+            b.stop();
+        } finally {
+            C.TIMING.probeDelayMs = saved[0]; C.TIMING.probeSettleMs = saved[1];
+            fs.readdirSync(dir).forEach((f) => fs.unlinkSync(path.join(dir, f))); fs.rmdirSync(dir);
+        }
     },
     'the kill file: a data folder that cannot be checked counts as found'() {
         const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'mt-en-')), 'not-a-folder');

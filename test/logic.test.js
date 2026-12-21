@@ -157,7 +157,7 @@ module.exports = {
         assert.strictEqual(none.ok, false);
         assert.ok(/cannot be read/.test(none.error) && none.hits.length === 0);
     },
-    async 'live car signals: read only while open, the newest value kept, an interface that fails said so'() {
+    async 'the car\'s speed-limit signals: the newest value, each change kept with time and speed, an interface that fails said so'() {
         const P = require(A + 'mt_probe');
         const subs = [], handlers = {};
         const signals = {
@@ -175,7 +175,9 @@ module.exports = {
             { iface: 'de.x.CCP', instance: 'Main_Instance', fields: {}, events: ['effectiveSpeedLimit'] },
             { iface: 'de.x.Broken', instance: '1', fields: { statusSpeedLimitX: 'r' }, events: [] },
         ];
-        const live = new P.Live({ signals, targets, log: null });
+        const file = require('path').join(require('os').tmpdir(), 'mt-hist-' + process.pid + '.json');
+        let tick = 0;
+        const live = new P.Live({ signals, targets, log: null, file, speed: () => 47.2, clock: () => '12:00:0' + (++tick), lookMs: 0 });
         await live.start();
         assert.strictEqual(live.ready, 3);
         handlers['de.x.TrafficSignDisplayControl'].displaySpeedLimit({ speedLimit: 50, unit: 'KMH' });
@@ -185,8 +187,29 @@ module.exports = {
         assert.ok(/^TrafficSignDisplayControl\.displaySpeedLimit {2}x2 {2}\{"speedLimit":90,"unit":"KMH"\}$/.test(lines[0]), lines[0]);
         assert.ok(/CCP\.effectiveSpeedLimit \[event\] {2}x1/.test(lines[1]) && /11 in all/.test(lines[1]), lines[1]);
         assert.ok(/Broken\.statusSpeedLimitX {2}x0 {2}\(no such instance\)/.test(lines[2]), lines[2]);
+        // each change is kept with the time and the car's speed (the same value again is no change)
+        handlers['de.x.TrafficSignDisplayControl'].displaySpeedLimit({ speedLimit: 90, unit: 'KMH' });
+        const hist = live.history(150);
+        assert.deepStrictEqual(hist.slice(0, 3), ['> TrafficSignDisplayControl.displaySpeedLimit', '  12:00:01   47 km/h  {"speedLimit":50,"unit":"KMH"}', '  12:00:02   47 km/h  {"speedLimit":90,"unit":"KMH"}']);
+        assert.ok(/^> CCP\.effectiveSpeedLimit \[event\]$/.test(hist[3]) && hist.length <= 6, hist.join('|'));
+        for (let i = 0; i < 20; i++) handlers['de.x.TrafficSignDisplayControl'].displaySpeedLimit({ speedLimit: i });
+        assert.strictEqual(live.rows[0].hist.length, 8, 'the last 8 changes of a signal');
         live.stop();
         assert.ok(subs.every((s) => s.closed), 'every subscription closed with the list');
+        // a signal that comes many times a second is looked at a few times a second: the first, then the newest
+        const busy = new P.Live({ signals, targets: targets.slice(0, 1), log: null, clock: () => 't' });
+        await busy.start();
+        for (let i = 1; i <= 50; i++) handlers['de.x.TrafficSignDisplayControl'].displaySpeedLimit({ n: i });
+        assert.deepStrictEqual([busy.rows[0].n, busy.rows[0].hist.length], [50, 1]);
+        assert.deepStrictEqual(busy.history(150).slice(1).map((l) => l.replace(/^.*km\/h {2}/, '')), ['{"n":1}', '{"n":50}']);
+        busy.stop();
+        // kept across a restart
+        const again = new P.Live({ signals, targets, log: null, file });
+        assert.strictEqual(again.rows[0].hist.length, 8);
+        assert.strictEqual(again.rows[0].hist[7].text, '{"speedLimit":19}');
+        again.clear();
+        assert.strictEqual(new P.Live({ signals, targets, log: null, file }).history(150).length, 0);
+        require('fs').unlinkSync(file);
         // a long value wraps, three lines at most
         assert.ok(P.wrap('x'.repeat(400), 150, '      ').length === 3 && P.show(undefined) === '(nothing yet)');
     },

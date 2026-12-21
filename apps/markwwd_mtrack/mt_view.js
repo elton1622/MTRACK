@@ -117,7 +117,8 @@ const TEXTS = [
     T('scaleUnit', 'lbl', 18, 609, 1312, 'left', 172, 0, 14),
     T('demo', 'lbl', 14, 243, 960, 'center', 300, 5, 8),
     T('unit', 'lbl', CE.unit.cap, CE.unit.baseline, CE.unit.x, 'left', 90, 0.5, 6),
-    T('msg', 'lbl', P.message.cap, P.message.baseline, P.message.cx, 'center', P.message.room + 20, 0.6, 40),
+    T('msg', 'lbl', P.message.cap, P.message.baseline, P.message.cx, 'center', P.message.room + 20, 0.4, 40),
+    T('limit', 'lbl', P.limit.cap, P.limit.cy + P.limit.cap / 2, P.limit.cx, 'center', 2 * P.limit.r, 0, 3),
     T('speed2', 'num', CE.speed2.cap, CE.speed2.baseline, CE.speed2.x, 'center', 200, 0, 4),
     T('unit2', 'lbl', CE.unit2.cap, CE.unit2.baseline, CE.unit2.x, 'left', 70, 0.5, 4),
     T('off', 'lbl', P.off.cap, P.off.baseline, P.off.x, 'right', 80, 1.5, 4),
@@ -128,7 +129,8 @@ const TEXTS = [
 // with the layout (C.ZOOM), the bottom row keeps BMW's strip
 const GROUP = {};
 STRIP_TEXTS.forEach((t) => { GROUP[t.name] = null; });
-GROUP.msg = null;            // the message bar is a panel place, over the bottom row
+GROUP.msg = null;            // the message bar is a panel place, in the bottom row
+GROUP.limit = null;          // and so is M Track's own speed-limit sign
 TYRE_TEXTS.concat(ENGINE_TEXTS).forEach((t) => { GROUP[t.name] = 'left'; });
 GROUP.tyreBar = 'left'; GROUP.tyreDeg = 'left';
 BC_TEXTS.concat(SETUP_TEXTS).forEach((t) => { GROUP[t.name] = 'right'; });
@@ -201,6 +203,8 @@ function build(input) {
     const lightsOn = atPoint && (input.shift.on || get('shiftFlash') === false);
     const flashU = [atPoint ? 1 : 0, lightsOn ? 1 : 0];
     const tyres = (get('leftBlock') || 'tyres') === 'tyres';
+    // the recognized speed limit as a figure to show (km/h or mph as the car signs it), when M Track knows it
+    const ownLimit = num(input.limit) && input.limit >= 5 && input.limit <= 160 ? Math.round(input.limit) : 0;
 
     // background: black, BMW's gear letter open, the side blocks' hairlines and the tyre symbol
     const bw = C.CAR.badgeWindow;
@@ -226,7 +230,8 @@ function build(input) {
         // BMW's red (P) parking-brake light is a warning light: its window is always open
         u_parkWin: dwin(true, pw),
         // x: which of BMW's left-side drawings show through (1 the recognized sign, 2 LIM ASSIST, 3 both)
-        u_fade: [(get('carSign') !== false ? 1 : 0) + (lim ? 2 : 0), bw.fade, hw.fade, pw.fade],
+        // BMW's own sign shows through its window unless M Track draws the limit itself, at the M cluster's place
+        u_fade: [(get('carSign') !== false && !ownLimit ? 1 : 0) + (lim ? 2 : 0), bw.fade, hw.fade, pw.fade],
         u_lines: [TY.divider[0], TY.divider[1], TY.divider[2], tyres && !lim ? 0.82 : 0,
             r[0], r[1] - 52, r[2], 0.42, r[1] - 44, r[1], r[2], 0.85],
         u_ring: [TY.icon[0], TY.icon[1], TY.icon[2], tyres ? 0.75 : 0],
@@ -308,21 +313,22 @@ function build(input) {
     const valueCol = (v) => (v === Fm.DASH || v === '-:--' ? dim : value);
     const X_ = {};
     const TX = {};
-    TX.mode = { text: get('modeTag') === false ? '' : (ms && ms.track ? 'TRACK' : M.LABEL[input.mode] || ''), color: value };
+    // the message bar, as the M cluster's: an open door, or a Check Control message's own name (plain letters, made
+    // to fit), under the bar's line in the bottom row, where the mode stands otherwise; the triangle beside "0"
+    const im = input.message || {};
+    const msgText = plain(im.text || '').slice(0, 40);
+    const msgW = F.width(F.lbl, msgText, P.message.cap, 0.4);
+    TX.msg = { text: msgText, color: value, scale: msgW > P.message.room ? Math.max(0.6, Math.floor(P.message.room / msgW * 100) / 100) : 1 };
+    U.bg.u_msg = [msgText ? 1 : 0, msgText ? (im.doors || 0) : 0, im.triangle || 0, ownLimit ? 1 : 0];
+    TX.limit = { text: ownLimit ? String(ownLimit) : '', color: [0.07, 0.07, 0.08, 1], scale: ownLimit >= 100 ? P.limit.cap3 / P.limit.cap : 1 };
+    TX.mode = { text: get('modeTag') === false || msgText ? '' : (ms && ms.track ? 'TRACK' : M.LABEL[input.mode] || ''), color: value };
     TX.scaleUnit = { text: '1/min x1000', color: label };
     TX.demo = { text: input.demo ? 'DEMO' : '', color: accent };
     TX.unit = { text: 'km/h', color: unit };
-    // the message bar: an open door, or a Check Control message's own name (plain letters, made to fit); the
-    // triangle while any message is active. The second speed line makes room for the bar.
-    const im = input.message || {};
-    const msgText = plain(im.text || '').slice(0, 40);
-    const msgW = F.width(F.lbl, msgText, P.message.cap, 0.6);
-    TX.msg = { text: msgText, color: value, scale: msgW > P.message.room ? Math.max(0.6, Math.floor(P.message.room / msgW * 100) / 100) : 1 };
-    U.bg.u_msg = [msgText ? 1 : 0, msgText ? (im.doors || 0) : 0, im.triangle || 0, 0];
-    const mph = get('speed2') === 'mph' && !msgText;
+    const mph = get('speed2') === 'mph';
     TX.speed2 = { text: mph ? Fm.speed(num(t.speed) ? t.speed / 1.609344 : null, get('speedCal')) : '', color: value };
     TX.unit2 = { text: mph ? 'mph' : '', color: unit };
-    TX.off = { text: hasRpm && input.rpm < 1 ? 'OFF' : '', color: label };
+    TX.off = { text: hasRpm && input.rpm < 1 && !im.triangle ? 'OFF' : '', color: label };          // the triangle takes OFF's place
     // left: tyres (pressure over temperature per corner; amber well under the car's own target) or two readouts
     TX.tyreBar = { text: tyres ? 'bar' : '', color: label };
     TX.tyreDeg = { text: tyres ? '\u00b0C' : '', color: label };
