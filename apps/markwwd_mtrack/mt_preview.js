@@ -17,9 +17,39 @@ const hex2 = (v) => { const n = Math.max(0, Math.min(255, Math.round(v * 255)));
 const hex = (c, k, a) => '#' + hex2(c[0] * (k || 1)) + hex2(c[1] * (k || 1)) + hex2(c[2] * (k || 1)) + (a !== undefined ? hex2(a) : '');
 const num = (v) => typeof v === 'number' && isFinite(v);
 
+const INK = '#ffffff';
+/** The small car of a door message about (x, y): its open doors (1 FL, 2 FR, 4 RL, 8 RR) as strokes `w` px wide. */
+function doorCar(cv, P, k, at, mask, w) {
+    const icon = P(at[0], at[1]);
+    cv.roundRect(icon[0] - 12 * k, icon[1] - 26 * k, 24 * k, 52 * k, 5 * k, INK);
+    [-13, 12].forEach((dy) => cv.fillRect(icon[0] - 8 * k, icon[1] + dy * k, 16 * k, 5 * k, '#24242a'));
+    [1, 2, 4, 8].forEach((bit, i) => {
+        if (!(mask & bit)) return;
+        const s = i % 2 ? 1 : -1, y = icon[1] + (i < 2 ? -11 : 2) * k;
+        cv.line(icon[0] + s * 12 * k, y, icon[0] + s * 23 * k, y + 8 * k, w * k, INK);
+    });
+}
+/** The warning triangle about (x, y): 1 white, 2 amber, 3 red. */
+function triangle(cv, P, k, at, level) {
+    const t = P(at[0], at[1]), color = level === 3 ? '#ff3326' : level === 2 ? '#ffb819' : INK, top = [t[0], t[1] - 17 * k];
+    cv.polyline([top, [t[0] - 18 * k, t[1] + 14 * k], [t[0] + 18 * k, t[1] + 14 * k], top], 3.5 * k, color);
+    cv.text('!', t[0], t[1] + 8 * k, 21 * k, color, { align: 'center', font: 'bold', literal: true });
+}
+/** M Track's own message bar (u_msg style 1): its line, and the car while a door is open (the message is a text layer). */
+function messageBar(cv, P, k, msg) {
+    const b = C.PANELS.message, a = P(b.cx - b.half + b.r, b.y), e = P(b.cx + b.half - b.r, b.y), d = b.r * 0.7 * k;
+    cv.polyline([[a[0] - b.r * k, a[1] + d], [a[0], a[1]], [e[0], e[1]], [e[0] + b.r * k, e[1] + d]], Math.max(1, 3 * k), INK);
+    if (msg[1]) doorCar(cv, P, k, b.icon, msg[1], 3);
+}
+/** Where BMW's own door picture shows through (styles 2 and 3): an outline, as for its badge; the miniature cannot show it. */
+function doorWindow(cv, P, k, bottom) {
+    const t = C.CAR.doorWindow.top, y = t.y, a = P(t.x, y), c = P(t.x + t.w / 2, y + (bottom - y) / 2);
+    cv.strokeRoundRect(a[0], a[1], t.w * k, (bottom - y) * k, 4, 1, '#ffffff30');
+    cv.text('BMW\'s door picture', c[0], c[1], Math.max(9, 24 * k), '#8d929c', { align: 'center', literal: true });
+}
 // The head-unit preview can show the notice but cannot sample the factory car underneath.
 function doorNotice(cv, P, k, msg) {
-    const n = C.PANELS.doorNotice, lip = P(n.cx - n.half, n.lip), ink = '#ffffff';
+    const n = C.PANELS.doorNotice, lip = P(n.cx - n.half, n.lip), ink = INK;
     cv.card(lip[0], lip[1], n.half * 2 * k, (720 - n.lip) * k, 18 * k,
         [[0, '#797981'], [0.46, '#3c3b42'], [1, '#030304']]);
     const edge = [];
@@ -28,19 +58,9 @@ function doorNotice(cv, P, k, msg) {
         edge.push(P(n.cx + x, n.lip + 0.0085 * d * d));
     }
     cv.polyline(edge, Math.max(1, 5 * k), ink);
-    const label = P(n.cx, n.baseline), icon = P(n.icon[0], n.icon[1]);
+    const label = P(n.cx, n.baseline);
     cv.text(n.text, label[0], label[1], 35 * k, ink, { font: 'bold', literal: true, align: 'center' });
-    cv.roundRect(icon[0] - 12 * k, icon[1] - 26 * k, 24 * k, 52 * k, 5 * k, ink);
-    [-13, 12].forEach((dy) => cv.fillRect(icon[0] - 8 * k, icon[1] + dy * k, 16 * k, 5 * k, '#24242a'));
-    [1, 2, 4, 8].forEach((bit, i) => {
-        if (!(msg[1] & bit)) return;
-        const s = i % 2 ? 1 : -1, y = icon[1] + (i < 2 ? -11 : 2) * k;
-        cv.line(icon[0] + s * 12 * k, y, icon[0] + s * 23 * k, y + 8 * k, 5 * k, ink);
-    });
-    const t = P(n.tri[0], n.tri[1]), color = msg[2] === 3 ? '#ff3326' : msg[2] === 2 ? '#ffb819' : ink;
-    const top = [t[0], t[1] - 17 * k];
-    cv.polyline([top, [t[0] - 18 * k, t[1] + 14 * k], [t[0] + 18 * k, t[1] + 14 * k], top], 3.5 * k, color);
-    cv.text('!', t[0], t[1] + 8 * k, 21 * k, color, { align: 'center', font: 'bold', literal: true });
+    doorCar(cv, P, k, n.icon, msg[1], 5);
 }
 
 function draw(cv, x0, y0, k, m) {
@@ -160,9 +180,13 @@ function draw(cv, x0, y0, k, m) {
                 const PR = Pz('right'); cv.quad([PR(x, y + 4), PR(x + 8, y - 4), PR(x + SU.bar + 8, y - 4), PR(x + SU.bar, y + 4)], color);
             }
         });
-        if (bgU.u_msg[0] === 3) {
-            doorNotice(cv, P, k, bgU.u_msg);
-        } else {
+        // the message bar, the notice, or where BMW's own door picture is; the triangle by itself too
+        const msg = bgU.u_msg, style = msg[0], notice = style === 3;
+        if (style > 1) doorWindow(cv, P, k, notice ? C.PANELS.doorNotice.tri[1] - 24 : C.CAR.doorWindow.bottom.y + C.CAR.doorWindow.bottom.h);
+        if (notice) doorNotice(cv, P, k, msg);
+        else if (style === 1) messageBar(cv, P, k, msg);
+        if (msg[2]) triangle(cv, P, k, notice ? C.PANELS.doorNotice.tri : C.PANELS.message.tri, msg[2]);
+        if (view.show.centre !== false) {
             // gear, setup bars, rule, speed
             const gg = V.gearGlyphs(m.t || {});
             const gp = PC(CE.gear.x, CE.gear.baseline), spd = PC(CE.speed.x, CE.speed.baseline);
@@ -182,7 +206,9 @@ function draw(cv, x0, y0, k, m) {
             const s = tx[spec.name];
             if (!s || !s.text || (spec.name === 'demo')) return;
             if (V.STRIP_TEXTS.indexOf(spec.name) >= 0 && view.show.strip === false) return;
-            const xx = typeof s.x === 'number' ? s.x : spec.x, p = Pz(spec.zoom)(xx, spec.baseline);
+            // a smaller string keeps its baseline, or (mid) its middle
+            const lift = s.mid ? spec.cap * (1 - (s.scale || 1)) / 2 : 0;
+            const xx = typeof s.x === 'number' ? s.x : spec.x, p = Pz(spec.zoom)(xx, spec.baseline - lift);
             const isNum = spec.face === 'num', zk = (G.zoomOf(spec.zoom) || { k: 1 }).k;
             cv.text(s.text, p[0], p[1], Math.max(8, spec.cap * k * zk * (isNum ? 1.42 : 1.45) * (s.scale || 1)), hex([s.color[0], s.color[1], s.color[2]]),
                 { align: spec.align, font: isNum ? 'num' : (spec.name === 'mode' ? 'bold' : 'label'), literal: true });

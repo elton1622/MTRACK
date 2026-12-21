@@ -140,13 +140,18 @@ module.exports = {
         a.run(C.TIMING.showHoldMs + 200, 52);
         assert.strictEqual(a.eng.decision.show, true, 'an inactive entry does not block');
     },
-    'newCCMessage: the one read back at start is no new message; every later one is, the same again too'() {
+    'newCCMessage: the one read back at start, however often, is no new message; every later one is, the same again too'() {
         const r = rig();
         r.show();
         r.feed(KI2, 'newCCMessage', { ccId: 31 });           // the kit reads the field when it subscribes
         r.go(10);
         assert.strictEqual(r.eng.decision.show, true, 'the last message read back at start is not new');
-        r.feed(KI2, 'newCCMessage', { ccId: 31 });           // the same message sent again (a door opened once more)
+        r.feed(KI2, 'newCCMessage', { ccId: 31 });           // ... and again: the kit reads it twice, the binding sends it too
+        r.feed(KI2, 'newCCMessage', { ccId: 31 });
+        r.go(10);
+        assert.strictEqual(r.eng.decision.show, true, 'nor is the same one read again');
+        r.run(C.TIMING.ccBaseMs, 52);
+        r.feed(KI2, 'newCCMessage', { ccId: 31 });           // later: the same message sent again (a door opened once more)
         r.go(10);
         assert.strictEqual(r.eng.decision.reason, 'cc');
         r.run(C.TIMING.ccHoldMs + C.TIMING.showHoldMs + 200, 52);
@@ -161,6 +166,123 @@ module.exports = {
         late.feed(KI2, 'newCCMessage', { ccId: 5 });
         late.go(10);
         assert.strictEqual(late.eng.decision.reason, 'cc');
+        // another message soon after the start is new at once
+        const early = rig();
+        early.show();
+        early.feed(KI2, 'newCCMessage', { ccId: 5 });
+        early.feed(KI2, 'newCCMessage', { ccId: 6 });
+        early.go(10);
+        assert.strictEqual(early.eng.decision.reason, 'cc');
+        // the provider away and back: the same message read again is not new, another one is; later the same one is too
+        const back = rig();
+        let up = true;
+        back.eng.sig = { up: () => up, status: () => ({}), poll() {} };
+        back.show();
+        back.feed(KI2, 'newCCMessage', { ccId: 5 });
+        back.run(C.TIMING.ccBaseMs, 52);
+        up = false; back.run(500, 52); up = true;
+        back.feed(KI2, 'newCCMessage', { ccId: 5 });
+        back.run(300, 52);
+        assert.strictEqual(back.eng.decision.show, true, 'read again after the provider came back');
+        back.run(C.TIMING.ccRereadMs, 52);
+        back.feed(KI2, 'newCCMessage', { ccId: 5 });
+        back.go(10);
+        assert.strictEqual(back.eng.decision.reason, 'cc');
+    },
+    async 'over the kit\'s own signals.js: the car\'s last message, read several times at start and when its provider returns, is not new'() {
+        // the native binding's stand-in: every provider is there, a field answers its getter and is notified once on subscribing
+        const Module = require('module'), { SUBSCRIPTIONS } = require(A + 'mt_signals');
+        const last = { cCIdentifer: 31, cCShortName: 'Washer fluid', cCColor: 'YELLOW' }, avail = {};
+        const value = (f) => (f === 'newCCMessage' ? last : f === 'basicList' ? [{ ccmId: 31, activeState: 'AKTIV' }] : null);
+        const someip = { buildProxy: (cfg) => Promise.resolve({ init: () => Promise.resolve(), shutdown() {}, isAvailable: () => true,
+            subscribeToAvailability: (fn) => { avail[cfg.iface] = fn; fn(true); },
+            getValue: (f) => (value(f) ? Promise.resolve(value(f)) : Promise.reject(new Error('none'))),
+            subscribe: (o) => { if (value(o.name)) setImmediate(() => o.onReceive(value(o.name))); } }) };
+        const kit = require.resolve('../kit/runtime/signals.js'), load = Module._load, read = fs.readFileSync, had = require.cache[kit];
+        Module._load = function (name) { return name === 'someip' ? someip : load.apply(this, arguments); };
+        fs.readFileSync = function (f) {
+            const m = /someip(?:Interfaces|defs)[\\/](.*)\.json$/.exec(String(f));
+            const s = m && SUBSCRIPTIONS.filter((x) => x[0].replace(/\./g, '_') === m[1])[0];
+            if (!s) return read.apply(this, arguments);
+            const fields = {};
+            s[2].forEach((k) => { fields[k] = { getter: { id: 1 } }; });
+            return JSON.stringify({ iface: s[0], fields });
+        };
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mt-kit-'));
+        let eng = null, came = 0;
+        try {
+            delete require.cache[kit];
+            const v = {};
+            app.settings.forEach((s) => { v[s.key] = s.default; });
+            eng = new Engine({ log: quiet, settings: { get: (k) => v[k], onChange() {} }, signals: require(kit), dataDir: dir, Out: FakeOut });
+            const real = eng._signal.bind(eng);
+            eng._signal = (i, f, x, p) => { if (f === 'newCCMessage') came++; real(i, f, x, p); };
+            eng.start();
+            for (let i = 0; i < 40 && came < 3; i++) await sleep(25);
+            assert.ok(came >= 2, 'read more than once (' + came + ')');
+            assert.strictEqual(eng.ccNewAt, null, 'at start');
+            for (let i = 0; i < 40 && !eng.kiUp; i++) await sleep(25);
+            eng.started -= C.TIMING.ccBaseMs;                   // long after the start
+            avail[KI2](false);
+            for (let i = 0; i < 40 && eng.kiGoneAt === null; i++) await sleep(25);
+            const before = came;
+            avail[KI2](true);
+            for (let i = 0; i < 40 && came === before; i++) await sleep(25);
+            assert.ok(came > before, 'read again');
+            assert.strictEqual(eng.ccNewAt, null, 'after the provider came back');
+        } finally {
+            Module._load = load; fs.readFileSync = read;
+            if (had) require.cache[kit] = had; else delete require.cache[kit];
+            if (eng) eng.stop();
+            fs.readdirSync(dir).forEach((f) => fs.unlinkSync(path.join(dir, f))); fs.rmdirSync(dir);
+        }
+    },
+    'Check Control messages: the bar names the newest, whatever the list\'s order; red while any red one is active'() {
+        const msg = (id, name, color) => ({ cCIdentifer: id, cCShortName: name, cCColor: color });
+        const on = (id) => [{ ccmId: id, activeState: 'AKTIV' }], off = (id) => [{ ccmId: id, activeState: 'INAKTIV' }];
+        const start = () => { const r = rig(); r.show(); r.run(C.TIMING.ccBaseMs, 52); return r; };
+        const says = (r) => { const m = r.eng._message(r.now()); return [m.text, m.triangle]; };
+        // the list ends with an older message
+        let r = start();
+        r.feed(CCM, 'basicList', on(7).concat(on(41)));
+        r.feed(KI2, 'newCCMessage', msg(41, 'Tyre pressure', 'YELLOW'));
+        r.feed(KI2, 'ccList', { list: [msg(41, 'Tyre pressure', 'YELLOW'), msg(7, 'Washer fluid', 'YELLOW')] });
+        assert.deepStrictEqual(says(r), ['Tyre pressure', 2]);
+        assert.strictEqual(r.eng.tele.get('ccText'), 'Tyre pressure');
+        // the new message came without its name: the list has it
+        r = start();
+        r.feed(CCM, 'basicList', on(7).concat(on(41)));
+        r.feed(KI2, 'newCCMessage', { cCIdentifer: 41 });
+        r.feed(KI2, 'ccList', { list: [msg(41, 'Tyre pressure', 'YELLOW'), msg(7, 'Washer fluid', 'YELLOW')] });
+        assert.deepStrictEqual(says(r), ['Tyre pressure', 2]);
+        // a new one announced only by the list of active messages: its name, not the one before
+        r = start();
+        r.feed(CCM, 'basicList', on(7)); r.feed(KI2, 'newCCMessage', msg(7, 'Washer fluid', 'YELLOW'));
+        r.feed(CCM, 'basicList', on(41)); r.feed(KI2, 'ccList', { list: [msg(41, 'Tyre pressure', 'YELLOW'), msg(7, 'Washer fluid', 'YELLOW')] });
+        assert.deepStrictEqual(says(r), ['Tyre pressure', 2]);
+        // a new one whose name the car did not send: no other message's name in its place
+        r = start();
+        r.feed(CCM, 'basicList', on(7)); r.feed(KI2, 'newCCMessage', msg(7, 'Washer fluid', 'YELLOW'));
+        r.feed(CCM, 'basicList', on(9)); r.feed(KI2, 'newCCMessage', { cCIdentifer: 9 });
+        assert.deepStrictEqual(says(r), ['Check Control message', 2]);
+        // a red one still active behind a newer amber one: red; over: amber
+        r = start();
+        r.feed(CCM, 'basicList', on(1)); r.feed(KI2, 'newCCMessage', msg(1, 'Oil pressure', 'RED'));
+        r.feed(CCM, 'basicList', on(2)); r.feed(KI2, 'newCCMessage', msg(2, 'Washer fluid', 'YELLOW'));
+        assert.deepStrictEqual(says(r), ['Washer fluid', 3]);
+        r.feed(CCM, 'basicList', off(1));
+        assert.deepStrictEqual(says(r), ['Washer fluid', 2]);
+        // the newest one over: the one still active is named, not the one that ended; and again when it comes back
+        r = start();
+        r.feed(CCM, 'basicList', on(2)); r.feed(KI2, 'newCCMessage', msg(2, 'Washer fluid', 'YELLOW'));
+        r.feed(CCM, 'basicList', on(1)); r.feed(KI2, 'newCCMessage', msg(1, 'Oil pressure', 'RED'));
+        assert.deepStrictEqual(says(r), ['Oil pressure', 3]);
+        r.feed(CCM, 'basicList', off(1));
+        assert.deepStrictEqual(says(r), ['Washer fluid', 2]);
+        r.feed(CCM, 'basicList', on(1));
+        assert.deepStrictEqual(says(r), ['Oil pressure', 3]);
+        r.feed(CCM, 'basicList', []);
+        assert.deepStrictEqual(says(r), ['', 0]);
     },
     'an open door, M Track\'s own bar (setting): the message with the car and its door; above walking pace BMW\'s display'() {
         const r = rig({ doorView: 'bar' });
@@ -322,6 +444,30 @@ module.exports = {
         notify(sign);
         check('', 3);
     },
+    async 'one read of the limit that fails or hangs does not make the sign jump; a limit that cannot be read is never drawn'() {
+        const { Live } = require(A + 'mt_probe');
+        const schema = { t: 'Struct', e: [{ n: 'speedLimit', t: 'UInt8' }, { n: 'unit', t: 'Enum', e: { KMH: 0, MPH: 1 } }, { n: 'state', t: 'Enum', e: { VALID: 1, NO_SIGN: 0 } }] };
+        const sign = { speedLimit: 50, unit: 0, state: 1 };
+        const tick = () => new Promise((ok) => setImmediate(ok));
+        const run = async (access, answer) => {
+            let t = 1e6, notify, reads = 0;
+            const sub = { available: true, proxy: { getValue: () => answer(++reads) } };
+            const live = new Live({ now: () => t, targets: [{ iface: 'test.TrafficSignDisplayControl', instance: '1', fields: { displaySpeedLimit: access } }],
+                signals: { loadConfig: () => ({ fields: { displaySpeedLimit: { schema } } }), watch: (i, n, h) => { notify = h.displaySpeedLimit; return sub; } } });
+            await live.start();
+            notify(sign);
+            let shown = 0;
+            for (let i = 0; i < 60; i++) { t += 100; if (live.limit(t) === 50) shown++; await tick(); }
+            live.stop();
+            return { shown, reads };
+        };
+        assert.strictEqual((await run('rs', () => Promise.resolve(sign))).shown, 60);
+        assert.strictEqual((await run('rs', (n) => (n === 3 ? Promise.reject(new Error('timeout')) : Promise.resolve(sign)))).shown, 60, 'one failed read');
+        assert.strictEqual((await run('rs', (n) => { if (n === 3) throw new Error('gone'); return Promise.resolve(sign); })).shown, 60, 'one that throws');
+        const dead = await run('rs', () => Promise.reject(new Error('timeout')));
+        assert.ok(dead.shown === 19 && dead.reads < 14, 'no answer any more: gone at two seconds, then asked once a second (' + JSON.stringify(dead) + ')');
+        assert.deepStrictEqual(await run('s', () => Promise.resolve(sign)), { shown: 0, reads: 0 }, 'notified only: BMW\'s sign stays where it is');
+    },
     async 'unsupported or ambiguous sign definitions leave BMW in charge'() {
         const { Live } = require(A + 'mt_probe');
         const target = { iface: 'test.TrafficSignDisplayControl', fields: { displaySpeedLimit: 's' } };
@@ -393,6 +539,21 @@ module.exports = {
             assert.strictEqual(b.probe.running, false);
             assert.ok(/ended last time/.test(b.probeOff));
             assert.strictEqual(b.probe.history(120).length, 4, 'what was recorded before is still listed (two signals, a change each)');
+            b.stop();
+            assert.ok(fs.existsSync(mark), 'a mark that was found is not taken away by a start that left the signals alone');
+            const c = make();
+            c.start();
+            c.startProbe(); c.stop(true);
+            assert.ok(fs.existsSync(mark), 'ended on an error while subscribing: the mark stays');
+            fs.unlinkSync(mark);
+            const d = make();
+            d.start();
+            d.startProbe();
+            assert.ok(fs.existsSync(mark));
+            d.stop();
+            assert.ok(!fs.existsSync(mark), 'ended in good order while subscribing (the car switched off): no mark');
+            fs.writeFileSync(mark, '1');
+            b.start();
             b.startProbe();                                   // Diagnostics > Car signals opened
             assert.strictEqual(b.probe.running, true);
             assert.strictEqual(b.probeOff, '');

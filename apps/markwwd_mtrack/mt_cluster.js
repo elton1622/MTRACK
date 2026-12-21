@@ -265,11 +265,12 @@ class ClusterOut extends EventEmitter {
                 if (this.textAnims[spec.name]) { this._armText(spec.name); n++; }   // the fade carries the colour
             }
             // a size factor (a long string made to fit): the size and spacing, and the layer lower so the baseline stays
+            // (mid: so the middle of the figures stays, in a sign)
             const scale = typeof want.scale === 'number' ? want.scale : 1;
             if ((sent.scale === undefined ? 1 : sent.scale) !== scale) {
                 const k = spec.psize / spec.rect.size;
                 this.cr.textStyle(ref, { size: Math.round(spec.psize * scale * 100) / 100, spacing: Math.round(spec.spacing * k * scale * 100) / 100 });
-                this.cr.set(ref, { y: spec.place.y + Math.round((1 - scale) * (spec.baseline - spec.rect.y) * k) });
+                this.cr.set(ref, { y: spec.place.y + Math.round((1 - scale) * (spec.baseline - (want.mid ? spec.cap / 2 : 0) - spec.rect.y) * k) });
                 sent.scale = scale; n += 2;
             }
             if (typeof want.x === 'number' && sent.x !== want.x) {

@@ -1,5 +1,28 @@
 # Changelog
 
+## M Track 0.3.7 (2026-12-21)
+
+A review of 0.3.3 to 0.3.6. Every item was reproduced first and has a test now.
+
+- **No false Check Control message at start.** The car's last message is read back when the app starts, and the kit
+  reads it two or three times. Since 0.3.3 only the first of these was known as old, so the next one made M Track give
+  way to BMW's display for 15 s at a start, and again whenever the messages' provider came back. A repeat within 10 s
+  of the start, or just after the provider was away, is now read back; the same message sent again later is still new.
+- **The message bar names the right message.** The name was taken from the end of the cluster's list, which can be an
+  older message. It is the newest message's now, and once that one is over, the one still active.
+- **The triangle is red while any red message is active.** It followed only the newest named message: a newer amber
+  one turned it amber, and a red one that was over kept it red.
+- **The speed limit sign stays put.** One failed read made it jump to BMW's place for about a second; it is asked again
+  now and runs out after two seconds without an answer. A limit the car only notifies, with no way to read it again,
+  is not drawn: the sign would have shown for two seconds after each change and jumped back.
+- **The speed-limit signals are not switched off by mistake.** Turning the car off within about 30 s of the start left
+  the mark of a crash, and the signals (and with them the sign) stayed off until Car signals was opened by hand. Only a
+  hang or a crash leaves it now.
+- **The centre-screen preview** drew the gear and a second speed where the cluster shows BMW's door picture, and left
+  out the message bar's line, its car and the triangle.
+- Three-figure limits (100, 120, 130) sit in the middle of the sign (they were 2.5 px low).
+- The recorded signal history is written whole even when the car is turned off during a save.
+
 ## M Track 0.3.6 (2026-12-21)
 
 - **Appearance → Speed limit sign** now draws a compatible current km/h reading on the lower edge of the left

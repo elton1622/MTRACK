@@ -320,6 +320,18 @@ function ccNames(v) {
     walk(v, 0);
     return out;
 }
+/** The id of the (last) message in a newCCMessage value, named or not, or null. */
+function ccId(v) {
+    let id = null;
+    const walk = (o, depth) => {
+        if (!o || typeof o !== 'object' || depth > 5) return;
+        const x = o.cCIdentifer !== undefined ? o.cCIdentifer : o.cCIdentifier !== undefined ? o.cCIdentifier : o.ccmId;
+        if (x !== undefined && x !== null && typeof x !== 'object') id = String(x);
+        Object.keys(o).forEach((k) => walk(o[k], depth + 1));
+    };
+    walk(v, 0);
+    return id;
+}
 /** Whether a Check Control colour is the red one (1 or a name with RED / ROT), else amber. */
 function ccRed(color) { return color === 1 || (typeof color === 'string' && /RED|ROT/.test(color)); }
 
@@ -338,5 +350,5 @@ module.exports = {
     rpm, speed, engineTemps, gearbox, gearSelection, program, driveMode, engineType, tank, ambient,
     CORNERS, tyreUnit, tyreBar, tyrePressures, tyreTemps, anyCorner,
     toL100, bcAverage, bcTravel, clock, stalk, STALK_BC, bcSelection, ccEntries, ccCount, dayNight, MODE_NAMES,
-    doors, doorMask, ccNames, ccRed,
+    doors, doorMask, ccNames, ccId, ccRed,
 };

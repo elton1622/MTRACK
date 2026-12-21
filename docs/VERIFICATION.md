@@ -1,7 +1,7 @@
 # What is verified, and the parked car test
 
 M Track 0.1.0 and 0.1.2 ran on the car: the centre screen worked, the cluster did not show (the causes, fixed in 0.1.1 and
-0.1.3, are in CHANGELOG.md). 0.1.3 and 0.1.4 show on the G21 (December 20). 0.3.0 and 0.3.1 ran on the G21 (December 20 and 21). 0.3.2 did not install on the G21 (December 21): BMW's app manager refused the speed-limit signals its build added, and the Store kept 0.3.1. **0.3.3 (each signal tried against BMW's interface generator at build; an open door and Check Control messages in a message bar) 0.3.4 (that bar and M Track's own speed-limit sign as BMW's M cluster has them; the car's speed-limit signals recorded) and 0.3.5 (BMW's own door picture through windows; the signals' types listed) have not run on a car yet.** Everything below marked *emulator* was tested on a computer with the
+0.1.3, are in CHANGELOG.md). 0.1.3 and 0.1.4 show on the G21 (December 20). 0.3.0 and 0.3.1 ran on the G21 (December 20 and 21). 0.3.2 did not install on the G21 (December 21): BMW's app manager refused the speed-limit signals its build added, and the Store kept 0.3.1. **0.3.3 (each signal tried against BMW's interface generator at build; an open door and Check Control messages in a message bar) 0.3.4 (that bar and M Track's own speed-limit sign as BMW's M cluster has them; the car's speed-limit signals recorded) 0.3.5 (BMW's own door picture through windows; the signals' types listed), 0.3.6 (the door notice; the sign from the car's own limit) and 0.3.7 (fixes) have not run on a car yet.** Everything below marked *emulator* was tested on a computer with the
 app built exactly as the Store builds it, running on Node 8.16.2 (the head unit's version) in the MGU App Kit's
 stub head unit, against a stand-in for cluster-render and simulated signals. Everything marked *car* still needs
 the parked test below.
@@ -11,7 +11,7 @@ the parked test below.
 | Area | Emulator / tests | Needs the car |
 |---|---|---|
 | Package build (kit `build.py`, RHMI screens, manifest, signals) | built and parsed; flags match those other installed apps use | the Store's build on the head unit with its own oap-sdk; installation; the tile |
-| Node 8 compatibility | every app file compiled and the whole app run on Node 8.16.2; 114 automated tests on 8.16.2 and 22 | — |
+| Node 8 compatibility | every app file compiled and the whole app run on Node 8.16.2; 123 automated tests on 8.16.2 and 22 | — |
 | cluster-render messages (assets, fonts, effect and text layers, uniforms, values, links, animations) | exact message stream checked against the protocol, layer and asset limits, field ranges, refs and frames as the real service checks them, pixel memory (about 1.35 MB of assets of 16 MB; 55 layers of 64, 56 with the test pattern) | the real service accepting every message (0.9.0+) |
 | Shaders (GLSL ES 1.00) | compiled and drawn in WebGL 1; budgets inside the KOMBI marks (≤ 2 texture reads, ≤ 22 uniform vectors, small fixed loops, under 4,000 tokens) | the KOMBI's GPU compiling them, frame rate, no restarts (cluster-render's loss guard would quarantine) |
 | Text layers (distance-field fonts) | laid out as the service does, drawn in WebGL | the service's own SDF text shader on the KOMBI |
@@ -75,7 +75,7 @@ the cluster with a phone. Write down what Diagnostics says at each step.
 Only after all of this works parked, try a short drive in SPORT on an empty road, with a passenger watching
 the cluster. Never change settings while driving.
 
-## After installing 0.3.3 to 0.3.5
+## After installing 0.3.3 to 0.3.7
 
 - **Diagnostics → Car signals**, first page: photograph the green `Build:` and `Added:` lines and every amber
   `left out:` line. They say whether BMW's interface generator could be run on this head unit and what it refused.

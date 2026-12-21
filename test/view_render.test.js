@@ -238,6 +238,33 @@ module.exports = {
         assert.strictEqual(sh.data[50 * sh.w + 175], 255, 'solid bonnet');
         assert.strictEqual(sh.data[59 * sh.w + 175], 0, 'windscreen cutout');
     },
+    'preview: the centre screen draws what the cluster shows: no gear or speed over BMW\'s door picture, the bar, the triangle, the sign'() {
+        const Pv = require(A + 'mt_preview');
+        // a canvas that only notes the strings and colours it is given
+        const draw = (message, limit) => {
+            const texts = [], colours = [];
+            const cv = new Proxy({}, { get: (o, name) => function () {
+                const a = Array.prototype.slice.call(arguments);
+                if (name === 'text') texts.push(String(a[0]));
+                a.forEach((x) => { if (typeof x === 'string' && x[0] === '#') colours.push(x); });
+                return 0;
+            } });
+            const t = Object.assign({}, T0, { speed: 0, gear: 0, stage: 'P' }), g = get({}), view = build(t, {}, { message, limit });
+            Pv.draw(cv, 0, 0, 0.4, { view, t, sc: R.resolveScale(g, 'diesel'), rpm: 800, shift: { lit: 0 }, mode: 'sport', get: g, speedText: '0' });
+            return { texts, n: (s) => texts.filter((x) => x === s).length, has: (c) => colours.indexOf(c) >= 0 };
+        };
+        const none = draw(null), zeros = none.n('0');
+        assert.deepStrictEqual([none.n('P'), none.n('!'), none.n('BMW\'s door picture')], [1, 0, 0]);
+        const door = { text: 'Door open', doors: 1, triangle: 1 };
+        const win = draw(Object.assign({ view: 'window' }, door));
+        assert.deepStrictEqual([win.n('P'), win.n('0'), win.n('BMW\'s door picture'), win.n('!')], [0, zeros, 1, 0], 'one speed, no gear, no triangle of M Track\'s own');
+        const notice = draw(Object.assign({ view: 'notice' }, door, { triangle: 3 }));
+        assert.deepStrictEqual([notice.n('P'), notice.n('0'), notice.n('Door open.'), notice.n('!'), notice.has('#ff3326')], [0, zeros, 1, 1, true]);
+        const bar = draw(Object.assign({ view: 'bar' }, door));
+        assert.deepStrictEqual([bar.n('P'), bar.n('Door open'), bar.n('!')], [1, 1, 1]);
+        const cc = draw({ text: '', doors: 0, triangle: 2, view: 'bar' }, 120);
+        assert.deepStrictEqual([cc.n('P'), cc.n('!'), cc.has('#ffb819'), cc.n('120'), cc.has('#db0f14')], [1, 1, true, 1, true], 'the triangle by itself; the sign');
+    },
     'view: M Track\'s own speed-limit sign on the left wing\'s bottom edge; BMW\'s window closes while it shows'() {
         const L = C.PANELS.limit, SG = C.CAR.signWindow;
         const v = build(T0, {}, { limit: 50 });

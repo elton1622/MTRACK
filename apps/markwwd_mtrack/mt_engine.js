@@ -70,10 +70,14 @@ class Engine extends EventEmitter {
         this.ccNewAt = null;
         this.ccPrev = null;
         this.ccSeen = false;
-        this.ccIds = null;         // ccmId -> true while active (null until the first list)
-        this.ccMsgSeen = false;    // a newCCMessage came (the first, soon after start, is the last message read back)
+        this.ccIds = null;         // ccmId -> the order it became active in, while active (null until the first list)
+        this.ccSeq = 0;
+        this.ccEnded = {};         // ccmId -> true once the car reported an active one over
+        this.ccMsgKey = null;      // the last newCCMessage as it came: the same one read again is no new message
+        this.kiUp = false;         // the messages' provider (KombiInterface_2) has been there, and when it was last seen gone
+        this.kiGoneAt = null;
         this.ccName = null;        // id -> { name, color }: the messages' names as the cluster has them
-        this.ccLast = null;        // { id, at }: the newest named message
+        this.ccLast = null;        // { id, seq }: newCCMessage's newest message and when it came, in ccSeq's order
         this.doorState = null;     // { FL, FR, RL, RR } once the door switches came
         this.heldUntil = null;
         this.lastMode = undefined;
@@ -112,7 +116,8 @@ class Engine extends EventEmitter {
         }
     }
 
-    stop() {
+    /** crashed: the app is ending on an error (main.js), not because it was asked to. */
+    stop(crashed) {
         this.stopped = true;
         if (this.timer) clearTimeout(this.timer);
         if (this.killTimer) clearInterval(this.killTimer);
@@ -121,6 +126,8 @@ class Engine extends EventEmitter {
         if (this.probeTimer) clearTimeout(this.probeTimer);
         this.probeTimer = null;
         if (this.probe) this.probe.stop();
+        // ended in good order while the speed-limit signals were being subscribed: nothing went wrong with them
+        if (!crashed) this._probeUnmark();
         if (this.out) this.out.stop();
         this.out = null;
     }
@@ -129,14 +136,15 @@ class Engine extends EventEmitter {
     /**
      * The signals the build added on this head unit are read in the background, a while after the start, and their
      * changes recorded (mt_probe.Live). Only a supported current sign can move to the left panel.
-     * A mark is left in the data folder while subscribing. A start that finds the mark (the app ended
-     * while subscribing them) leaves them alone until Car signals is opened by hand.
+     * A mark is left in the data folder while subscribing. A start that finds the mark (the app hung or crashed
+     * while subscribing them; ending in good order takes it away) leaves them alone until Car signals is opened by hand.
      */
     _probeSetup() {
         const targets = this.probeTargets || Targets;
         this.probe = new Probe.Live({ signals: this.source, targets, now: this.now, log: this.log, file: path.join(this.dataDir, C.FILES.history), speed: () => this.tele.get('speed') });
         this.probeMark = path.join(this.dataDir, C.FILES.probeMark);
         this.probeOff = '';
+        this.probeMarked = false;
         if (!targets.length || !this.source || typeof this.source.watch !== 'function') return;
         let marked = false;
         try { marked = fs.existsSync(this.probeMark); } catch (e) { marked = true; }
@@ -152,14 +160,21 @@ class Engine extends EventEmitter {
     startProbe() {
         if (!this.probe || this.probe.running || this.stopped || !this.probe.targets.length) return;
         if (this.probeTimer) { clearTimeout(this.probeTimer); this.probeTimer = null; }
+        this.probeMarked = true;
         try { fs.writeFileSync(this.probeMark, String(this.now())); } catch (e) { /* no mark: read anyway */ }
         this.probeOff = '';
         const done = () => {
             if (this.stopped) return;
-            this.probeTimer = setTimeout(() => { this.probeTimer = null; try { fs.unlinkSync(this.probeMark); } catch (e) { /* gone */ } }, T.probeSettleMs);
+            this.probeTimer = setTimeout(() => { this.probeTimer = null; this._probeUnmark(); }, T.probeSettleMs);
             if (this.probeTimer.unref) this.probeTimer.unref();
         };
         this.probe.start().then(done, (e) => { this.log.warn('car signals: ' + e); done(); });
+    }
+    /** Takes away the mark this start left (never one it found). */
+    _probeUnmark() {
+        if (!this.probeMarked) return;
+        this.probeMarked = false;
+        try { fs.unlinkSync(this.probeMark); } catch (e) { /* gone */ }
     }
 
     /** The supervisor's loop. It always goes on: a tick that throws is counted by the guard and the next one runs. */
@@ -249,11 +264,15 @@ class Engine extends EventEmitter {
                 let n;
                 if (e) {
                     const first = this.ccIds === null;
-                    if (first || !e.length) this.ccIds = {};
+                    if (first) this.ccIds = {};
+                    const over = (id) => { if (this.ccIds[id]) { delete this.ccIds[id]; this.ccEnded[id] = true; } };
+                    if (!e.length) Object.keys(this.ccIds).forEach(over);
                     e.forEach((x) => {
-                        if (!x.active) { delete this.ccIds[x.id]; return; }
-                        if (!first && !this.ccIds[x.id]) this.ccNewAt = now;
-                        this.ccIds[x.id] = true;
+                        if (!x.active) { over(x.id); return; }
+                        if (this.ccIds[x.id]) return;
+                        if (!first) this.ccNewAt = now;
+                        this.ccIds[x.id] = ++this.ccSeq;
+                        delete this.ccEnded[x.id];
                     });
                     n = Object.keys(this.ccIds).length;
                 } else {
@@ -265,18 +284,22 @@ class Engine extends EventEmitter {
                 if (num(n)) this.ccPrev = n;
                 break;
             }
-            // The kit reads the field once when it subscribes: that first value, soon after start, is the car's last
-            // message read back, not a new one. Every later one is new, the same message again too (a door opened
-            // a second time sends the same one).
+            // The kit reads the field when it subscribes, and again when its provider comes back, more than once each
+            // time (its getter twice, and the binding's first notification): soon after the start the first value and
+            // every repeat of it, and a repeat just after the provider was away, are the car's last message read back.
+            // Any other one is new, the same message sent again too (a door opened a second time sends the same one).
             case 'newCCMessage': {
                 this.ccSeen = true;
-                const first = !this.ccMsgSeen && now - this.started >= 0 && now - this.started < T.ccBaseMs;
-                this.ccMsgSeen = true;
-                this._ccNames(v, now);
-                if (!first) { this.ccNewAt = now; this.log.info('new Check Control message: M Track gives way'); }
+                const key = JSON.stringify(v), same = key === this.ccMsgKey;
+                const starting = now - this.started >= 0 && now - this.started < T.ccBaseMs;
+                const back = this.kiGoneAt !== null && now - this.kiGoneAt >= 0 && now - this.kiGoneAt < T.ccRereadMs;
+                const read = starting ? this.ccMsgKey === null || same : same && back;
+                this.ccMsgKey = key;
+                this._ccNames(v, true);
+                if (!read) { this.ccNewAt = now; this.log.info('new Check Control message: M Track gives way'); }
                 break;
             }
-            case 'ccList': this._ccNames(v, now); break;
+            case 'ccList': this._ccNames(v, false); break;
             // the doors' switches: an open door shows in the message bar; above walking pace BMW's display takes over
             case 'CentralLockingSystemAndPanelStatus': {
                 const d = D.doors(v);
@@ -289,31 +312,46 @@ class Engine extends EventEmitter {
         void polled;
     }
 
-    /** The Check Control messages' names as the cluster has them (KombiInterface_2), kept by id; the newest named. */
-    _ccNames(v, now) {
+    /**
+     * The Check Control messages' names as the cluster has them (KombiInterface_2), kept by id. newCCMessage (`fresh`)
+     * says which message is the newest; the list only names them: its order says nothing about which came last.
+     */
+    _ccNames(v, fresh) {
         const list = D.ccNames(v);
-        if (!list.length) return;
         this.ccName = this.ccName || {};
         list.forEach((x) => { this.ccName[x.id] = x; });
-        this.ccLast = { id: list[list.length - 1].id, at: now };
-        this.tele.set('ccText', list[list.length - 1].name.slice(0, 40));
+        if (fresh) { const id = D.ccId(v); this.ccLast = id === null ? null : { id, seq: ++this.ccSeq }; }
+        const m = (this.ccLast && this.ccName[this.ccLast.id]) || (this.tele.get('ccText') === null ? list[list.length - 1] : null);
+        if (m) this.tele.set('ccText', m.name.slice(0, 40));
+    }
+    /**
+     * The active Check Control message to name: { m: { name, color } or null (its name is not known), red }. The one
+     * that came last, by newCCMessage or by becoming active, whichever was later; one the car said is over is left
+     * out. red: it, or any other active one, is a red one.
+     */
+    _ccActive() {
+        const names = this.ccName || {}, ids = this.ccIds || {};
+        const named = Object.keys(ids).filter((id) => names[id]).sort((a, b) => ids[b] - ids[a]);
+        const last = this.ccLast && !this.ccEnded[this.ccLast.id] ? this.ccLast : null;
+        const m = names[last && !(named.length && ids[named[0]] > last.seq) ? last.id : named[0]] || null;
+        return { m, red: !!(m && D.ccRed(m.color)) || named.some((id) => D.ccRed(names[id].color)) };
     }
     /**
      * What the message bar says: an open door (while it is open), else a Check Control message's own name for
-     * TIMING.msgShowMs after M Track came back from giving way to it. The triangle: 2 (amber) or 3 (red, when the
-     * newest named message is a red one) while any Check Control message is active, else 1 (white) with a door open.
+     * TIMING.msgShowMs after M Track came back from giving way to it. The triangle: 2 (amber) or 3 (red, while a red
+     * one is among them) while any Check Control message is active, else 1 (white) with a door open.
      */
     _message(now) {
         const mask = D.doorMask(this.doorState);
         const active = num(this.tele.get('ccCount')) && this.tele.get('ccCount') > 0;
-        const m = active && this.ccLast && this.ccName ? this.ccName[this.ccLast.id] : null;
+        const cc = active ? this._ccActive() : null;
         let text = '';
         if (mask) text = 'Door open';
-        else if (active && num(this.ccNewAt) && now - this.ccNewAt >= 0 && now - this.ccNewAt < T.ccHoldMs + T.msgShowMs) text = m ? m.name : 'Check Control message';
+        else if (active && num(this.ccNewAt) && now - this.ccNewAt >= 0 && now - this.ccNewAt < T.ccHoldMs + T.msgShowMs) text = cc.m ? cc.m.name : 'Check Control message';
         // a door: BMW's own door picture through M Track's windows (setting doorView), or M Track's bar (the demo keeps its own middle)
         const choice = this.get('doorView') || 'window';
         const view = mask && !this.demo && (choice === 'window' || choice === 'notice') ? choice : 'bar';
-        return { text, doors: mask, triangle: active ? (m && D.ccRed(m.color) ? 3 : 2) : (mask ? 1 : 0), view };
+        return { text, doors: mask, triangle: active ? (cc.red ? 3 : 2) : (mask ? 1 : 0), view };
     }
     // A missing or ambiguous limit leaves the factory window open. Sample limits stay in the demo.
     _limit(now) {
@@ -420,6 +458,8 @@ class Engine extends EventEmitter {
         this.ticks++;
         // keep speed and rpm fresh: the car notifies only on change
         if (this.sig) {
+            // the messages' provider gone for a moment: what it then sends again is no new message
+            if (this.sig.up(Sg.KI_IFACE)) this.kiUp = true; else if (this.kiUp) this.kiGoneAt = now;
             ['speed', 'rpm'].forEach((k) => { const a = this.tele.validAt(k); if (a === null || now - a > T.pollAfterMs) this.sig.poll(k, now); });
             // the tyres, while the tyre block is chosen (the car is not known to notify them)
             if ((this.get('leftBlock') || 'tyres') === 'tyres' && now - (this.tyrePollAt || -1e12) >= T.tyrePollMs) {

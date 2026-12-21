@@ -59,7 +59,7 @@ in brackets).
 | revL, revR | effect + R8 sheet | 300 × 540 each (330 × 594) | the mirrored rev brackets: per cross-section the outer contour, band width and scale position (a cubic per half, `mt_geom.bracketFit`), zones, trail, red pointer, contours, cold-limit hatching; ticks and numerals from the sheet |
 | centre | effect + num atlas | 448 × 256 (493 × 282) | the gear, its shifter letter and the km/h speed as distance-field glyph cells, the three setup bars, the rule |
 | shift | effect | 740 × 50 | 2 × 10 slanted shift lights, dark until lit |
-| 44 text layers | text (SDF fonts) | mode, DEMO, km/h, mph, OFF, tyre block, engine block, odometer, BC block, drive overview, bottom row | cluster-render lays the strings out; the unused block's layers hold empty strings |
+| 48 text layers | text (SDF fonts) | mode, DEMO, km/h, mph, OFF, tyre block, engine block, odometer, BC block, drive overview, bottom row | cluster-render lays the strings out; the unused block's layers hold empty strings |
 
 55 layers (of 64 per client; 56 with the parked test pattern), 7 assets (2 font atlases, the 192 × 320 panel art,
 4 sheets: about 1.35 MB of cluster-render's 16 MB pixel memory), 5 distinct shaders (under the 16-shader burst). The speed and gear are drawn by M Track's shader, not text

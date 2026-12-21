@@ -185,7 +185,9 @@ function displayField(signals, targets) {
         schema = h && schemaOf(h.def);
     }
     const decode = signDecoder(schema);
-    return decode ? { iface: t.iface, name, decode, readable: t.fields[name].indexOf('r') >= 0 } : null;
+    // Without a getter a limit that holds still cannot be read again: it would be two seconds old at once, and the
+    // sign would jump to the left panel and back at each change. BMW's sign then stays where it is.
+    return decode && t.fields[name].indexOf('r') >= 0 ? { iface: t.iface, name, decode } : null;
 }
 
 /** A value as it came, short enough to read on a photo. */
@@ -213,6 +215,7 @@ class Live {
         this.clock = o.clock || (() => { const d = new Date(), p = (n) => (n < 10 ? '0' : '') + n; return p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds()); });
         this.rows = []; this.subs = []; this.running = false; this.ready = 0; this.gen = 0;
         this.saved = {}; this.dirty = false; this.saveTimer = null;
+        this.saving = 0; this.saveId = 0;          // saves under way; the newest one
         if (this.file) {
             try {
                 const d = JSON.parse(fs.readFileSync(this.file, 'utf8'));
@@ -258,39 +261,52 @@ class Live {
      */
     save(later) {
         this._settle();
-        if (!this.file || !this.dirty) return;
+        // stopping while the minute's save is still under way: written again here, the app may end before that is done
+        if (!this.file || !(this.dirty || (this.saving && !later))) return;
         this.dirty = false;
+        const id = ++this.saveId;
         const rows = {};
         this.rows.forEach((r) => { if (r.hist.length) rows[r.iface + '.' + r.name] = r.hist; });
-        const text = JSON.stringify({ v: 1, rows }), tmp = this.file + '.new';
+        const text = JSON.stringify({ v: 1, rows }), tmp = this.file + (later ? '.new' : '.last');
         const failed = (e) => { if (e && this.log) this.log.warn('car signals: history not saved: ' + e.message); };
-        if (later) { fs.writeFile(tmp, text, (e) => (e ? failed(e) : fs.rename(tmp, this.file, failed))); return; }
+        if (later) {
+            this.saving++;
+            const done = (e) => { this.saving--; failed(e); };
+            // an older text never replaces a newer one
+            fs.writeFile(tmp, text, (e) => (e ? done(e) : id !== this.saveId ? fs.unlink(tmp, () => done()) : fs.rename(tmp, this.file, done)));
+            return;
+        }
         try { fs.writeFileSync(tmp, text); fs.renameSync(tmp, this.file); } catch (e) { failed(e); }
     }
     /** Forgets the changes kept (a new drive to record). */
     clear() { this.rows.forEach((r) => { r.hist = []; r.last = null; }); this.dirty = true; this.save(); }
     // Some providers notify only on change. Refresh just the recognized sign, at most once a second.
-    // Ignore a late getter after a newer notification, a restart or a loss of availability.
+    // Ignore a late getter after a newer notification, a restart or a loss of availability. One read that fails or
+    // comes late does not take a sign away: it is asked again soon, and the reading runs out at two seconds.
     limit(now) {
         const s = this.sign;
         if (!this.running || !s || !s.sub || !s.sub.available || s.sub.error) {
-            if (s) { s.at = null; s.request = undefined; }
+            if (s) { s.at = null; s.next = undefined; }
             return null;
         }
         const proxy = s.sub.proxy, row = s.row;
-        if (s.readable && proxy && typeof proxy.getValue === 'function' &&
+        if (proxy && typeof proxy.getValue === 'function' &&
             (s.at === null || now < s.at || now - s.at >= 1000) &&
-            (s.request === undefined || now < s.request || now - s.request >= 1000)) {
+            (s.next === undefined || now >= s.next || s.next - now > 1000)) {
             const n = row.n;
             s.request = now;
+            s.next = now + 1000;
             const finish = (v) => {
                 if (this.sign !== s || row.n !== n || s.request !== now || !s.sub.available) return;
-                const age = this.now() - now;
-                if (v == null || age < 0 || age > 750) { s.at = null; return; }
+                const at = this.now(), age = at - now;
+                if (v === null || v === undefined || age < 0 || age > 750) {
+                    if (s.at !== null && at - s.at < 2000) s.next = Math.max(at, now + 200);      // a sign shows: ask again before it runs out
+                    return;
+                }
                 this._got(row, v);
             };
             try { Promise.resolve(proxy.getValue(s.name, 500)).then(finish, () => finish(null)); }
-            catch (e) { s.at = null; }
+            catch (e) { finish(null); }
         }
         return s.at !== null && now >= s.at && now - s.at < 2000 ? s.decode(row.value) : null;
     }

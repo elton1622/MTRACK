@@ -24,7 +24,7 @@ function startEngine(bg) {
         const eng = new Engine({ log: bg.log, settings: bg.settings, signals: signalSource(bg), dataDir: bg.dataDir });
         eng.start();
         if (emuFeed) emuFeed.attach({ engine: eng, settings: bg.settings });
-        process.on('exit', () => { try { eng.stop(); } catch (e) { /* exiting anyway */ } });
+        process.on('exit', (code) => { try { eng.stop(!!code); } catch (e) { /* exiting anyway */ } });
         return eng;
     } catch (e) {
         bg.log.error('M Track failed to start: ' + (e && e.stack || e));

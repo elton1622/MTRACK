@@ -337,7 +337,7 @@ function build(input) {
     TX.doorUnit = { text: doorView ? 'km/h' : '', color: unit };
     X_.doorSpeed = Math.round(DS.x - (dsW + DS.gap + duW) / 2);
     X_.doorUnit = Math.round(X_.doorSpeed + dsW + DS.gap);
-    TX.limit = { text: ownLimit ? String(ownLimit) : '', color: [0.07, 0.07, 0.08, 1], scale: ownLimit >= 100 ? P.limit.cap3 / P.limit.cap : 1 };
+    TX.limit = { text: ownLimit ? String(ownLimit) : '', color: [0.07, 0.07, 0.08, 1], scale: ownLimit >= 100 ? P.limit.cap3 / P.limit.cap : 1, mid: true };
     TX.mode = { text: get('modeTag') === false || msgText || doorView ? '' : (ms && ms.track ? 'TRACK' : M.LABEL[input.mode] || ''), color: value };
     TX.scaleUnit = { text: '1/min x1000', color: label };
     TX.demo = { text: input.demo ? 'DEMO' : '', color: accent };

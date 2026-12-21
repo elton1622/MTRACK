@@ -75,6 +75,25 @@ module.exports = {
         out.apply(view(null));
         assert.deepStrictEqual(c.sent.filter((x) => x[0] === 'set' && x[2].visible !== undefined).map((x) => [x[1], x[2].visible]), [[centre, true]]);
     },
+    'a three-figure limit sits in the middle of its sign; a long line keeps its baseline'() {
+        const out = new ClusterOut({ log: quiet, now: () => 0, Client: MockClient });
+        out.start();
+        const c = MockClient.last;
+        c.texts = true; c.emit('ready');
+        const get = () => undefined, sc = R.resolveScale(get, 'diesel');
+        const view = (limit) => V.build({ t: { speed: 0, rpm: 800, stage: 'P', gear: 0, mode: 'sport' }, sc, cold: null, rpm: 800, shift: { lit: 0, flash: false, on: true },
+            mode: 'sport', bc: { page: 'trip', index: 0, count: 4 }, demo: false, night: false, get, limit });
+        out.apply(view(50));
+        const spec = V.TEXT.limit, L = require(A + 'mt_config').PANELS.limit;
+        c.sent = [];
+        const v = view(120);
+        out.apply(v);
+        const y = c.sent.filter((x) => x[0] === 'set' && x[2].y !== undefined).map((x) => x[2].y);
+        assert.strictEqual(y.length, 1);
+        // the layer's own offset from its top to the figures' middle, at the smaller size
+        const middle = y[0] + (spec.baseline - spec.cap / 2 - spec.rect.y) * v.texts.limit.scale;
+        assert.ok(Math.abs(middle - L.cy) <= 0.6, 'the middle at ' + middle + ', the sign\'s at ' + L.cy);
+    },
     'no service for 10 s: reported down; a service without text layers: unsupported'() {
         let t = 1000;
         const out = new ClusterOut({ log: quiet, now: () => t, Client: MockClient });

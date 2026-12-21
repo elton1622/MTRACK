@@ -217,6 +217,7 @@ const TIMING = {
     pollBackoffMs: 2000,
     ccHoldMs: 15000,         // a new Check Control message: M Track gives way this long
     ccBaseMs: 10000,         // the first newCCMessage this soon after start is the car's last one read back, not a new one
+    ccRereadMs: 5000,        // the same one again this soon after its provider was away: read back too
     msgShowMs: 20000,        // then its name shows in the message bar this long; after that the triangle alone
     doorMovingKmh: 5,        // a door open above this speed: BMW's own display
     ccWaitMs: 10000,         // at start, wait at most this long for the Check Control list
@@ -233,7 +234,6 @@ const TIMING = {
     parkedKmh: 3,
 };
 
-/** Filenames in the app's data folder. */
 /** In the app's data folder: the kill file; the car's speed-limit signals' changes; a mark while those are subscribed. */
 const FILES = { kill: 'DISABLE', history: 'car_signals.json', probeMark: 'car_signals.starting' };
 

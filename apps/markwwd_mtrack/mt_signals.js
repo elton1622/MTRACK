@@ -18,7 +18,7 @@
 
 const C = require('./mt_config');
 
-const CC_IFACE = 'de.bmw.infotainment.checkcontrol.CheckControlMaster';
+const CC_IFACE = 'de.bmw.infotainment.checkcontrol.CheckControlMaster', KI_IFACE = 'de.bmw.infotainment.KombiInterface_2';
 
 /**
  * [interface, instance, [fields]]: must match app.json "signals" and "signalsToTry" (test/app_manifest.test.js checks
@@ -31,7 +31,7 @@ const SUBSCRIPTIONS = [
     ['de.bmw.infrastructure.VehicleInformation', '1', ['statusGearboxDrive', 'DataPowerTrain2']],
     ['de.bmw.infotainment.drivingexcitement.FES', '1', ['statusFESVehicleDynamicSwitchHMI']],
     [CC_IFACE, '1', ['basicList']],
-    ['de.bmw.infotainment.KombiInterface_2', '1', ['newCCMessage', 'ccList']],
+    [KI_IFACE, '1', ['newCCMessage', 'ccList']],
     ['de.bmw.infotainment.KombiIF', '1', ['statusRangeTankStatus', 'statusBordcomputerAverage', 'statusBordcomputerTravelData', 'statusShowTimeDate', 'statusKombiSelection']],
     ['de.bmw.infrastructure.EnvironmentalInformation', '1', ['ExteriorTemperature']],
     ['de.bmw.body.Light', '1', ['IndicatorSteeringColumn']],
@@ -126,6 +126,8 @@ class Signals {
         Object.keys(this.subs).forEach((k) => { try { const s = this.subs[k]; if (s && s.shutdown) s.shutdown(); } catch (e) { /* stopping */ } });
         this.subs = {};
     }
+    /** Whether an interface's provider answers right now. */
+    up(iface) { const s = this.subs[iface]; return !!(s && s.available); }
     status() {
         const out = {};
         Object.keys(this.st).forEach((k) => {
@@ -136,4 +138,4 @@ class Signals {
     }
 }
 
-module.exports = { Signals, SUBSCRIPTIONS, POLL, CC_IFACE };
+module.exports = { Signals, SUBSCRIPTIONS, POLL, CC_IFACE, KI_IFACE };

@@ -126,6 +126,7 @@ module.exports = {
         assert.strictEqual(D.doors({ somethingElse: 1 }), null);          // no switch in it: nothing known, nothing shown
         assert.strictEqual(D.doors(null), null);
         assert.strictEqual(D.doorMask(null), 0);
+        assert.deepStrictEqual([D.ccId({ cCIdentifer: 41, cCShortName: 'x' }), D.ccId({ msg: { cCIdentifier: 7 } }), D.ccId({ ccmId: 3 }), D.ccId({ a: 1 }), D.ccId(null)], ['41', '7', '3', null, null]);
         // KombiInterface_2: the names sit under cCIdentifer (sic) or cCIdentifier, cCShortName or cCName, wherever
         assert.deepStrictEqual(D.ccNames({ list: [{ cCIdentifer: 41, cCShortName: ' Tyre pressure ', cCColor: 'YELLOW' }, { cCIdentifier: 7, cCName: 'Oil', cCColor: 1 }] }),
             [{ id: '41', name: 'Tyre pressure', color: 'YELLOW' }, { id: '7', name: 'Oil', color: 1 }]);
@@ -232,6 +233,18 @@ module.exports = {
         assert.deepStrictEqual([busy.rows[0].n, busy.rows[0].hist.length], [50, 1]);
         assert.deepStrictEqual(busy.history(150).slice(1).map((l) => l.replace(/^.*km\/h {2}/, '')), ['{"n":1}', '{"n":50}']);
         busy.stop();
+        // stopping while the minute's save is still under way: the file holds the newest changes, whole
+        const fs = require('fs'), slow = new P.Live({ signals, targets, log: null, file, clock: () => 't', lookMs: 0 });
+        await slow.start();
+        handlers['de.x.TrafficSignDisplayControl'].displaySpeedLimit({ speedLimit: 1, note: 'x'.repeat(150) });
+        slow.save(true);
+        handlers['de.x.TrafficSignDisplayControl'].displaySpeedLimit({ speedLimit: 19 });
+        slow.stop();
+        const newest = () => JSON.parse(fs.readFileSync(file, 'utf8')).rows['de.x.TrafficSignDisplayControl.displaySpeedLimit'].slice(-1)[0].text;
+        assert.strictEqual(newest(), '{"speedLimit":19}');
+        await new Promise((ok) => setTimeout(ok, 60));
+        assert.strictEqual(newest(), '{"speedLimit":19}', 'the older save does not replace it');
+        assert.ok(!fs.existsSync(file + '.new') && !fs.existsSync(file + '.last'), 'nothing left beside it');
         // kept across a restart
         const again = new P.Live({ signals, targets, log: null, file });
         assert.strictEqual(again.rows[0].hist.length, 8);
