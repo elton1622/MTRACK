@@ -1,5 +1,24 @@
 # Changelog
 
+## M Track 0.3.5 (2026-12-21)
+
+From three photos of the G21's own display with a door open.
+
+- **With a door open, BMW's own door picture shows.** The car draws it in the middle of its display: the car in 3D
+  with the open door red, the rear seat-belt overview when it has one, and the bar "Door open.". M Track now opens
+  two windows onto it while a door is open (x 716-1204 from y 272, x 694-1226 from y 456 to 700: between the
+  brackets' numerals, from "0" to "0") and takes its own gear, speed and mode out of the way; the speed stands small
+  above the picture, BMW's gear letter stays in the bottom row. It is BMW's drawing, in the car's own language, not a
+  copy. Above 5 km/h with a door open M Track still gives way altogether.
+- **Diagnostics → While a door is open** chooses: *BMW's door picture* (default), *BMW's whole display* (M Track
+  gives way while a door is open), or *M Track's own bar* (0.3.4's line, car and text). The demo keeps M Track's
+  bar.
+- **Diagnostics → Car signals → Types**: how the car says each speed-limit signal, from the head unit's own
+  interface definitions: the members of every related signal and the names of its values (for example a figure with
+  a unit, or a list of sign names). Parked, no drive needed. With it the sign can be drawn where the M cluster has
+  it; until then BMW's own sign shows at BMW's place.
+- The test pattern outlines the door windows (violet).
+
 ## M Track 0.3.4 (2026-12-21)
 
 The door message and the speed-limit sign, against two photos of BMW's own M cluster (one with a door open, one of

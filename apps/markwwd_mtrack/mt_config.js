@@ -51,6 +51,16 @@ const CAR = {
      * speeds. Off by default (setting carLim): opened, the tyre block's car and cross make room for it.
      */
     limWindow: { x: 300, y: 358, w: 68, h: 61, fade: 4 },
+    /**
+     * BMW's own door picture, in the middle of its display (the G21's, fitted on two photos with a door open to the
+     * badge, the gear letter and the speed-limit sign): the car in 3D with the open door red (x 743-1155,
+     * y 293-502), under it the rear seat-belt overview when BMW shows it (x 698-1215, y 466-594) and the message
+     * bar "Door open." (x 675-1218, y 588-695). While a door is open M Track opens these two windows onto it
+     * (setting doorView) and takes its own gear and speed out of the way. `top` keeps clear of BMW's own speed
+     * readout, which ends near x 690 at y 330-380; `bottom` runs from "0" to "0". (BMW's triangle, at x 1258,
+     * y 613, is under the right bracket's "0" and stays covered.)
+     */
+    doorWindow: { top: { x: 716, y: 272, w: 488, h: 196 }, bottom: { x: 694, y: 456, w: 532, h: 244 }, fade: 12 },
     /** BMW's seat-belt telltale, drawn over the panel */
     belt: [587, 663, 626, 700],
 };
@@ -159,6 +169,8 @@ const PANELS = {
     // the contour (panel px; the wing's bottom edge is at y 575 at this size). `ring`: the red ring's inner and outer
     // radius as parts of r
     limit: { cx: 341, cy: 571, r: 40, ring: [0.70, 0.95], cap: 24, cap3: 19 },
+    // the speed while BMW's door picture has the middle: small, above it (as BMW's own readout is, beside it)
+    doorSpeed: { x: 960, baseline: 240, cap: 40, unitCap: 17, gap: 12 },
     // right, the drive overview: four rows of an icon, a line of text and slanted level bars, inside the right wing
     // `inside`: how far a line's end stays inside the wing's contour (a longer string is drawn smaller)
     setup: { x: 1474, iconX: 1433, top: 231, rowH: 60, barY: 54, pitch: 78, bar: 72, barH: 4.4, rows: [268, 328, 388, 448], inside: 12 },

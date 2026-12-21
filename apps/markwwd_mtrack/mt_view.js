@@ -119,6 +119,8 @@ const TEXTS = [
     T('unit', 'lbl', CE.unit.cap, CE.unit.baseline, CE.unit.x, 'left', 90, 0.5, 6),
     T('msg', 'lbl', P.message.cap, P.message.baseline, P.message.cx, 'center', P.message.room + 20, 0.4, 40),
     T('limit', 'lbl', P.limit.cap, P.limit.cy + P.limit.cap / 2, P.limit.cx, 'center', 2 * P.limit.r, 0, 3),
+    T('doorSpeed', 'num', P.doorSpeed.cap, P.doorSpeed.baseline, P.doorSpeed.x, 'left', 150, 0, 4),
+    T('doorUnit', 'lbl', P.doorSpeed.unitCap, P.doorSpeed.baseline, P.doorSpeed.x, 'left', 80, 0.5, 4),
     T('speed2', 'num', CE.speed2.cap, CE.speed2.baseline, CE.speed2.x, 'center', 200, 0, 4),
     T('unit2', 'lbl', CE.unit2.cap, CE.unit2.baseline, CE.unit2.x, 'left', 70, 0.5, 4),
     T('off', 'lbl', P.off.cap, P.off.baseline, P.off.x, 'right', 80, 1.5, 4),
@@ -131,6 +133,7 @@ const GROUP = {};
 STRIP_TEXTS.forEach((t) => { GROUP[t.name] = null; });
 GROUP.msg = null;            // the message bar is a panel place, in the bottom row
 GROUP.limit = null;          // and so is M Track's own speed-limit sign
+GROUP.doorSpeed = null; GROUP.doorUnit = null;     // the small speed above BMW's door picture
 TYRE_TEXTS.concat(ENGINE_TEXTS).forEach((t) => { GROUP[t.name] = 'left'; });
 GROUP.tyreBar = 'left'; GROUP.tyreDeg = 'left';
 BC_TEXTS.concat(SETUP_TEXTS).forEach((t) => { GROUP[t.name] = 'right'; });
@@ -315,20 +318,31 @@ function build(input) {
     const TX = {};
     // the message bar, as the M cluster's: an open door, or a Check Control message's own name (plain letters, made
     // to fit), under the bar's line in the bottom row, where the mode stands otherwise; the triangle beside "0"
+    // or, with a door open, BMW's own door picture through its windows (CAR.doorWindow): M Track's gear, speed and
+    // mode make room, the speed stands small above it
     const im = input.message || {};
-    const msgText = plain(im.text || '').slice(0, 40);
+    const doorView = im.view === 'window' && !!im.doors;
+    const msgText = doorView ? '' : plain(im.text || '').slice(0, 40);
     const msgW = F.width(F.lbl, msgText, P.message.cap, 0.4);
     TX.msg = { text: msgText, color: value, scale: msgW > P.message.room ? Math.max(0.6, Math.floor(P.message.room / msgW * 100) / 100) : 1 };
-    U.bg.u_msg = [msgText ? 1 : 0, msgText ? (im.doors || 0) : 0, im.triangle || 0, ownLimit ? 1 : 0];
+    const tri = doorView ? 0 : (im.triangle || 0);
+    U.bg.u_msg = [doorView ? 2 : (msgText ? 1 : 0), msgText ? (im.doors || 0) : 0, tri, ownLimit ? 1 : 0];
+    show.centre = !doorView;
+    const DS = P.doorSpeed, dsText = doorView ? Fm.speed(t.speed, get('speedCal')) : '';
+    const dsW = F.width(F.num, dsText, DS.cap, 0), duW = F.width(F.lbl, 'km/h', DS.unitCap, 0.5);
+    TX.doorSpeed = { text: dsText, color: value };
+    TX.doorUnit = { text: doorView ? 'km/h' : '', color: unit };
+    X_.doorSpeed = Math.round(DS.x - (dsW + DS.gap + duW) / 2);
+    X_.doorUnit = Math.round(X_.doorSpeed + dsW + DS.gap);
     TX.limit = { text: ownLimit ? String(ownLimit) : '', color: [0.07, 0.07, 0.08, 1], scale: ownLimit >= 100 ? P.limit.cap3 / P.limit.cap : 1 };
-    TX.mode = { text: get('modeTag') === false || msgText ? '' : (ms && ms.track ? 'TRACK' : M.LABEL[input.mode] || ''), color: value };
+    TX.mode = { text: get('modeTag') === false || msgText || doorView ? '' : (ms && ms.track ? 'TRACK' : M.LABEL[input.mode] || ''), color: value };
     TX.scaleUnit = { text: '1/min x1000', color: label };
     TX.demo = { text: input.demo ? 'DEMO' : '', color: accent };
-    TX.unit = { text: 'km/h', color: unit };
-    const mph = get('speed2') === 'mph';
+    TX.unit = { text: input.message && input.message.view === 'window' && input.message.doors ? '' : 'km/h', color: unit };
+    const mph = get('speed2') === 'mph' && !doorView;
     TX.speed2 = { text: mph ? Fm.speed(num(t.speed) ? t.speed / 1.609344 : null, get('speedCal')) : '', color: value };
     TX.unit2 = { text: mph ? 'mph' : '', color: unit };
-    TX.off = { text: hasRpm && input.rpm < 1 && !im.triangle ? 'OFF' : '', color: label };          // the triangle takes OFF's place
+    TX.off = { text: hasRpm && input.rpm < 1 && !tri && !doorView ? 'OFF' : '', color: label };      // the triangle takes OFF's place
     // left: tyres (pressure over temperature per corner; amber well under the car's own target) or two readouts
     TX.tyreBar = { text: tyres ? 'bar' : '', color: label };
     TX.tyreDeg = { text: tyres ? '\u00b0C' : '', color: label };

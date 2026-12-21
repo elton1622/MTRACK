@@ -157,6 +157,35 @@ module.exports = {
         assert.strictEqual(none.ok, false);
         assert.ok(/cannot be read/.test(none.error) && none.hits.length === 0);
     },
+    'the car-signal types: every related signal\'s members and value names, from the unit\'s list or the app\'s own config'() {
+        const P = require(A + 'mt_probe'), fs = require('fs'), os = require('os'), path = require('path');
+        const limit = { t: 'Struct', e: [{ n: 'speedLimit', t: 'UInt8' }, { n: 'unit', t: 'Enum', e: { KMH: 0, MPH: 1 } }, { n: 'next', t: 'ArrayD', e: { t: 'Struct', e: [{ n: 'value', t: 'UInt16' }] } }] };
+        assert.strictEqual(P.typeText(limit), '{ speedLimit: UInt8, unit: Enum{KMH=0, MPH=1}, next: [{ value: UInt16 }] }');
+        assert.strictEqual(P.typeText({ t: 'Map', k: { t: 'UInt32' }, v: { t: 'Union', e: [{ n: 'a', t: 'Bool' }, { n: 'b', t: 'Utf8D' }] } }), 'Map<UInt32, one of { a: Bool | b: Utf8D }>');
+        const many = {};
+        for (let i = 0; i < 60; i++) many['SIGN_' + i * 5] = i;
+        assert.ok(/SIGN_235=47, \.\.\. 60 in all\}$/.test(P.typeText({ t: 'Enum', e: many })));
+        assert.strictEqual(P.typeText({ kind: 'weird', of: [1, 2] }), '{"kind":"weird","of":[1,2]}', 'another form: as it is');
+        const f = path.join(os.tmpdir(), 'mt-types-' + process.pid + '.json');
+        fs.writeFileSync(f, JSON.stringify({ interfaces: {
+            'de.x.TrafficSignDisplayControl': { fields: { displaySpeedLimit: { getter: { id: 1 }, notifier: { id: 2 }, schema: limit }, displayColor: { getter: { id: 3 } } },
+                events: [{ name: 'signChanged', id: 9, schema: { t: 'Enum', e: { NONE: 0, SL_50: 10 } } }], methods: [{ name: 'setSomething' }] },
+            'de.x.Other': { fields: { statusCruiseControl: { getter: 1, datatype: 'CruiseState' }, statusDesign: { getter: 1 } } },
+        }, instanceIDs: {} }));
+        const res = P.find(f);
+        fs.unlinkSync(f);
+        const own = (iface) => { if (!/TrafficSign/.test(iface)) throw new Error('no config'); return { fields: { displayColor: { schema: { t: 'Bool' }, getter: { id: 3 } } }, events: {} }; };
+        assert.deepStrictEqual(P.types(res, 200, own), [
+            '> de.x.TrafficSignDisplayControl',
+            '    displaySpeedLimit (rs): { speedLimit: UInt8, unit: Enum{KMH=0, MPH=1}, next: [{ value: UInt16 }] }',
+            '    displayColor (r): Bool',                                   // not in the list: from the app's own config
+            '    signChanged [event]: Enum{NONE=0, SL_50=10}',
+            '  de.x.Other',
+            '    statusCruiseControl (r): {"datatype":"CruiseState"}',      // a form not known: as the list has it
+        ]);
+        assert.strictEqual(P.types(res, 200, null)[2], '    displayColor (r): (no type in the list)');
+        assert.ok(P.types(res, 60, own).every((l) => l.length <= 60), 'made to the page\'s width');
+    },
     async 'the car\'s speed-limit signals: the newest value, each change kept with time and speed, an interface that fails said so'() {
         const P = require(A + 'mt_probe');
         const subs = [], handlers = {};

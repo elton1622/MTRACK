@@ -40,7 +40,7 @@
 | `mt_smooth.js` | the blades' spring and the shift lights' optional look-ahead |
 | `mt_format.js`, `mt_readouts.js` | how each readout is written (speed, clock, units) and the BC / side-block readouts |
 | `mt_sim.js` | the deterministic diesel model (demo and emulator) |
-| `mt_probe.js`, `mt_probe_targets.js` | Diagnostics → Car signals: the names in the head unit's own interface list that may carry the speed limit, and the values of those the build found, read in the background and each change recorded with the time and the car's speed (read-only) |
+| `mt_probe.js`, `mt_probe_targets.js` | Diagnostics → Car signals: the names in the head unit's own interface list that may carry the speed limit, how the car gives each (its type: members and value names), and the values of those the build found, read in the background and each change recorded with the time and the car's speed (read-only) |
 | `tools/build_app.py` | the Store's build entry. `app.json` "signals" holds only what a car installed with. On a head unit this tries each candidate (`app.json` "signalsToTry", and the car's speed-limit signals it finds by name) against BMW's interface generator, adds those that generate, writes the outcome into `mt_probe_targets.js`, then runs the kit's build. A trial that cannot run, or that takes what 0.3.2 was refused for, adds nothing |
 | `mt_emufeed.js` | emulator only, loaded only when `MTRACK_EMU_FEED` is set |
 | `cluster_render_client.js` | cluster-render's own Node client (vendored, unmodified, MPL-2.0) |
@@ -61,7 +61,7 @@ in brackets).
 | shift | effect | 740 × 50 | 2 × 10 slanted shift lights, dark until lit |
 | 44 text layers | text (SDF fonts) | mode, DEMO, km/h, mph, OFF, tyre block, engine block, odometer, BC block, drive overview, bottom row | cluster-render lays the strings out; the unused block's layers hold empty strings |
 
-53 layers (of 64 per client; 54 with the parked test pattern), 7 assets (2 font atlases, the 192 × 256 panel art,
+55 layers (of 64 per client; 56 with the parked test pattern), 7 assets (2 font atlases, the 192 × 256 panel art,
 4 sheets: about 1.35 MB of cluster-render's 16 MB pixel memory), 5 distinct shaders (under the 16-shader burst). The speed and gear are drawn by M Track's shader, not text
 layers, so the watchdog value can fade them. An rpm change costs two uniform messages per bracket (its scale
 position and its pointer's place, about 100 bytes each).

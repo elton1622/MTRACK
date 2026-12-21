@@ -310,7 +310,9 @@ class Engine extends EventEmitter {
         let text = '';
         if (mask) text = 'Door open';
         else if (active && num(this.ccNewAt) && now - this.ccNewAt >= 0 && now - this.ccNewAt < T.ccHoldMs + T.msgShowMs) text = m ? m.name : 'Check Control message';
-        return { text, doors: mask, triangle: active ? (m && D.ccRed(m.color) ? 3 : 2) : (mask ? 1 : 0) };
+        // a door: BMW's own door picture through M Track's windows (setting doorView), or M Track's bar (the demo keeps its own middle)
+        const view = mask && !this.demo && (this.get('doorView') || 'window') === 'window' ? 'window' : 'bar';
+        return { text, doors: mask, triangle: active ? (m && D.ccRed(m.color) ? 3 : 2) : (mask ? 1 : 0), view };
     }
     /**
      * The speed limit M Track draws itself, at the M cluster's place: only the demo's for now. The car's own
@@ -375,7 +377,8 @@ class Engine extends EventEmitter {
         const ccWaiting = !this.ccSeen && now - this.started >= 0 && now - this.started < T.ccWaitMs
             && !(num(this.ccSubAt) && (now - this.ccSubAt > T.ccReadMs || now < this.ccSubAt));
         const sp = t.get('speed');
-        const doorMoving = D.doorMask(this.doorState) > 0 && num(sp) && sp > T.doorMovingKmh;
+        // a door open above walking pace, or at any speed when the setting says so: BMW's whole display
+        const doorMoving = D.doorMask(this.doorState) > 0 && ((num(sp) && sp > T.doorMovingKmh) || this.get('doorView') === 'bmw');
         const parked = this._parked();
         if (this.demo && (!parked || now - this.demo.start > T.demoMaxMs)) this.stopDemo(parked ? 'finished' : 'the car moved');
         if (this.test && !parked) { this.test = false; this.log.warn('test pattern stopped: the car moved'); }

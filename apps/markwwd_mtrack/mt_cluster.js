@@ -283,6 +283,7 @@ class ClusterOut extends EventEmitter {
         // which layers may show at all (shift lights off, BMW's strip)
         const en = Object.assign({}, this.enabled);
         en.shift = view.show.shift !== false;
+        en.centre = view.show.centre !== false;          // BMW's door picture has the middle
         V.STRIP_TEXTS.forEach((k) => { en[k] = view.show.strip !== false; });
         let changed = false;
         Object.keys(en).forEach((k) => { if (this.enabled[k] !== en[k]) { this.enabled[k] = en[k]; changed = true; } });

@@ -162,14 +162,14 @@ module.exports = {
         late.go(10);
         assert.strictEqual(late.eng.decision.reason, 'cc');
     },
-    'an open door: the message bar with the car and its door; above walking pace BMW\'s display'() {
-        const r = rig();
+    'an open door, M Track\'s own bar (setting): the message with the car and its door; above walking pace BMW\'s display'() {
+        const r = rig({ doorView: 'bar' });
         r.show(0, 'D');
-        assert.deepStrictEqual(r.eng._message(r.now()), { text: '', doors: 0, triangle: 0 });
+        assert.deepStrictEqual(r.eng._message(r.now()), { text: '', doors: 0, triangle: 0, view: 'bar' });
         r.feed(DOORS, 'CentralLockingSystemAndPanelStatus', door({ DRD: 'TUERKONTAKT_OFFEN', PSDR: 1 }));
         r.run(300, 0, 'D');
         assert.strictEqual(r.eng.decision.show, true, 'standing with a door open: M Track stays, with the bar');
-        assert.deepStrictEqual(r.eng._message(r.now()), { text: 'Door open', doors: 1 + 8, triangle: 1 });
+        assert.deepStrictEqual(r.eng._message(r.now()), { text: 'Door open', doors: 1 + 8, triangle: 1, view: 'bar' });
         const pv = r.eng.previewModel().view;
         assert.deepStrictEqual([pv.texts.msg.text, pv.uniforms.bg.u_msg], ['Door open', [1, 9, 1, 0]], 'the view is given the message');
         assert.strictEqual(r.eng.status().telemetry.filter((row) => row[0] === 'doors')[0][2], 'FL RR');
@@ -183,6 +183,36 @@ module.exports = {
         r.feed(DOORS, 'CentralLockingSystemAndPanelStatus', { other: 1 });         // a value of another shape changes nothing
         assert.strictEqual(r.eng._message(r.now()).doors, 0);
     },
+    'an open door, by default: BMW\'s own door picture through M Track\'s middle; "BMW\'s whole display" gives way instead'() {
+        const r = rig();
+        r.show(0, 'D');
+        let v = r.eng.previewModel().view;
+        assert.deepStrictEqual([v.uniforms.bg.u_msg[0], v.show.centre, v.texts.doorSpeed.text], [0, true, '']);
+        r.feed(DOORS, 'CentralLockingSystemAndPanelStatus', door({ DRD: 1 }));
+        r.run(300, 0, 'D');
+        assert.strictEqual(r.eng.decision.show, true, 'M Track stays');
+        assert.strictEqual(r.eng._message(r.now()).view, 'window');
+        v = r.eng.previewModel().view;
+        assert.deepStrictEqual(v.uniforms.bg.u_msg, [2, 0, 0, 0], 'the windows open; no bar, no triangle of M Track\'s own');
+        assert.deepStrictEqual([v.show.centre, v.texts.doorSpeed.text, v.texts.doorUnit.text, v.texts.msg.text, v.texts.mode.text, v.texts.unit.text], [false, '0', 'km/h', '', '', '']);
+        r.run(300, C.TIMING.doorMovingKmh + 3, 'D');
+        assert.strictEqual(r.eng.decision.reason, 'door', 'moving: BMW\'s whole display');
+        // the demo keeps its own middle: M Track's bar
+        const d = rig();
+        d.show(0, 'P');
+        d.feed(DOORS, 'CentralLockingSystemAndPanelStatus', door({ DRD: 1 }));
+        assert.strictEqual(d.eng.startDemo(), '');
+        assert.strictEqual(d.eng._message(d.now()).view, 'bar');
+        // "BMW's whole display": the theme goes while a door is open, standing too
+        const b = rig({ doorView: 'bmw' });
+        b.show(0, 'D');
+        b.feed(DOORS, 'CentralLockingSystemAndPanelStatus', door({ PSDR: 1 }));
+        b.run(300, 0, 'D');
+        assert.deepStrictEqual([b.eng.decision.show, b.eng.decision.reason], [false, 'door']);
+        b.feed(DOORS, 'CentralLockingSystemAndPanelStatus', door({}));
+        b.run(C.TIMING.showHoldMs + 300, 0, 'D');
+        assert.strictEqual(b.eng.decision.show, true);
+    },
     'a Check Control message: its own name in the bar once M Track is back, the triangle while it is active'() {
         const r = rig();
         r.show();
@@ -194,11 +224,11 @@ module.exports = {
         assert.strictEqual(r.eng.decision.reason, 'cc', 'BMW\'s display first');
         r.run(C.TIMING.ccHoldMs + C.TIMING.showHoldMs + 200, 52);
         assert.strictEqual(r.eng.decision.show, true);
-        assert.deepStrictEqual(r.eng._message(r.now()), { text: 'Reifendruck pr\u00fcfen', doors: 0, triangle: 2 });
+        assert.deepStrictEqual(r.eng._message(r.now()), { text: 'Reifendruck pr\u00fcfen', doors: 0, triangle: 2, view: 'bar' });
         r.run(C.TIMING.msgShowMs, 52);
-        assert.deepStrictEqual(r.eng._message(r.now()), { text: '', doors: 0, triangle: 2 }, 'the name goes, the amber triangle stays');
+        assert.deepStrictEqual(r.eng._message(r.now()), { text: '', doors: 0, triangle: 2, view: 'bar' }, 'the name goes, the amber triangle stays');
         r.feed(DOORS, 'CentralLockingSystemAndPanelStatus', door({ PSD: 1 }));
-        assert.deepStrictEqual(r.eng._message(r.now()), { text: 'Door open', doors: 2, triangle: 2 }, 'a door too: its text, the message\'s triangle');
+        assert.deepStrictEqual(r.eng._message(r.now()), { text: 'Door open', doors: 2, triangle: 2, view: 'window' }, 'a door too: its text, the message\'s triangle');
         r.feed(DOORS, 'CentralLockingSystemAndPanelStatus', door({}));
         r.feed(CCM, 'basicList', [{ ccmId: 41, activeState: 'INAKTIV' }]);
         r.go(10);
@@ -210,12 +240,12 @@ module.exports = {
         red.feed(CCM, 'basicList', [{ ccmId: 7, activeState: 'AKTIV' }]);
         red.feed(KI2, 'newCCMessage', { cCIdentifier: 7, cCName: 'Engine oil pressure', cCColor: 'RED' });
         red.run(C.TIMING.ccHoldMs + C.TIMING.showHoldMs + 200, 52);
-        assert.deepStrictEqual(red.eng._message(red.now()), { text: 'Engine oil pressure', doors: 0, triangle: 3 });
+        assert.deepStrictEqual(red.eng._message(red.now()), { text: 'Engine oil pressure', doors: 0, triangle: 3, view: 'bar' });
         const bare = rig();
         bare.show();
         bare.feed(CCM, 'basicList', [{ ccmId: 9, activeState: 'AKTIV' }]);
         bare.run(C.TIMING.ccHoldMs + C.TIMING.showHoldMs + 300, 52);
-        assert.deepStrictEqual(bare.eng._message(bare.now()), { text: 'Check Control message', doors: 0, triangle: 2 });
+        assert.deepStrictEqual(bare.eng._message(bare.now()), { text: 'Check Control message', doors: 0, triangle: 2, view: 'bar' });
     },
     'the speed limit M Track draws itself: only the demo\'s until the car\'s signal is known; BMW\'s sign shows otherwise'() {
         const r = rig();

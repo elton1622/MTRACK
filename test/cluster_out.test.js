@@ -55,6 +55,26 @@ module.exports = {
         const n3 = out.apply(view(2100));
         assert.strictEqual(n3, 4, 'a new rpm is two uniforms on each bracket, its scale position and its pointer (' + n3 + ')');
     },
+    'BMW\'s door picture has the middle: the centre layer is hidden for it and comes back after'() {
+        const out = new ClusterOut({ log: quiet, now: () => 0, Client: MockClient });
+        out.start();
+        const c = MockClient.last;
+        c.texts = true; c.emit('ready');
+        const get = () => undefined, sc = R.resolveScale(get, 'diesel');
+        const view = (message) => V.build({ t: { speed: 0, rpm: 800, oil: 90, coolant: 90, stage: 'P', gear: 0, mode: 'sport' }, sc, cold: null, rpm: 800,
+            shift: { lit: 0, flash: false, on: true }, mode: 'sport', bc: { page: 'trip', index: 0, count: 4 }, demo: false, night: false, get, message });
+        out.setShown(true);
+        out.apply(view(null));
+        const centre = c.sent.filter((x) => x[0] === 'effect')[V.EFFECTS.map((e) => e.name).indexOf('centre')][1];
+        c.sent = [];
+        out.apply(view({ text: 'Door open', doors: 1, triangle: 1, view: 'window' }));
+        assert.deepStrictEqual(c.sent.filter((x) => x[0] === 'set' && x[2].visible !== undefined).map((x) => [x[1], x[2].visible]), [[centre, false]], 'only the centre layer goes');
+        assert.ok(c.sent.some((x) => x[0] === 'uniform' && x[2] === 'u_msg' && x[3][0] === 2), 'the windows open');
+        assert.ok(c.sent.some((x) => x[0] === 'setText' && x[2] === '0'), 'the small speed');
+        c.sent = [];
+        out.apply(view(null));
+        assert.deepStrictEqual(c.sent.filter((x) => x[0] === 'set' && x[2].visible !== undefined).map((x) => [x[1], x[2].visible]), [[centre, true]]);
+    },
     'no service for 10 s: reported down; a service without text layers: unsupported'() {
         let t = 1000;
         const out = new ClusterOut({ log: quiet, now: () => t, Client: MockClient });

@@ -180,6 +180,43 @@ module.exports = {
         assert.ok(P.cx - P.room / 2 > P.icon[0] + 24, 'the text clear of the car');
         assert.ok(m.y > P.y + 4 && m.y + m.h <= C.PANEL.h, 'the text layer under the line');
     },
+    'view: with a door open BMW\'s own door picture shows through two windows; M Track\'s middle makes room, the speed small above'() {
+        const DW = C.CAR.doorWindow, DS = C.PANELS.doorSpeed;
+        const door = { text: 'Door open', doors: 1, triangle: 1, view: 'window' };
+        const v = build(Object.assign({}, T0, { speed: 0, rpm: 0 }), { speed2: 'mph' }, { message: door });
+        assert.deepStrictEqual(v.uniforms.bg.u_msg, [2, 0, 0, 0], 'the windows, no bar or triangle of M Track\'s own');
+        assert.strictEqual(v.show.centre, false);
+        ['msg', 'mode', 'unit', 'speed2', 'unit2', 'off'].forEach((k) => assert.strictEqual(v.texts[k].text, '', k + ' makes room'));
+        assert.deepStrictEqual([v.texts.doorSpeed.text, v.texts.doorUnit.text], ['0', 'km/h']);
+        const w0 = F.width(F.num, '0', DS.cap, 0), wu = F.width(F.lbl, 'km/h', DS.unitCap, 0.5);
+        assert.ok(Math.abs((v.texts.doorSpeed.x + (w0 + DS.gap + wu) / 2) - DS.x) <= 1, 'figure and unit centred as one');
+        assert.ok(v.texts.doorUnit.x > v.texts.doorSpeed.x + w0);
+        // without a door, or with M Track's own bar: the middle is M Track's
+        const n = build(T0);
+        assert.deepStrictEqual([n.show.centre, n.texts.doorSpeed.text, n.texts.doorUnit.text, n.texts.unit.text], [true, '', '', 'km/h']);
+        const bar = build(T0, {}, { message: { text: 'Door open', doors: 1, triangle: 1, view: 'bar' } });
+        assert.deepStrictEqual([bar.uniforms.bg.u_msg[0], bar.show.centre, bar.texts.msg.text], [1, true, 'Door open']);
+        assert.strictEqual(build(T0, {}, { message: { text: '', doors: 0, triangle: 0, view: 'window' } }).uniforms.bg.u_msg[0], 0, 'no door, no window');
+        // the windows: over what BMW draws (fitted on photos of the G21), between the brackets' numerals, under the small speed
+        const inWin = (r, w) => r.x >= w.x && r.y >= w.y && r.x + r.w <= w.x + w.w && r.y + r.h <= w.y + w.h;
+        assert.ok(inWin({ x: 743, y: 293, w: 412, h: 175 }, DW.top), 'BMW\'s car in 3D (its upper part)');
+        assert.ok(inWin({ x: 743, y: 456, w: 412, h: 46 }, DW.bottom) && inWin({ x: 698, y: 466, w: 517, h: 128 }, DW.bottom), 'its lower part and the seat-belt overview');
+        assert.ok(inWin({ x: 698, y: 589, w: 513, h: 106 }, DW.bottom), 'BMW\'s message bar');
+        assert.ok(DW.top.y + DW.top.h > DW.bottom.y, 'the two join');
+        assert.ok(DW.top.x >= 706, 'the upper one clear of BMW\'s own speed readout (to about x 692)');
+        assert.ok(DW.bottom.x + DW.bottom.w < 1235, 'BMW\'s triangle (x 1235-1281) stays covered');
+        const zc = Geo.zoomOf('centre');
+        for (let i = 0; i <= 6; i++) {
+            const p = S.numeralPos(i / 6, -1), r = Geo.placeRect(zc, { x: p.x, y: p.baseline - C.BRACKET.numeral.cap, w: F.width(F.track, String(i), C.BRACKET.numeral.cap, 0), h: C.BRACKET.numeral.cap });
+            [DW.top, DW.bottom].forEach((w) => { if (r.y < w.y + w.h && r.y + r.h > w.y) assert.ok(r.x + r.w <= w.x, 'numeral ' + i + ' left of the window (' + Math.round(r.x + r.w) + ')'); });
+            const m = C.PANEL.w - (r.x + r.w);                                   // the right bracket's, mirrored
+            [DW.top, DW.bottom].forEach((w) => { if (r.y < w.y + w.h && r.y + r.h > w.y) assert.ok(m >= w.x + w.w, 'numeral ' + i + ' right of the window'); });
+        }
+        assert.ok(DW.bottom.y + DW.bottom.h <= C.PANEL.h - 16, 'on the panel');
+        const ds = V.TEXT.doorSpeed.rect, bw = C.CAR.badgeWindow;
+        assert.ok(ds.y + ds.h <= DW.top.y + 14 && DS.baseline < DW.top.y - 20, 'the small speed above BMW\'s picture');
+        assert.ok(DS.baseline - DS.cap > bw.y + bw.h + 20, 'and under the car\'s badge');
+    },
     'view: M Track\'s own speed-limit sign on the left wing\'s bottom edge; BMW\'s window closes while it shows'() {
         const L = C.PANELS.limit, SG = C.CAR.signWindow;
         const v = build(T0, {}, { limit: 50 });

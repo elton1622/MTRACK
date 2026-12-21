@@ -31,7 +31,8 @@ const reset = [{ action: 'fault', value: 'stock', on: false }, { action: 'fault'
     { action: 'scenario', value: 'drive' }, { action: 'at', value: 20 }, app({ do: 'stopDemo' }), app({ do: 'untest' }), app({ do: 'resume' }),
     app({ do: 'set', key: 'bcMode', value: 'mtrack' }), app({ do: 'set', key: 'enabled', value: true }), app({ do: 'set', key: 'shiftFlash', value: true }),
     { action: 'tyreLow', value: false }, app({ do: 'set', key: 'leftBlock', value: 'tyres' }),
-    { action: 'noSign', value: false }, app({ do: 'set', key: 'carLim', value: false }), { action: 'door', value: false }];
+    { action: 'noSign', value: false }, app({ do: 'set', key: 'carLim', value: false }), { action: 'door', value: false },
+    app({ do: 'set', key: 'doorView', value: 'window' })];
 
 // Return to the drive overview even if the previous scenario advanced the BC page.
 const otherPages = ['trip', 'range', 'dist', 'temps'];
@@ -50,7 +51,9 @@ const SCENARIOS = [
     ['sport-individual', [{ action: 'mode', value: 3 }, { action: 'at', value: 26.3 }, wait(2400)], { showing: true }, '23-sport-individual.png', 'SPORT INDIVIDUAL: the overview\'s long first line drawn smaller, inside the wing; BMW\'s speed-limit sign through its round window beside the left bracket'],
     ['no-sign', [{ action: 'noSign', value: true }, { action: 'at', value: 26.3 }, wait(2200)], { showing: true }, '24-no-sign.png', 'BMW recognizes no speed limit: the sign\'s window shows a short stroke of BMW\'s bottom line'],
     ['lim-assist', [app({ do: 'set', key: 'carLim', value: true }), { action: 'at', value: 26.3 }, wait(2400)], { showing: true }, '25-lim-assist.png', 'Setting "BMW\'s LIM ASSIST" on: its window in the tyre block (BMW\'s dial face shows grey around the symbol), the block\'s car and cross gone'],
-    ['door-open', [{ action: 'scenario', value: 'parked' }, wait(1200), { action: 'door', value: true }, wait(2000)], { showing: true }, '26-door-open.png', 'Parked, the driver\'s door open, as BMW\'s M cluster shows it: the line between the brackets\' "0"s, the car with its door and the message under it, the triangle beside the right "0"'],
+    ['door-open', [{ action: 'scenario', value: 'parked' }, wait(1200), { action: 'door', value: true }, wait(2000)], { showing: true }, '26-door-open.png', 'Parked, the driver\'s door open: BMW\'s own door picture (here a stand-in: the car with its red door, the bar "Door open.") shows through M Track\'s middle; M Track\'s gear and speed make room, the speed small above'],
+    ['door-open-bar', [app({ do: 'set', key: 'doorView', value: 'bar' }), { action: 'scenario', value: 'parked' }, wait(1200), { action: 'door', value: true }, wait(2000)], { showing: true }, '28-door-open-bar.png', 'Setting "While a door is open: M Track\'s own bar": the M cluster\'s line between the "0"s, the car with its door and the message under it, the triangle beside the right "0"'],
+    ['door-open-bmw', [app({ do: 'set', key: 'doorView', value: 'bmw' }), { action: 'scenario', value: 'parked' }, wait(1200), { action: 'door', value: true }, wait(2200)], { showing: false, reason: 'door' }, null, 'Setting "While a door is open: BMW\'s whole display": M Track gives way'],
     ['door-open-moving', [{ action: 'door', value: true }, { action: 'at', value: 26.3 }, wait(2200)], { showing: false, reason: 'door' }, null, 'A door open while moving: BMW\'s own display'],
     ['cold-engine', [{ action: 'cold', value: true }, { action: 'at', value: 26.3 }, wait(2500)], { showing: true }, '05-cold-engine.png', 'Cold engine (oil 32 °C): the brackets hatched amber past the cold limit; the shift point follows it'],
     ['bc-page-range', [{ action: 'bc' }, wait(1100), { action: 'bc' }, wait(1200)], { showing: true }, '06-bc-page-range.png', 'BC button pressed twice (read-only from the stalk signal): the M Track BC panel moves to RANGE'],

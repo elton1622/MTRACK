@@ -35,7 +35,7 @@ const HEAD = [
  */
 function background() {
     const W = C.WING, SU = C.PANELS.setup, ZL = G.zoomOf('left') || { k: 1, cx: 0, cy: 0 }, ZR = G.zoomOf('right') || ZL;
-    const SG = C.CAR.signWindow, LM = C.CAR.limWindow, MS = C.PANELS.message, LS = C.PANELS.limit;
+    const SG = C.CAR.signWindow, LM = C.CAR.limWindow, MS = C.PANELS.message, LS = C.PANELS.limit, DW = C.CAR.doorWindow;
     const PUMP = [C.PANELS.strip.rangeX - 28, C.PANELS.strip.baseline - 23];      // the range's pump, top left
     return HEAD + `
 uniform vec4 u_msg;
@@ -132,12 +132,13 @@ void main() {
     float arrow = edge(max(max(${f(PUMP[0] - 11)} - pp.x, pp.x - ${f(PUMP[0] - 3)}), abs(pp.y - ${f(PUMP[1] + 16)}) - (${f(PUMP[0] - 3)} - pp.x) * 0.625));
     arrow = max(arrow, box(pp - vec2(${f(PUMP[0] - 12.5)}, ${f(PUMP[1] + 16)}), vec2(2.5, 1.5)));
     col = mix(col, vec3(0.98), arrow);
-    // The message bar, as the M cluster's (u_msg: x shown, y the open doors as bits 1 FL 2 FR 4 RL 8 RR, z the warning
-    // triangle 1 white 2 amber 3 red, w M Track's own speed-limit sign): a line between the brackets' "0"s whose ends
-    // turn down and fade, the triangle above its right end, the car with its open doors under it in the bottom row.
+    // The message bar, as the M cluster's (u_msg: x 1 shown, 2 BMW's own door picture through its windows instead;
+    // y the open doors as bits 1 FL 2 FR 4 RL 8 RR, z the warning triangle 1 white 2 amber 3 red, w M Track's own
+    // speed-limit sign): a line between the brackets' "0"s whose ends turn down and fade, the triangle above its right
+    // end, the car with its open doors under it in the bottom row.
     vec2 mq = vec2(abs(pp.x - ${f(MS.cx)}), pp.y - ${f(MS.y)});
     if (mq.x < ${f(MS.half + 2)} && mq.y > -52.0) {
-        if (u_msg.x > 0.5) {
+        if (abs(u_msg.x - 1.0) < 0.5) {
             float ex = mq.x - ${f(MS.half - MS.r)};
             float ld = ex > 0.0 ? abs(length(vec2(ex, mq.y - ${f(MS.r)})) - ${f(MS.r)}) + step(${f(MS.r)}, mq.y) * 9.0 : abs(mq.y);
             col = mix(col, u_line, edge(ld - 1.5) * (1.0 - smoothstep(${f(MS.r * 0.35)}, ${f(MS.r)}, mq.y) * step(0.0, ex)));
@@ -174,8 +175,10 @@ void main() {
     // round window and its LIM ASSIST symbol through one in the tyre block
     if (mod(u_fade.x, 2.0) > 0.5) a *= smoothstep(${f(SG.r - SG.fade)}, ${f(SG.r)}, length(pp - vec2(${f(SG.cx)}, ${f(SG.cy)})));
     if (u_fade.x > 1.5) a *= win(pp, vec4(${f(LM.x)}, ${f(LM.y)}, ${f(LM.w)}, ${f(LM.h)}), ${f(LM.fade)});
-    // BMW's own bottom row (setting): open, but for the message while one shows
-    if (u_strip < 0.5 && pp.y >= ${f(C.CAR.stripY)} && (u_msg.x < 0.5 || mq.x > ${f(MS.half)})) a = 0.0;
+    // BMW's own door picture (the car in 3D, the seat-belt overview, its message bar) through two windows while a door is open
+    if (u_msg.x > 1.5) a *= win(pp, vec4(${f(DW.top.x)}, ${f(DW.top.y)}, ${f(DW.top.w)}, ${f(DW.top.h)}), ${f(DW.fade)}) * win(pp, vec4(${f(DW.bottom.x)}, ${f(DW.bottom.y)}, ${f(DW.bottom.w)}, ${f(DW.bottom.h)}), ${f(DW.fade)});
+    // BMW's own bottom row (setting): open, but for M Track's message while one shows
+    if (u_strip < 0.5 && pp.y >= ${f(C.CAR.stripY)} && (abs(u_msg.x - 1.0) > 0.5 || mq.x > ${f(MS.half)})) a = 0.0;
     gl_FragColor = vec4(col * u_bright, a * u_alive);
 }
 `;
@@ -498,7 +501,7 @@ function testPattern() {
         const a = H[i - 1], b = H[i];
         hood += `    if (p.x >= ${f(a[0])} && p.x < ${f(b[0])}) hy = mix(${f(a[1])}, ${f(b[1])}, (p.x - ${f(a[0])}) / ${f(b[0] - a[0])});\n`;
     }
-    const bl = C.CAR.belt, SG = C.CAR.signWindow, LM = C.CAR.limWindow;
+    const bl = C.CAR.belt, SG = C.CAR.signWindow, LM = C.CAR.limWindow, DW = C.CAR.doorWindow;
     return HEAD + `
 uniform vec4 u_gearWin;
 uniform vec4 u_badgeWin;
@@ -537,6 +540,8 @@ ${hood}    col = mix(col, vec3(1.0, 0.62, 0.1), 1.0 - smoothstep(1.0, 2.5, abs(p
     float sd = length(p - vec2(${f(SG.cx)}, ${f(SG.cy)})) - ${f(SG.r)};
     col = mix(col, vec3(0.2, 0.85, 1.0), sd < 0.0 ? (sd > -2.0 ? 1.0 : 0.45) : 0.0);
     col = mix(col, vec3(0.2, 0.85, 1.0), box(p, vec4(${f(LM.x)}, ${f(LM.y)}, ${f(LM.w)}, ${f(LM.h)})) * 0.6);
+    // where BMW's door picture shows through while a door is open (two windows, in violet)
+    col = mix(col, vec3(0.72, 0.45, 1.0), max(box(p, vec4(${f(DW.top.x)}, ${f(DW.top.y)}, ${f(DW.top.w)}, ${f(DW.top.h)})), box(p, vec4(${f(DW.bottom.x)}, ${f(DW.bottom.y)}, ${f(DW.bottom.w)}, ${f(DW.bottom.h)}))) * 0.5);
     float cross = (1.0 - step(1.5, abs(p.x - 960.0))) + (1.0 - step(1.5, abs(p.y - 360.0)));
     col = mix(col, vec3(0.3, 1.0, 0.4), clamp(cross, 0.0, 1.0));
     gl_FragColor = vec4(col * u_bright, u_alive);

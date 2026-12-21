@@ -47,10 +47,11 @@ function find(file) {
             namesOf(unit[part[0]]).forEach((name) => {
                 const strong = whole || strongName(name);
                 if (!strong && !WEAK.test(name) && !WEAK_WORD.test(name)) return;
-                const f = unit[part[0]] && !Array.isArray(unit[part[0]]) ? unit[part[0]][name] : null;
-                const access = f && typeof f === 'object' ? (f.getter ? 'r' : '') + (f.notifier ? 's' : '') + (f.setter ? 'w' : '') : '';
+                const all = unit[part[0]];
+                const f = all && !Array.isArray(all) ? all[name] : (all || []).filter((e) => e && e.name === name)[0] || null;
+                const access = f && typeof f === 'object' ? (f.getter ? 'r' : '') + (f.notifier || f.event ? 's' : '') + (f.setter ? 'w' : '') : '';
                 const instances = ids[iface] && typeof ids[iface] === 'object' ? Object.keys(ids[iface]) : [];
-                if (out.hits.length < MAX) out.hits.push({ iface, name, kind: part[1], access, strong, instances });
+                if (out.hits.length < MAX) out.hits.push({ iface, name, kind: part[1], access, strong, instances, def: f && typeof f === 'object' ? f : null });
             });
         });
     });
@@ -87,6 +88,66 @@ function grouped(res, width) {
         out.push((hs.some((h) => h.strong) ? '> ' : '  ') + iface + (inst.length ? '   [' + inst.slice(0, 4).join(', ') + ']' : ''));
         const members = hs.map((h) => h.name + (h.kind === 'field' ? (h.access ? '(' + h.access + ')' : '') : '[' + h.kind + ']')).join('   ');
         wrap(members, width - 6, '').forEach((l) => out.push('      ' + l));
+    });
+    return out;
+}
+
+/**
+ * A type of an interface definition as text: a struct's members with their types, an enum's names with their values,
+ * arrays, maps and unions (the definitions' own form: { t: 'Struct', e: [{ n, t, ... }] }, { t: 'Enum', e: { NAME: 0 } },
+ * { t: 'ArrayD', e }, { t: 'Map', k, v }, { t: 'UInt8' } ...). Anything in another form is given as it is, cut.
+ */
+function typeText(s, depth) {
+    const d = depth || 0;
+    if (s === null || s === undefined) return '?';
+    if (typeof s !== 'object') return String(s);
+    if (d > 7) return '...';
+    const t = typeof s.t === 'string' ? s.t : '', e = s.e;
+    const named = (m) => (m && typeof m === 'object' ? (m.n || m.name || '?') + ': ' + typeText(m, d + 1) : String(m));
+    if (t === 'Struct' && Array.isArray(e)) return '{ ' + e.map(named).join(', ') + ' }';
+    if (t === 'Union' && Array.isArray(e)) return 'one of { ' + e.map(named).join(' | ') + ' }';
+    if (t === 'Enum' && e && typeof e === 'object') {
+        const names = Object.keys(e);
+        return 'Enum{' + names.slice(0, 48).map((k) => k + '=' + e[k]).join(', ') + (names.length > 48 ? ', ... ' + names.length + ' in all' : '') + '}';
+    }
+    if (/^Array/.test(t) && e && typeof e === 'object') return '[' + typeText(e, d + 1) + ']';
+    if (t === 'Map') return 'Map<' + typeText(s.k, d + 1) + ', ' + typeText(s.v, d + 1) + '>';
+    if (t && Object.keys(s).every((k) => k === 't' || k === 'n' || k === 'name')) return t;
+    let raw;
+    try { raw = JSON.stringify(s); } catch (x) { raw = String(s); }
+    return raw.length > 400 ? raw.slice(0, 400) + ' ...' : raw;
+}
+/** The type in a member's definition: its schema where it has one, else the definition less its ids. */
+function schemaOf(def) {
+    if (!def || typeof def !== 'object') return null;
+    if (def.schema && typeof def.schema === 'object') return def.schema;
+    if (typeof def.t === 'string') return def;
+    const rest = {};
+    Object.keys(def).forEach((k) => { if (!/^(getter|setter|notifier|event|id|groups|name)$/.test(k)) rest[k] = def[k]; });
+    return Object.keys(rest).length ? rest : null;
+}
+/**
+ * How the car says each related signal: every hit's type (the names of its members and of its enums' values), by
+ * interface, the outright names first. From the head unit's interface list; where that gives no type, from the app's
+ * own interface config (`loadConfig`, the kit's: only for signals this build reads). A photo of it tells how a speed
+ * limit is given, without a drive.
+ */
+function types(res, width, loadConfig) {
+    const by = {}, order = [], out = [];
+    res.hits.forEach((h) => { if (h.kind !== 'method') { if (!by[h.iface]) { by[h.iface] = []; order.push(h.iface); } by[h.iface].push(h); } });
+    order.forEach((iface) => {
+        let own;
+        const ownSchema = (h) => {
+            if (own === undefined) { own = null; try { if (loadConfig) own = loadConfig(iface); } catch (e) { own = null; } }
+            const part = own && own[h.kind === 'event' ? 'events' : 'fields'];
+            return part && part[h.name] && typeof part[h.name] === 'object' ? schemaOf(part[h.name]) : null;
+        };
+        out.push((by[iface].some((h) => h.strong) ? '> ' : '  ') + iface);
+        by[iface].forEach((h) => {
+            const sch = schemaOf(h.def) || ownSchema(h);
+            const head = '    ' + h.name + (h.kind === 'field' ? (h.access ? ' (' + h.access + ')' : '') : ' [event]') + ': ';
+            wrap(head + (sch ? typeText(sch) : '(no type in the list)'), width, '        ').slice(0, 8).forEach((l) => out.push(l));
+        });
     });
     return out;
 }
@@ -229,4 +290,4 @@ class Live {
     }
 }
 
-module.exports = { find, lines, grouped, wrap, show, Live, CATALOG };
+module.exports = { find, lines, grouped, types, typeText, wrap, show, Live, CATALOG };

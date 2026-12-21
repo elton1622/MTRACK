@@ -211,11 +211,13 @@ function ensureSdk() {
 function startApp() {
     ensureSdk();
     fs.mkdirSync(DATA, { recursive: true });
-    // a sample of a head unit's interface list, for Diagnostics > Car signals (names made up for the emulator)
+    // a sample of a head unit's interface list, for Diagnostics > Car signals (names and types made up for the emulator)
     const catalog = path.join(DATA, 'sample-interfaces.json');
     fs.writeFileSync(catalog, JSON.stringify({ interfaces: {
         'de.bmw.infotainment.vehicle.Vehicle2': { fields: { statusCarSpeed2: { getter: 1, notifier: 1 }, statusVehiclePartType: { getter: 1 } } },
-        'de.example.driverassistanceapplications.TrafficSignDisplayControl': { fields: { displaySpeedLimit: { getter: 1, notifier: 1 }, displayForesight: { getter: 1, notifier: 1 }, displayColor: { getter: 1 } } },
+        'de.example.driverassistanceapplications.TrafficSignDisplayControl': { fields: {
+            displaySpeedLimit: { getter: { id: 1 }, notifier: { id: 32769 }, schema: { t: 'Struct', e: [{ n: 'speedLimit', t: 'UInt8' }, { n: 'unit', t: 'Enum', e: { KMH: 0, MPH: 1 } }, { n: 'state', t: 'Enum', e: { NO_SIGN: 0, VALID: 1, CONDITIONAL: 2 } }] } },
+            displayForesight: { getter: 1, notifier: 1, schema: { t: 'ArrayD', e: { t: 'Struct', e: [{ n: 'speedLimit', t: 'UInt8' }, { n: 'distance', t: 'UInt16' }] } } }, displayColor: { getter: 1, schema: { t: 'Bool' } } } },
         'de.example.fasus.FASuS': { fields: { statusNextSpeedLimitRecognition: { getter: 1, notifier: 1 }, statusRoadSignConfigStatus: { getter: 1, notifier: 1 }, statusSLITextMessage: { getter: 1, notifier: 1 } } },
         'de.example.navigation.adasng.CCP': { events: [{ name: 'effectiveSpeedLimit' }, { name: 'speedLimitUnit' }, { name: 'variableSpeedLimitSign' }] },
         'de.example.driverassistance.CruiseControl': { fields: { statusLimiterActive: { notifier: 1 }, statusSetSpeed: { getter: 1, notifier: 1 }, statusDistance: { getter: 1 } } },

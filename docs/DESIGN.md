@@ -192,6 +192,28 @@ at x 188 and 685, y 987 of the photo, 1.16 panel px per photo px between them):
   triangle does: they share those places, as on BMW's.
 - With *BMW's bottom row* (setting), the row is opened but for the line's width while a message shows.
 
+## BMW's door picture (0.3.5)
+
+With a door open the G21 shows, in the middle of its display, the car in 3D with the open door red, under it the rear
+seat-belt overview (when it has one) and its message bar. Two photos of that, fitted to the badge, the gear letter
+and the speed-limit sign (an affine fit per photo; the two agree to about 20 px):
+
+| BMW draws | Panel px |
+|---|---|
+| the car in 3D | x 743-1155, y 293-502 |
+| the seat-belt overview (a seat-belt figure, the car from above with the seats) | x 698-1215, y 466-594 |
+| the message bar: a small car, "Door open." | x 675-1218, y 588-695 |
+| the warning triangle beside the bar | centre (1258, 613), about 45 wide |
+| BMW's own speed readout, left of the middle | to about x 692 at y 330-380 |
+
+`CAR.doorWindow` is two windows in the background (alpha 0, 12 px soft edges): `top` x 716-1204, y 272-468, clear of
+BMW's speed readout; `bottom` x 694-1226, y 456-700, from the left bracket's "0" (its numeral ends at x 692) to the
+right one's (from 1228). BMW's triangle lies under the right "0" and stays covered: half a triangle around a
+numeral would be worse than none. While the windows are open the centre layer (gear, setup bars, rule, speed) is
+hidden, as are km/h, the second speed, OFF, the mode and M Track's own message; the speed stands in its own two text
+layers above the picture (`PANELS.doorSpeed`: 40 px figures, baseline 240). The setting `doorView` chooses this,
+BMW's whole display, or M Track's own bar.
+
 ## M Track's own speed-limit sign (0.3.4)
 
 On BMW's M cluster the recognized limit sits on the left wing's bottom edge, between the fuel dial and the bracket

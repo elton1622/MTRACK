@@ -22,6 +22,8 @@ it should, and never shows numbers it does not have.
   leaves them alone at the next one.
 - **M Track draws no speed limit it is not sure of.** Its own sign shows only from a limit it has as a number; until
   this car's signal is decoded that is the demo's alone, and on the road BMW's own sign shows through its window.
+- **With a door open, BMW's own door picture shows** (default): the car's drawing, its seat-belt overview and its
+  message bar through two windows in the middle of the theme, as the car draws them. M Track draws nothing over them.
 - **The message bar is M Track's own notice, never a replacement.** BMW's Check Control pop-up always comes first: M
   Track gives way to it. The bar (an open door; afterwards the message's name; a triangle while a message is active)
   only says what the car's own signals say, and shows nothing when they are missing. The door switches are read only
@@ -46,7 +48,7 @@ the conditions all hold again, it waits 1 s before showing.
 | The cluster refused part of the theme | an effect layer or asset in `error` (a shader the KOMBI did not compile, memory full) | no |
 | BMW display restored | Home → BMW display now, until Resume or the next driving-mode change | it is the switch |
 | A Check Control message | each new message (`newCCMessage`, the same message again too; only the first value after the app's start is the last message read back; or an entry of `basicList` that becomes active: `activeState` AKTIV) gives way for 15 s; setting *While any is active* gives way as long as any entry is active (until the car reports it INAKTIV) | strict option only |
-| A door is open while moving | a door switch reads open and the speed is above 5 km/h: BMW's display, until the door is closed | no |
+| A door is open | a door switch reads open and the speed is above 5 km/h: BMW's display, until the door is closed. With *Diagnostics → While a door is open: BMW's whole display*, at any speed | the standstill part: setting |
 | Waiting for the Check Control signal | at start, until the Check Control list has come (at most 10 s, or 1.5 s after its interface subscribed) | no |
 | The cluster is showing a warning / BMW is using the cluster panel | the panel is locked, or parked behind BMW's content; M Track then waits 10 s before asking again | no |
 | No current vehicle speed | no valid `statusCarSpeed2` for 1 s (0.5 to 3 s; no saved value can go outside these bounds), or at once when the car marks it invalid | the time only |

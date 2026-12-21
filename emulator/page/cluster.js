@@ -319,6 +319,31 @@
             ctx.fillStyle = '#f4f4f4'; ctx.beginPath(); ctx.arc(536, 620, 34, 0, Math.PI * 2); ctx.fill();
             ctx.fillStyle = '#16181c'; ctx.font = '500 34px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('90', 536, 632);
         }
+        // BMW's own door picture while a door is open, drawn by the KOMBI under the panel (a stand-in, not BMW's art; at
+        // the places fitted on two photos of the G21): the car in 3D with the open door red (x 743-1155, y 293-502), the
+        // message bar "Door open." with its small car (x 675-1218, y 588-695), the warning triangle (1258, 613)
+        if (car && car.door) {
+            ctx.fillStyle = '#04060b'; ctx.fillRect(700, 170, 520, 420);
+            const poly = (pts, fill) => { ctx.fillStyle = fill; ctx.beginPath(); pts.forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); ctx.closePath(); ctx.fill(); };
+            poly([[748, 392], [800, 352], [905, 318], [1040, 302], [1120, 340], [1152, 400], [1150, 452], [1100, 486], [900, 498], [790, 470], [750, 430]], '#74777d');
+            poly([[820, 356], [905, 326], [1035, 312], [1100, 345], [1020, 362], [900, 372]], '#9a9da3');
+            poly([[842, 372], [900, 376], [1016, 366], [1084, 352], [1096, 392], [1010, 408], [850, 414]], '#23262c');
+            poly([[1104, 356], [1146, 404], [1144, 440], [1098, 398]], '#15171b');
+            [[838, 474, 30], [1060, 488, 30]].forEach((w) => { ctx.fillStyle = '#17191d'; ctx.beginPath(); ctx.arc(w[0], w[1], w[2], 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#b9bcc2'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(w[0], w[1], w[2] - 9, 0, Math.PI * 2); ctx.stroke(); });
+            poly([[772, 372], [806, 352], [816, 440], [800, 470], [776, 484], [766, 430]], '#e0242a');       // the open door
+            poly([[1108, 446], [1148, 436], [1146, 452], [1110, 462]], '#e0242a');                             // a tail light
+            ctx.fillStyle = '#5d6470'; ctx.font = '15px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('(stand-in for BMW\'s own door picture)', 955, 536);
+            // the message bar: a soft grey plate under a bright line whose ends turn down
+            const bar = ctx.createLinearGradient(0, 590, 0, 695);
+            bar.addColorStop(0, '#3d3f46'); bar.addColorStop(1, '#0f1014');
+            ctx.fillStyle = bar; ctx.beginPath(); ctx.moveTo(675, 695); ctx.lineTo(675, 612); ctx.quadraticCurveTo(675, 590, 700, 590); ctx.lineTo(1194, 590); ctx.quadraticCurveTo(1218, 590, 1218, 612); ctx.lineTo(1218, 695); ctx.closePath(); ctx.fill();
+            ctx.strokeStyle = '#e9ebee'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(677, 616); ctx.quadraticCurveTo(677, 592, 702, 592); ctx.lineTo(1192, 592); ctx.quadraticCurveTo(1216, 592, 1216, 616); ctx.stroke();
+            ctx.strokeStyle = '#e9ebee'; ctx.lineWidth = 3; ctx.strokeRect(706, 622, 20, 42);
+            ctx.beginPath(); ctx.moveTo(706, 634); ctx.lineTo(694, 646); ctx.stroke();
+            ctx.fillStyle = '#f2f3f5'; ctx.font = '600 30px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('Door open.', 950, 656);
+            ctx.strokeStyle = '#e9ebee'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(1258, 592); ctx.lineTo(1281, 632); ctx.lineTo(1235, 632); ctx.closePath(); ctx.stroke();
+            ctx.fillStyle = '#e9ebee'; ctx.font = '700 24px sans-serif'; ctx.fillText('!', 1258, 628);
+        }
         // a Check Control pop-up: drawn by the KOMBI UNDER the panel (cluster-render 0.8.19 notes)
         if (scene && car && car.ccShown) {
             ctx.fillStyle = 'rgba(40,40,46,0.97)'; ctx.fillRect(660, 230, 600, 200);

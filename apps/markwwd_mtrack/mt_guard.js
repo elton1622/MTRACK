@@ -26,7 +26,7 @@ const REASONS = {
     layerError: 'The cluster refused part of the theme',
     restore: 'BMW display restored (until you resume or change mode)',
     cc: 'A Check Control message: BMW\'s display has priority',
-    door: 'A door is open while moving: BMW\'s display',
+    door: 'A door is open: BMW\'s display',
     ccSignal: 'Waiting for the Check Control signal',
     locked: 'The cluster is showing a warning',
     held: 'BMW is using the cluster panel',

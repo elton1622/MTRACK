@@ -49,7 +49,7 @@ const RPM_KEYS = ['engineProfile', 'rpmMax', 'redline', 'warnBand', 'coldEngine'
 const SHIFT_KEYS = ['shiftLights', 'shiftStart', 'shiftPoint', 'shiftFlash', 'gearFlash', 'shiftStyle', 'shiftLead'];
 const BC_KEYS = ['bcMode', 'bcPeekSec', 'bcPage_setup', 'bcPage_trip', 'bcPage_range', 'bcPage_dist', 'bcPage_temps', 'leftBlock', 'leftTop', 'leftBottom', 'rightTop', 'rightBottom'];
 const MODE_KEYS = ['followMode', 'modeEcoPro', 'modeComfort', 'modeSport', 'modeSportInd', 'modeSportPlus', 'modeAdaptive', 'modeFallback', 'fixedTheme'];
-const SAFETY_KEYS = ['enabled', 'autoStart', 'ccGuard', 'speedTimeout', 'watchdog', 'preload'];
+const SAFETY_KEYS = ['enabled', 'autoStart', 'ccGuard', 'doorView', 'speedTimeout', 'watchdog', 'preload'];
 
 // the kit's own chrome (header tabs, the settings list) in M Track's amber
 Object.assign(themes.THEMES.m_tricolour, { sel: COL.accent, selText: '#ffffff', accent2: COL.accentHi, bg: COL.bg });
@@ -216,6 +216,8 @@ class Page {
      *   history   each of those signals' changes since they were first read, with the time and the car's speed then
      *             (recorded in the background, mt_probe.Live: after a drive past a few signs it tells how the car
      *             says a limit)
+     *   types     how the car says each of them: the members of every related signal and the names of its values,
+     *             from the head unit's interface list (no drive needed)
      *   names     every related name in the head unit's own interface list, with its full interface name
      * All read only.
      */
@@ -248,13 +250,13 @@ class Page {
         });
         const by = y + h - 54;
         let bx = x + 22;
-        [['live', 'Live values', 150], ['history', 'History', 120], ['names', 'Names', 110]].forEach((m) => {
+        [['live', 'Live values', 150], ['history', 'History', 120], ['types', 'Types', 100], ['names', 'Names', 110]].forEach((m) => {
             this.button(cv, bx, by, m[2], 42, m[1], () => this.carSignals(m[0]), 'sig' + m[0], o.mode === m[0] ? 'primary' : '');
             bx += m[2] + 10;
         });
         this.button(cv, bx, by, 140, 42, 'Next page', () => { o.page = (o.page + 1) % pages; }, 'signext', '');
         this.button(cv, bx + 150, by, 110, 42, 'Close', () => this.closeOverlay(), 'sigclose', '');
-        cv.text('Photograph every page. Read only: nothing is sent to the car.', bx + 280, by + 27, 14, COL.faint, { literal: true });
+        cv.text('Photograph every page. Read only.', bx + 280, by + 27, 14, COL.faint, { literal: true });
     }
     closeOverlay() {
         this.overlay = null;
@@ -266,7 +268,7 @@ class Page {
         if (!this.ownLive) this.ownLive = new Probe.Live({ signals: this.ctx.signals, targets: Targets, log: this.ctx.log });
         return this.ownLive;
     }
-    /** Opens a list: 'live' (when the build found signals), 'history' or 'names'. */
+    /** Opens a list: 'live' (when the build found signals), 'history', 'types' or 'names'. */
     carSignals(mode) {
         const log = this.ctx.log, live = this.live();
         const m = mode || (live.targets.length ? 'live' : 'names');
@@ -280,7 +282,14 @@ class Page {
             return;
         }
         const res = Probe.find();
-        if (!res.ok) { this.overlay = { mode: 'names', page: 0, title: 'Car signals', lines: [res.error, Probe.CATALOG] }; if (log) log.warn('car signals: ' + res.error); return; }
+        if (!res.ok) { this.overlay = { mode: m, page: 0, title: 'Car signals', lines: [res.error, Probe.CATALOG] }; if (log) log.warn('car signals: ' + res.error); return; }
+        if (m === 'types') {
+            const sig = this.ctx.signals, tl = Probe.types(res, 150, sig && typeof sig.loadConfig === 'function' ? sig.loadConfig : null);
+            if (log && !this.typesLogged) { this.typesLogged = true; tl.forEach((l) => log.info('car signal type ' + l)); }
+            this.overlay = { mode: 'types', page: 0, title: 'Car signals, types (how the car says each: members and value names)',
+                lines: tl.length ? tl : ['None of this car\'s interface names look related.'] };
+            return;
+        }
         const lines = Probe.grouped(res, 150);
         if (log && !this.namesLogged) { this.namesLogged = true; log.info('car signals: ' + res.hits.length + ' in ' + res.interfaces + ' interfaces'); lines.forEach((l) => log.info('car signal ' + l)); }
         this.overlay = { mode: 'names', page: 0, title: 'Car signals by name (' + res.hits.length + ' in ' + res.interfaces + ' interfaces)',
