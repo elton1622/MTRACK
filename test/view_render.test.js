@@ -228,7 +228,11 @@ module.exports = {
         });
         const n = C.PANELS.doorNotice, w = C.CAR.doorWindow.bottom;
         assert.ok(n.top > 502 && n.lip > n.top && n.baseline < 695);
-        assert.ok(n.cx - n.half >= w.x && n.cx + n.half < n.tri[0] - 20 && n.tri[0] + 20 < w.x + w.w);
+        const right = n.cx + n.half;
+        assert.strictEqual(n.cx, w.x + w.w / 2, 'centered between the zeros');
+        assert.ok(n.cx - n.half >= w.x && right < w.x + w.w);
+        assert.ok(n.tri[0] > right - 49 && n.tri[0] + 20 <= right, 'above the right shoulder, clear of the zero');
+        assert.ok(n.tri[1] - 20 > 502 && n.tri[1] + 17 < n.lip - 6, 'clear of the BMW car and silver lip');
         const sh = S.panelSheet();
         assert.ok(sh.data.slice(256 * sh.w).some((c) => c === 255), 'caption has solid strokes');
         assert.strictEqual(sh.data[50 * sh.w + 175], 255, 'solid bonnet');

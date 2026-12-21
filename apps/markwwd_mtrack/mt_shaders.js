@@ -158,7 +158,8 @@ void main() {
             paint = vec3(1.0);
         }
     }
-    if (mq.x < ${f(DW.bottom.w / 2)} && mq.y > -52.0) {
+    float noticeMark = 0.0;
+    if (mq.x < ${f(DW.bottom.w / 2)} && pp.y > (notice ? ${f(DN.tri[1] - 21)} : ${f(MS.y - 52)})) {
         bool compact = abs(u_msg.x - 1.0) < 0.5 && mq.x < ${f(MS.half + 2)};
         if (compact) {
             float ex = mq.x - ${f(MS.half - MS.r)};
@@ -191,9 +192,10 @@ void main() {
                 vec2 v = q - vec2(0.0, -9.5);
                 float slant = length(v - slope * clamp(dot(v, slope) / dot(slope, slope), 0.0, 1.0));
                 float base = length(q - vec2(min(q.x, 10.0), 8.0));
-                mark = max(edge(min(slant, base) - 1.05), max(box(t + vec2(0.0, 1.0), vec2(1.05, 3.0)), edge(length(t - vec2(0.0, 4.3)) - 1.2)));
+                noticeMark = max(edge(min(slant, base) - 1.05), max(box(t + vec2(0.0, 1.0), vec2(1.05, 3.0)), edge(length(t - vec2(0.0, 4.3)) - 1.2)));
             }
-            col = mix(col, u_msg.z > 2.5 ? vec3(1.0, 0.20, 0.15) : (u_msg.z > 1.5 ? vec3(1.0, 0.72, 0.10) : (notice ? vec3(1.0) : u_line)), mark * (notice ? 1.0 : step(td, 0.5)));
+            vec3 warning = u_msg.z > 2.5 ? vec3(1.0, 0.20, 0.15) : (u_msg.z > 1.5 ? vec3(1.0, 0.72, 0.10) : (notice ? vec3(1.0) : u_line));
+            col = mix(col, warning, notice ? step(0.0001, noticeMark) : mark * step(td, 0.5));
         }
     }
     // M Track's own speed-limit sign, where the M cluster has it: a white disc in a red ring (the figure is a text layer)
@@ -212,7 +214,8 @@ void main() {
     // BMW's own door picture (the car in 3D, the seat-belt overview, its message bar) through two windows while a door is open
     if (u_msg.x > 1.5) a *= win(pp, vec4(${f(DW.top.x)}, ${f(DW.top.y)}, ${f(DW.top.w)}, ${f(DW.top.h)}), ${f(DW.fade)}) * win(pp, vec4(${f(DW.bottom.x)}, ${f(DW.bottom.y)}, ${f(DW.bottom.w)}, ${f(DW.bottom.h)}), ${f(DW.fade)});
     // Cover BMW's original notice, even when the rest of the bottom row belongs to BMW.
-    if (notice && mq.x < ${f(DW.bottom.w / 2)}) a = max(a, smoothstep(${f(DN.top - 3)}, ${f(DN.top)}, pp.y));
+    // Above the lip only the triangle strokes are opaque. Keep the rest of the BMW window open.
+    if (notice && mq.x < ${f(DW.bottom.w / 2)}) a = max(a, max(noticeMark, smoothstep(${f(DN.top - 3)}, ${f(DN.top)}, pp.y)));
     // BMW's own bottom row (setting): open, but for M Track's message while one shows
     bool keepBar = notice ? (pp.x >= 675.0 && pp.x <= 1226.0) : (abs(u_msg.x - 1.0) < 0.5 && mq.x <= ${f(MS.half)});
     if (u_strip < 0.5 && pp.y >= ${f(C.CAR.stripY)} && !keepBar) a = 0.0;

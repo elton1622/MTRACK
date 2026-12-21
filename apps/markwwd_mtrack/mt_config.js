@@ -165,8 +165,8 @@ const PANELS = {
     // quarter circle (`r`) and fading; the warning triangle above the line's right end; under the line, in the bottom
     // row in place of the mode, the car with its open doors (`icon`, the panel art's 28 x 54 car) and the message
     message: { cx: 960, half: 248, y: 629, r: 13, baseline: 683, cap: 20, room: 340, icon: [756, 681], tri: [1187, 600], triK: 1.35 },
-    // The G21 notice fits just inside the two "0"s. Reserve the right end for the warning triangle.
-    doorNotice: { top: 588, cx: 936, half: 238, lip: 598, icon: [739, 652], baseline: 664, tri: [1199, 618], text: 'Door open.' },
+    // The warning triangle sits above the curved right shoulder, inside the right "0".
+    doorNotice: { top: 588, cx: 960, half: 248, lip: 598, icon: [753, 652], baseline: 664, tri: [1186, 570], text: 'Door open.' },
     // M Track's own speed-limit sign where the M cluster has it: on the left wing's bottom edge, its centre just above
     // the contour (panel px; the wing's bottom edge is at y 575 at this size). `ring`: the red ring's inner and outer
     // radius as parts of r
