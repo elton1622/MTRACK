@@ -5,7 +5,7 @@
  * under 100 ms. Node 8, no dependencies.
  *
  *   const s = new Sheet(w, h, ox, oy);    a sheet covering panel px (ox, oy) .. (ox + w, oy + h)
- *   s.text(face, str, x, baseline, capPx, { align, spacing })     panel coordinates
+ *   s.text(face, str, x, baseline, capPx, { align, spacing, expand })     panel coordinates
  *   s.line(x0, y0, x1, y1, width), s.disc(cx, cy, r), s.ring(cx, cy, r, width), s.poly(points, width)
  *   s.data                                 Buffer of w * h coverage bytes (0..255)
  */
@@ -85,6 +85,8 @@ class Sheet {
         let pen = opts.align === 'center' ? x - w / 2 : opts.align === 'right' ? x - w : x;
         const px = face.pixels(), AW = face.w, AH = face.h, top = baseline - face.ascent * k;
         const aa = 0.5 / (face.sdf * 2 * k) * 1.6;     // about one screen pixel of edge, in field units
+        // Optional outline expansion in screen pixels, local to this run of type.
+        const threshold = 0.5 - (opts.expand || 0) / (2 * face.sdf * k);
         const cs = F.codes(str);
         for (let n = 0; n < cs.length; n++) {
             const g = face.glyphs[cs[n]] || face.glyphs[32];
@@ -100,7 +102,7 @@ class Sheet {
                     const ix = Math.max(0, Math.min(AW - 2, Math.floor(ux))), iy = Math.max(0, Math.min(AH - 2, Math.floor(uy)));
                     const fx = clamp01(ux - ix), fy = clamp01(uy - iy), i0 = iy * AW + ix;
                     const v = ((px[i0] * (1 - fx) + px[i0 + 1] * fx) * (1 - fy) + (px[i0 + AW] * (1 - fx) + px[i0 + AW + 1] * fx) * fy) / 255;
-                    const t = clamp01((v - (0.5 - aa)) / (2 * aa));
+                    const t = clamp01((v - (threshold - aa)) / (2 * aa));
                     this.plot(xx, y, t * t * (3 - 2 * t));
                 }
             }

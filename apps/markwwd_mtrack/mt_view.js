@@ -321,12 +321,15 @@ function build(input) {
     // or, with a door open, BMW's own door picture through its windows (CAR.doorWindow): M Track's gear, speed and
     // mode make room, the speed stands small above it
     const im = input.message || {};
-    const doorView = im.view === 'window' && !!im.doors;
+    // Both views keep the factory car. Style 3 replaces only its bottom notice, including the lettering.
+    const notice = im.view === 'notice' && !!im.doors;
+    const doorView = notice || (im.view === 'window' && !!im.doors);
     const msgText = doorView ? '' : plain(im.text || '').slice(0, 40);
     const msgW = F.width(F.lbl, msgText, P.message.cap, 0.4);
     TX.msg = { text: msgText, color: value, scale: msgW > P.message.room ? Math.max(0.6, Math.floor(P.message.room / msgW * 100) / 100) : 1 };
-    const tri = doorView ? 0 : (im.triangle || 0);
-    U.bg.u_msg = [doorView ? 2 : (msgText ? 1 : 0), msgText ? (im.doors || 0) : 0, tri, ownLimit ? 1 : 0];
+    const tri = doorView && !notice ? 0 : (im.triangle || 0);
+    const style = notice ? 3 : doorView ? 2 : msgText ? 1 : 0;
+    U.bg.u_msg = [style, notice || msgText ? (im.doors || 0) : 0, tri, ownLimit ? 1 : 0];
     show.centre = !doorView;
     const DS = P.doorSpeed, dsText = doorView ? Fm.speed(t.speed, get('speedCal')) : '';
     const dsW = F.width(F.num, dsText, DS.cap, 0), duW = F.width(F.lbl, 'km/h', DS.unitCap, 0.5);
@@ -338,7 +341,7 @@ function build(input) {
     TX.mode = { text: get('modeTag') === false || msgText || doorView ? '' : (ms && ms.track ? 'TRACK' : M.LABEL[input.mode] || ''), color: value };
     TX.scaleUnit = { text: '1/min x1000', color: label };
     TX.demo = { text: input.demo ? 'DEMO' : '', color: accent };
-    TX.unit = { text: input.message && input.message.view === 'window' && input.message.doors ? '' : 'km/h', color: unit };
+    TX.unit = { text: doorView ? '' : 'km/h', color: unit };
     const mph = get('speed2') === 'mph' && !doorView;
     TX.speed2 = { text: mph ? Fm.speed(num(t.speed) ? t.speed / 1.609344 : null, get('speedCal')) : '', color: value };
     TX.unit2 = { text: mph ? 'mph' : '', color: unit };

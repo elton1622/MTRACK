@@ -1,5 +1,15 @@
 # Changelog
 
+## M Track 0.3.6 (2026-12-21)
+
+- **Appearance → Speed limit sign** now draws a compatible current km/h reading on the lower edge of the left
+  panel, including in the centre-screen preview. Missing, stale, conditional or unsupported readings leave BMW's
+  sign in its original position. Tested with simulated values only.
+- **Diagnostics → While a door is open → BMW car + M Track notice** keeps BMW's own car and replaces only the
+  lower notice with a curved silver edge, graphite shading and the English text “Door open.” The overhead icon
+  shows which doors are open. The triangle follows the Check Control warning colour.
+- BMW's localized display remains the default. Check the notice and seat-belt overview for overlap while parked.
+
 ## M Track 0.3.5 (2026-12-21)
 
 From three photos of the G21's own display with a door open.

@@ -38,6 +38,21 @@ from photos of the real cluster ([docs/DESIGN.md](docs/DESIGN.md)) and redrawn b
   (on a G21 with the M Sport cluster, its M mark), as it does for BMW's gear letter. Position and on/off in Appearance.
 - **BMW's AUTO H and parking brake** at the top right, through a second window: the car's own indicators.
 
+### Speed limit sign
+
+With **Appearance → Speed limit sign** on, supported km/h signs appear [on the lower edge of the left panel](screenshots/30-speed-limit.png),
+above the range and clock. The screenshot uses a simulated 40 km/h signal. BMW's original sign stays in its own
+position until M Track receives a compatible current reading. The G21 signal format still needs confirmation
+under **Diagnostics → Car signals → Types** while parked.
+
+### Door notice
+
+Choose **Diagnostics → While a door is open → BMW car + M Track notice** to keep BMW's car and show the
+[English “Door open.” notice](screenshots/29-door-notice.png) below it. The screenshot uses the emulator's
+stand-in for the car. The default **BMW's door picture** keeps BMW's localized notice.
+
+While parked, check that only one notice is visible, the seat-belt overview is clear and the icon matches each open door.
+
 ### Engine off, in P
 
 ![Ignition on, engine off](screenshots/19-engine-off.png)

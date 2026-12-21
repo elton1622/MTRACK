@@ -61,7 +61,7 @@ in brackets).
 | shift | effect | 740 × 50 | 2 × 10 slanted shift lights, dark until lit |
 | 44 text layers | text (SDF fonts) | mode, DEMO, km/h, mph, OFF, tyre block, engine block, odometer, BC block, drive overview, bottom row | cluster-render lays the strings out; the unused block's layers hold empty strings |
 
-55 layers (of 64 per client; 56 with the parked test pattern), 7 assets (2 font atlases, the 192 × 256 panel art,
+55 layers (of 64 per client; 56 with the parked test pattern), 7 assets (2 font atlases, the 192 × 320 panel art,
 4 sheets: about 1.35 MB of cluster-render's 16 MB pixel memory), 5 distinct shaders (under the 16-shader burst). The speed and gear are drawn by M Track's shader, not text
 layers, so the watchdog value can fade them. An rpm change costs two uniform messages per bracket (its scale
 position and its pointer's place, about 100 bytes each).

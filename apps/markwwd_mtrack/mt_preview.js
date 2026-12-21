@@ -17,6 +17,32 @@ const hex2 = (v) => { const n = Math.max(0, Math.min(255, Math.round(v * 255)));
 const hex = (c, k, a) => '#' + hex2(c[0] * (k || 1)) + hex2(c[1] * (k || 1)) + hex2(c[2] * (k || 1)) + (a !== undefined ? hex2(a) : '');
 const num = (v) => typeof v === 'number' && isFinite(v);
 
+// The head-unit preview can show the notice but cannot sample the factory car underneath.
+function doorNotice(cv, P, k, msg) {
+    const n = C.PANELS.doorNotice, lip = P(n.cx - n.half, n.lip), ink = '#ffffff';
+    cv.card(lip[0], lip[1], n.half * 2 * k, (720 - n.lip) * k, 18 * k,
+        [[0, '#797981'], [0.46, '#3c3b42'], [1, '#030304']]);
+    const edge = [];
+    for (let x = -n.half; x <= n.half; x += 7) {
+        const d = Math.max(0, Math.abs(x) - n.half + 49);
+        edge.push(P(n.cx + x, n.lip + 0.0085 * d * d));
+    }
+    cv.polyline(edge, Math.max(1, 5 * k), ink);
+    const label = P(n.cx, n.baseline), icon = P(n.icon[0], n.icon[1]);
+    cv.text(n.text, label[0], label[1], 35 * k, ink, { font: 'bold', literal: true, align: 'center' });
+    cv.roundRect(icon[0] - 12 * k, icon[1] - 26 * k, 24 * k, 52 * k, 5 * k, ink);
+    [-13, 12].forEach((dy) => cv.fillRect(icon[0] - 8 * k, icon[1] + dy * k, 16 * k, 5 * k, '#24242a'));
+    [1, 2, 4, 8].forEach((bit, i) => {
+        if (!(msg[1] & bit)) return;
+        const s = i % 2 ? 1 : -1, y = icon[1] + (i < 2 ? -11 : 2) * k;
+        cv.line(icon[0] + s * 12 * k, y, icon[0] + s * 23 * k, y + 8 * k, 5 * k, ink);
+    });
+    const t = P(n.tri[0], n.tri[1]), color = msg[2] === 3 ? '#ff3326' : msg[2] === 2 ? '#ffb819' : ink;
+    const top = [t[0], t[1] - 17 * k];
+    cv.polyline([top, [t[0] - 18 * k, t[1] + 14 * k], [t[0] + 18 * k, t[1] + 14 * k], top], 3.5 * k, color);
+    cv.text('!', t[0], t[1] + 8 * k, 21 * k, color, { align: 'center', font: 'bold', literal: true });
+}
+
 function draw(cv, x0, y0, k, m) {
     const P = (x, y) => [x0 + x * k, y0 + y * k];
     // the cluster's size groups (C.ZOOM): a design point of a group onto the miniature
@@ -120,6 +146,12 @@ function draw(cv, x0, y0, k, m) {
         dial(-1, view.uniforms.fuel.u_value[0]);
         dial(1, view.uniforms.oil.u_value[0]);
         const tx = view.texts, CE = C.CENTRE;
+        if (bgU.u_msg[3] && tx.limit.text) {
+            const sign = C.PANELS.limit, p = P(sign.cx, sign.cy), radius = sign.r * k;
+            cv.circle(p[0], p[1], radius, '#f5f5f5');
+            cv.circle(p[0], p[1], radius * sign.ring[1], '#db0f14');
+            cv.circle(p[0], p[1], radius * sign.ring[0], '#f5f5f5');
+        }
         const levels = view.uniforms.bg.u_setup;
         if (levels[0] >= 0) levels.forEach((v, i) => {
             for (let j = 0; j < (i === 3 ? 2 : 3); j++) {
@@ -128,19 +160,23 @@ function draw(cv, x0, y0, k, m) {
                 const PR = Pz('right'); cv.quad([PR(x, y + 4), PR(x + 8, y - 4), PR(x + SU.bar + 8, y - 4), PR(x + SU.bar, y + 4)], color);
             }
         });
-        // gear, setup bars, rule, speed
-        const gg = V.gearGlyphs(m.t || {});
-        const gp = PC(CE.gear.x, CE.gear.baseline), spd = PC(CE.speed.x, CE.speed.baseline);
-        cv.text(gg.big, gp[0], gp[1], CE.gear.cap * k * ZK * 1.42, hex(m.shift && m.shift.atPoint && m.shift.on && m.get('gearFlash') !== false ? pal.red : pal.value), { align: 'center', font: 'gear', literal: true });
-        if (gg.small) { const sp = PC(CE.gear.x - 62, CE.gear.baseline - CE.gear.cap + CE.stage.cap); cv.text(gg.small, sp[0], sp[1], CE.stage.cap * k * ZK * 1.42, hex(pal.silver), { align: 'right', font: 'gear', literal: true }); }
-        const st = view.uniforms.centre.u_stack;
-        for (let j = 0; j < 3; j++) {
-            const y = st[1] - CE.stack.bar - j * (CE.stack.bar + CE.stack.barGap), a = PC(st[0], y);
-            cv.roundRect(a[0], a[1], (CE.stack.w - Math.abs(j - 1) * 6) * k, CE.stack.bar * k, CE.stack.bar * k / 2, hex(pal.silver, j < st[2] ? 1 : 0.2));
+        if (bgU.u_msg[0] === 3) {
+            doorNotice(cv, P, k, bgU.u_msg);
+        } else {
+            // gear, setup bars, rule, speed
+            const gg = V.gearGlyphs(m.t || {});
+            const gp = PC(CE.gear.x, CE.gear.baseline), spd = PC(CE.speed.x, CE.speed.baseline);
+            cv.text(gg.big, gp[0], gp[1], CE.gear.cap * k * ZK * 1.42, hex(m.shift && m.shift.atPoint && m.shift.on && m.get('gearFlash') !== false ? pal.red : pal.value), { align: 'center', font: 'gear', literal: true });
+            if (gg.small) { const sp = PC(CE.gear.x - 62, CE.gear.baseline - CE.gear.cap + CE.stage.cap); cv.text(gg.small, sp[0], sp[1], CE.stage.cap * k * ZK * 1.42, hex(pal.silver), { align: 'right', font: 'gear', literal: true }); }
+            const st = view.uniforms.centre.u_stack;
+            for (let j = 0; j < 3; j++) {
+                const y = st[1] - CE.stack.bar - j * (CE.stack.bar + CE.stack.barGap), a = PC(st[0], y);
+                cv.roundRect(a[0], a[1], (CE.stack.w - Math.abs(j - 1) * 6) * k, CE.stack.bar * k, CE.stack.bar * k / 2, hex(pal.silver, j < st[2] ? 1 : 0.2));
+            }
+            const ra = PC(960 - CE.rule.half, CE.rule.y);
+            cv.fillRect(ra[0], ra[1], CE.rule.half * 2 * k, 1, hex(pal.silver, 0.5));
+            cv.text(m.speedText || '', spd[0], spd[1], CE.speed.cap * k * ZK * 1.42, hex(pal.value), { align: 'center', font: 'num', literal: true });
         }
-        const ra = PC(960 - CE.rule.half, CE.rule.y);
-        cv.fillRect(ra[0], ra[1], CE.rule.half * 2 * k, 1, hex(pal.silver, 0.5));
-        cv.text(m.speedText || '', spd[0], spd[1], CE.speed.cap * k * ZK * 1.42, hex(pal.value), { align: 'center', font: 'num', literal: true });
         // every text layer that shows something
         V.TEXTS.forEach((spec) => {
             const s = tx[spec.name];

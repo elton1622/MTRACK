@@ -202,11 +202,23 @@ function gaugeSheet(kind) {
 }
 
 /**
- * Compact R8 atlas for the static panel details. Local coordinates in 192 x 256.
+ * Compact R8 atlas for the static panel details. The last 64 rows hold the door notice.
  * The shader adds colour to the stripes, tyre indicators and bars at runtime.
  */
 function panelSheet() {
-    const sh = new Sheet(192, 256);
+    const sh = new Sheet(192, 320);
+    // White silhouette with cut-out glass at (175, 70). The shader draws each door at its hinge.
+    sh.fill([[168, 44], [182, 44], [186, 47], [187, 56], [187, 88], [185, 94], [181, 96],
+        [169, 96], [165, 94], [163, 88], [163, 56], [164, 47]]);
+    for (let y = 57; y <= 89; y++) {
+        const half = y <= 62 ? 9 - (y - 57) * 0.45 : y >= 86 ? 7 + (y - 86) * 0.35 : 0;
+        for (let x = 165; x < 185; x++) {
+            const dx = Math.abs(x + 0.5 - 175);
+            if (dx < half || (y >= 64 && y <= 83 && dx > 7)) sh.data[y * sh.w + x] = 0;
+        }
+    }
+    // A heavier caption than the normal labels, without changing the shared font.
+    sh.text(F.lbl, C.PANELS.doorNotice.text, 96, 301, 25, { align: 'center', spacing: 1.2, expand: 1.08 });
     // (The top 132 x 38 is free: the badge is the car's own, shown through the background's window.)
     // Wheel and plan view of the car between the four tyre readings.
     sh.ring(22, 62, 13, 3.8);

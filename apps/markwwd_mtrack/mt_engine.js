@@ -128,13 +128,13 @@ class Engine extends EventEmitter {
     /* ---------------- the car's speed-limit signals (read and recorded, for Diagnostics > Car signals) ---------------- */
     /**
      * The signals the build added on this head unit are read in the background, a while after the start, and their
-     * changes recorded (mt_probe.Live): nothing of the theme depends on them yet. They were never subscribed before
-     * on this car, so a mark is left in the data folder while they are; a start that finds the mark (the app ended
+     * changes recorded (mt_probe.Live). Only a supported current sign can move to the left panel.
+     * A mark is left in the data folder while subscribing. A start that finds the mark (the app ended
      * while subscribing them) leaves them alone until Car signals is opened by hand.
      */
     _probeSetup() {
         const targets = this.probeTargets || Targets;
-        this.probe = new Probe.Live({ signals: this.source, targets, log: this.log, file: path.join(this.dataDir, C.FILES.history), speed: () => this.tele.get('speed') });
+        this.probe = new Probe.Live({ signals: this.source, targets, now: this.now, log: this.log, file: path.join(this.dataDir, C.FILES.history), speed: () => this.tele.get('speed') });
         this.probeMark = path.join(this.dataDir, C.FILES.probeMark);
         this.probeOff = '';
         if (!targets.length || !this.source || typeof this.source.watch !== 'function') return;
@@ -311,16 +311,14 @@ class Engine extends EventEmitter {
         if (mask) text = 'Door open';
         else if (active && num(this.ccNewAt) && now - this.ccNewAt >= 0 && now - this.ccNewAt < T.ccHoldMs + T.msgShowMs) text = m ? m.name : 'Check Control message';
         // a door: BMW's own door picture through M Track's windows (setting doorView), or M Track's bar (the demo keeps its own middle)
-        const view = mask && !this.demo && (this.get('doorView') || 'window') === 'window' ? 'window' : 'bar';
+        const choice = this.get('doorView') || 'window';
+        const view = mask && !this.demo && (choice === 'window' || choice === 'notice') ? choice : 'bar';
         return { text, doors: mask, triangle: active ? (m && D.ccRed(m.color) ? 3 : 2) : (mask ? 1 : 0), view };
     }
-    /**
-     * The speed limit M Track draws itself, at the M cluster's place: only the demo's for now. The car's own
-     * signals for it are recorded (Diagnostics > Car signals > History) until their format is known; until then
-     * BMW's own sign shows through its window.
-     */
+    // A missing or ambiguous limit leaves the factory window open. Sample limits stay in the demo.
     _limit(now) {
-        if (!this.demo) return null;
+        if (this.get('carSign') === false) return null;
+        if (!this.demo) return this.probe ? this.probe.limit(now) : null;
         const s = Math.floor(Math.max(0, now - this.demo.start) / 6000) % 3;
         return [50, 90, 120][s];
     }

@@ -4,9 +4,8 @@
  *
  * BMW's own cluster draws the speed-limit sign and LIM ASSIST where its own layout has them; M Track can only leave
  * windows there. To draw them where the M cluster has them (at the foot of the left wing), M Track needs the values
- * from the car, and no signal for them is known yet. This reads the head unit's own list of interfaces (the file its
- * installer checks every app against) and picks the names that look related, for Diagnostics > Car signals: a photo
- * of that list says which signal a later version can read.
+ * from the car. Diagnostics lists all candidates. Only a current display field with an explicit unit and validity
+ * state can supply a limit. The head unit's own interface definition determines the enum values.
  *
  * Read-only. find() reads one file. Live subscribes (in the background, a while after the app's start) to the signals the build found on
  * this head unit (mt_probe_targets.js): getters and notifications, never a setter or a method.
@@ -152,6 +151,43 @@ function types(res, width, loadConfig) {
     return out;
 }
 
+// Accept only a plain current sign. Extra members may qualify a limit (rain, time, trailer, etc.).
+// Never use a set speed, a navigation prediction, a future sign or a saved history entry.
+function signDecoder(schema) {
+    if (!schema || schema.t !== 'Struct' || !Array.isArray(schema.e) || schema.e.length !== 3) return null;
+    const field = (name) => schema.e.find((m) => m && (m.n || m.name) === name);
+    const limit = field('speedLimit'), unit = field('unit'), state = field('state');
+    const code = (f, name) => {
+        if (!f || f.t !== 'Enum' || !f.e || !Number.isInteger(f.e[name])) return null;
+        return Object.keys(f.e).some((k) => k !== name && f.e[k] === f.e[name]) ? null : f.e[name];
+    };
+    const valid = code(state, 'VALID'), kmh = code(unit, 'KMH');
+    if (!limit || !/^UInt(8|16|32)$/.test(limit.t) || valid === null || kmh === null) return null;
+    return (v) => {
+        if (!v || typeof v !== 'object' || Object.keys(v).length !== 3 ||
+            (v.state !== 'VALID' && v.state !== valid) || (v.unit !== 'KMH' && v.unit !== kmh)) return null;
+        const n = v.speedLimit;
+        return Number.isInteger(n) && n >= 5 && n <= 160 && n % 5 === 0 ? n : null;
+    };
+}
+
+function displayField(signals, targets) {
+    const matches = targets.filter((t) => /\.TrafficSignDisplayControl$/.test(t.iface) && t.fields && t.fields.displaySpeedLimit);
+    if (matches.length !== 1) return null;
+    const t = matches[0], name = 'displaySpeedLimit';
+    let schema;
+    try {
+        const cfg = signals.loadConfig(t.iface);
+        schema = schemaOf(cfg.fields[name]);
+    } catch (e) { /* the head unit's catalog may have the definition instead */ }
+    if (!schema) {
+        const h = find().hits.find((x) => x.iface === t.iface && x.name === name && x.kind === 'field');
+        schema = h && schemaOf(h.def);
+    }
+    const decode = signDecoder(schema);
+    return decode ? { iface: t.iface, name, decode, readable: t.fields[name].indexOf('r') >= 0 } : null;
+}
+
 /** A value as it came, short enough to read on a photo. */
 function show(v) {
     if (v === undefined) return '(nothing yet)';
@@ -170,6 +206,7 @@ function show(v) {
  */
 class Live {
     constructor(o) {
+        this.now = o.now || Date.now;
         this.signals = o.signals; this.log = o.log; this.targets = o.targets || [];
         this.file = o.file || null; this.speed = o.speed || (() => null); this.keep = o.keep || 8;
         this.lookMs = o.lookMs === undefined ? 250 : o.lookMs;
@@ -195,6 +232,7 @@ class Live {
     /** A value came. A signal that comes many times a second is looked at four times a second at most (the rest only counted). */
     _got(r, v) {
         r.n++; r.value = v;
+        if (this.sign && r === this.sign.row) this.sign.at = this.now();
         const t = Date.now();
         if (t - r.seen < this.lookMs && t >= r.seen) { r.pending = true; return; }
         r.seen = t; r.pending = false;
@@ -231,13 +269,43 @@ class Live {
     }
     /** Forgets the changes kept (a new drive to record). */
     clear() { this.rows.forEach((r) => { r.hist = []; r.last = null; }); this.dirty = true; this.save(); }
+    // Some providers notify only on change. Refresh just the recognized sign, at most once a second.
+    // Ignore a late getter after a newer notification, a restart or a loss of availability.
+    limit(now) {
+        const s = this.sign;
+        if (!this.running || !s || !s.sub || !s.sub.available || s.sub.error) {
+            if (s) { s.at = null; s.request = undefined; }
+            return null;
+        }
+        const proxy = s.sub.proxy, row = s.row;
+        if (s.readable && proxy && typeof proxy.getValue === 'function' &&
+            (s.at === null || now < s.at || now - s.at >= 1000) &&
+            (s.request === undefined || now < s.request || now - s.request >= 1000)) {
+            const n = row.n;
+            s.request = now;
+            const finish = (v) => {
+                if (this.sign !== s || row.n !== n || s.request !== now || !s.sub.available) return;
+                const age = this.now() - now;
+                if (v == null || age < 0 || age > 750) { s.at = null; return; }
+                this._got(row, v);
+            };
+            try { Promise.resolve(proxy.getValue(s.name, 500)).then(finish, () => finish(null)); }
+            catch (e) { s.at = null; }
+        }
+        return s.at !== null && now >= s.at && now - s.at < 2000 ? s.decode(row.value) : null;
+    }
     start() {
         if (this.running) return this.started || Promise.resolve();
         this.running = true; this.ready = 0;
         const gen = ++this.gen;
         this.rows.forEach((r) => { r.n = 0; r.value = undefined; r.error = ''; });
         const row = (iface, name) => this.rows.filter((r) => r.iface === iface && r.name === name)[0];
-        const got = (r) => (v) => this._got(r, v);
+        try { this.sign = displayField(this.signals, this.targets); } catch (e) { this.sign = null; }
+        if (this.sign) {
+            this.sign.row = row(this.sign.iface, this.sign.name);
+            this.sign.at = null;
+        }
+        const got = (r) => (v) => { if (this.running && this.gen === gen) this._got(r, v); };
         const one = (t) => {
             const handlers = {};
             Object.keys(t.fields || {}).forEach((name) => { handlers[name] = got(row(t.iface, name)); });
@@ -245,6 +313,7 @@ class Live {
             return Promise.resolve().then(() => this.signals.watch(t.iface, t.instance, handlers, this.log)).then((sub) => {
                 if (gen !== this.gen || !this.running) { if (sub && sub.shutdown) sub.shutdown(); return null; }
                 this.subs.push(sub);
+                if (this.sign && this.sign.iface === t.iface) this.sign.sub = sub;
                 if (sub && sub.error) { fail(sub.error); return null; }
                 let p = Promise.resolve();
                 (t.events || []).forEach((name) => {
@@ -260,7 +329,7 @@ class Live {
         return chain;
     }
     stop() {
-        this.running = false; this.gen++;
+        this.running = false; this.gen++; this.sign = null;
         this.subs.forEach((s) => { try { if (s && s.shutdown) s.shutdown(); } catch (e) { /* closing */ } });
         this.subs = [];
         if (this.saveTimer) { clearTimeout(this.saveTimer); this.saveTimer = null; }
