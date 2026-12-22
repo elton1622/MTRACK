@@ -5,6 +5,7 @@ const A = '../apps/markwwd_mtrack/';
 const { ClusterOut } = require(A + 'mt_cluster');
 const V = require(A + 'mt_view');
 const R = require(A + 'mt_rpm');
+const SH = require(A + 'mt_shaders');
 
 /** A stand-in for the cluster-render client: records what is sent, emits what the test says. */
 class MockClient extends EventEmitter {
@@ -54,6 +55,28 @@ module.exports = {
         assert.strictEqual(out.apply(view(2000)), 0, 'the same view sends nothing');
         const n3 = out.apply(view(2100));
         assert.strictEqual(n3, 4, 'a new rpm is two uniforms on each bracket, its scale position and its pointer (' + n3 + ')');
+    },
+    'the background: its values go to each of its three layers that declares them, never the whole panel\'s place'() {
+        const out = new ClusterOut({ log: quiet, now: () => 0, Client: MockClient });
+        out.start();
+        const c = MockClient.last;
+        c.texts = true; c.emit('ready');
+        const get = () => undefined, sc = R.resolveScale(get, 'diesel');
+        const view = (more) => V.build(Object.assign({ t: { speed: 0, rpm: 800, oil: 90, coolant: 90, stage: 'P', mode: 'sport' }, sc, cold: null, rpm: 800,
+            shift: { lit: 0, flash: false, on: true }, mode: 'sport', bc: { page: 'trip', index: 0, count: 4 }, demo: false, night: false, get }, more));
+        const to = () => { const o = {}; c.sent.filter((x) => x[0] === 'uniform').forEach((x) => { const n = out.names[x[1]]; if (/^bg/.test(n)) (o[n] = o[n] || []).push(x[2]); }); c.sent = []; return o; };
+        const rects = c.sent.filter((x) => x[0] === 'uniform' && x[2] === 'u_rect' && /^bg/.test(out.names[x[1]])).map((x) => x[3]);
+        assert.deepStrictEqual(rects, [[0, 0, 584, 720], [584, 0, 752, 720], [1336, 0, 584, 720]]);
+        c.sent = [];
+        out.apply(view());
+        const first = to();
+        Object.keys(first).forEach((n) => { const src = V.EFFECTS.filter((e) => e.name === n)[0]; first[n].forEach((u) => assert.ok(new RegExp('uniform \\w+ ' + u + '\\b').test(SH[src.shader](src.part)), n + ' has no ' + u)); assert.ok(first[n].indexOf('u_rect') < 0); });
+        assert.deepStrictEqual(Object.keys(first), ['bgL', 'bgC', 'bgR']);
+        assert.ok(first.bgL.indexOf('u_wheels') >= 0 && first.bgR.indexOf('u_parkWin') >= 0 && first.bgC.indexOf('u_msg') >= 0 && first.bgR.indexOf('u_msg') < 0);
+        out.apply(view({ message: { text: 'Door open', doors: 1, triangle: 1, view: 'bar' } }));
+        assert.deepStrictEqual(to(), { bgL: ['u_msg'], bgC: ['u_msg'] }, 'a message: what has it');
+        out.setPreload(true);
+        assert.deepStrictEqual(c.sent.filter((x) => x[0] === 'set').map((x) => [out.names[x[1]], x[2]]), [['bgC', { preload: true }]]);
     },
     'the frames between two views: the pointers alone, the same places as in the view, in one write'() {
         const out = new ClusterOut({ log: quiet, now: () => 0, Client: MockClient });
@@ -257,8 +280,8 @@ module.exports = {
         assert.ok(/^revL: effect did not compile$/.test(out.state().layerError), out.state().layerError);
         c.emit('layer', out.refs.revL, 'shown');
         assert.strictEqual(out.state().layerError, '', 'cleared when the layer recovers');
-        c.emit('refused', 'bind', out.refs.bg, 'the shader has no sampler u_panel');
-        assert.ok(/^bg: the shader has no sampler/.test(out.state().layerError));
+        c.emit('refused', 'bind', out.refs.bgR, 'the shader has no sampler u_panel');
+        assert.ok(/^bgR: the shader has no sampler/.test(out.state().layerError));
         c.emit('disconnected');
         assert.strictEqual(out.state().layerError, '', 'judged afresh after the client reconnects');
     },

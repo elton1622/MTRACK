@@ -1,5 +1,18 @@
 # Changelog
 
+## M Track 0.5.0 (2026-12-22)
+
+On the G21, 60 frames a second looked slower than 30.
+
+- **About half the work for the cluster in every frame.** The KOMBI draws the whole panel again whenever a rev pointer
+  moves. Two thirds of that was the background, one heavy layer over the whole panel. It is now three layers side by
+  side, each with the work of its own part, and the rev brackets skip the empty area beside the band. The picture is the
+  same.
+- **No frames that nobody can see.** The rev pointers move in quarter pixels. At idle and at steady revs most frames moved
+  them by less, and the KOMBI drew everything again for each.
+- **30 frames a second is the default** (*Appearance → Rev brackets' motion*); 60 is still there to try. An installed
+  M Track changes to the new default once.
+
 ## M Track 0.4.9 (2026-12-22)
 
 - **BMW's own picture of the car is back while a door is open**; the car M Track drew itself in 0.4.8 is gone.

@@ -219,7 +219,7 @@ class Engine extends EventEmitter {
         }, ms);
     }
     /**
-     * The wait until the next frame: 60 a second (or 30, a setting) while the theme shows or is about to, 4 otherwise.
+     * The wait until the next frame: 30 a second (or 60, a setting) while the theme shows or is about to, 4 otherwise.
      * Counted from when the last one was due, so neither the work of a frame nor a late timer adds up; after a longer
      * hold-up from now on, without catching up.
      */
@@ -230,7 +230,7 @@ class Engine extends EventEmitter {
         this.due = this.due === null || t - this.due > f ? t + f : this.due + f;
         return Math.max(1, Math.round(this.due - t));
     }
-    _frameMs() { return this.get('frameRate') === '30' ? 2 * T.frameMs : T.frameMs; }
+    _frameMs() { return this.get('frameRate') === '60' ? T.frameMs : 2 * T.frameMs; }
     /** One frame: the whole tick (signals, safety, every readout) every T.tickMs, the rev pointers alone in between. */
     _loop() {
         const t = this.mono(), f = this._frameMs();

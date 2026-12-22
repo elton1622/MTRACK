@@ -8,6 +8,7 @@ const S = require(A + 'mt_sheets');
 const SH = require(A + 'mt_shaders');
 const Geo = require(A + 'mt_geom');
 const F = require(A + 'mt_fonts');
+const BG = ['left', 'centre', 'right'].map(SH.background).join('\n');
 
 const get = (o) => (k) => (o && Object.prototype.hasOwnProperty.call(o, k) ? o[k] : undefined);
 const T0 = { speed: 87.4, rpm: 3900, coolant: 90, oil: 104, stage: 'D', gear: 3, program: null, mode: 'sport', engine: 'diesel', fuelL: 38,
@@ -36,18 +37,56 @@ module.exports = {
     },
     'view: uniforms for every effect layer, arrays whole'() {
         const v = build(T0);
-        V.EFFECTS.forEach((e) => assert.ok(v.uniforms[e.name], e.name));
+        V.EFFECTS.forEach((e) => assert.ok(v.uniforms[e.of || e.name], e.name));
         assert.strictEqual(v.uniforms.centre.u_dst.length, 24);
         assert.strictEqual(v.uniforms.centre.u_src.length, 24);
         Object.keys(v.uniforms).forEach((l) => Object.keys(v.uniforms[l]).forEach((u) => {
             v.uniforms[l][u].forEach((x) => assert.ok(typeof x === 'number' && isFinite(x), l + '.' + u));
         }));
     },
+    'background: three layers side by side cover the panel, each with its own work only'() {
+        const parts = V.EFFECTS.filter((e) => e.of === 'bg');
+        assert.deepStrictEqual(parts.map((e) => e.part), ['left', 'centre', 'right']);
+        assert.strictEqual(parts.reduce((x, e) => { assert.deepStrictEqual([e.place.x, e.place.y, e.place.h, e.place.x % 1, e.place.w % 1], [x, 0, C.PANEL.h, 0, 0], 'no gap, no overlap'); return x + e.place.w; }, 0), C.PANEL.w);
+        const src = {};
+        parts.forEach((e) => { src[e.part] = SH.background(e.part); });
+        // what each part draws ends inside it: the wing (its fade to x 594 of the design), the windows, the sign, the message bar
+        const L = C.BACKGROUND.left, M = C.BACKGROUND.centre, Rt = C.BACKGROUND.right, z = Geo.zoomOf('left');
+        const wing = z.cx + (594 - z.cx) * z.k;
+        assert.ok(wing < L.w && C.PANEL.w - wing > Rt.x, 'the wings end at ' + wing);
+        const SG = C.CAR.signWindow, LS = C.PANELS.limit, LM = C.CAR.limWindow, DW = C.CAR.doorWindow;
+        assert.ok(SG.cx + SG.r <= L.w && LS.cx + LS.r + 2 <= L.w && LM.x + LM.w <= L.w);
+        assert.ok(C.CAR.holdWindow.x >= Rt.x && C.CAR.parkWindow.x >= Rt.x);
+        assert.ok(DW.bottom.x >= M.x && DW.bottom.x + DW.bottom.w <= M.x + M.w && C.PANELS.doorNotice.cx === M.x + M.w / 2);
+        // (the pieces themselves)
+        const has = (re) => ['left', 'centre', 'right'].map((k) => re.test(src[k]));
+        assert.deepStrictEqual(has(/vec3 blue/), [true, false, true], 'the wing');
+        assert.deepStrictEqual(has(/u_wheels|u_ring/), [true, false, false], 'the tyre block');
+        assert.deepStrictEqual(has(/u_setup|u_parkWin|u_holdWin/), [false, false, true]);
+        assert.deepStrictEqual(has(/noticeMark/), [false, true, false], 'the notice');
+        assert.deepStrictEqual(has(/win\(pp, u_gearWin, 0\.0\) \* win\(pp, u_badgeWin/), [true, true, true], 'these two can be moved anywhere');
+        // a uniform a shader declares and never reads is dropped by its compiler, and the service refuses to set it
+        parts.forEach((e) => src[e.part].replace(/^uniform\s+\w+\s+(\w+)/gm, (m, u) => { assert.ok(src[e.part].replace(/\/\/.*$/gm, '').split(new RegExp('\\b' + u + '\\b')).length > 2, e.name + ' never reads ' + u); return m; }));
+        // no message: the middle does none of its work, the art's texture read included
+        const main = src.centre.slice(src.centre.indexOf('void main')), open = main.indexOf('if (u_msg.x > 0.5 || u_msg.z > 0.5) {');
+        assert.ok(open > 0 && main.indexOf('texture2D') > open && main.indexOf('smoothstep') > open);
+    },
+    'motion: the pointers go in quarter pixels: what nobody can see is not sent'() {
+        const sc = R.resolveScale(get({}), 'diesel'), at = (rpm) => V.motion(rpm, sc).revL.u_ptr[0];
+        const seen = {};
+        for (let r = 0; r <= sc.max; r++) seen[at(r)] = 1;
+        const ys = Object.keys(seen).map(Number).sort((a, b) => a - b), gaps = ys.slice(1).map((y, i) => y - ys[i]);
+        assert.ok(Math.max.apply(null, gaps) < 0.45, 'no step the eye could see: ' + Math.max.apply(null, gaps));
+        assert.ok(ys.length < sc.max / 2, ys.length + ' places for ' + sc.max + ' rpm');
+        assert.strictEqual(at(-5), at(0));
+        assert.strictEqual(at(sc.max + 500), at(sc.max));
+    },
     'view: every uniform it sets exists in its shader'() {
         const v = build(T0);
-        const src = { background: SH.background(), bracket: SH.bracket(), centre: SH.centre(), shift: SH.shift(), gauge: SH.gauge(), symbol: SH.symbol() };
-        V.EFFECTS.forEach((e) => Object.keys(v.uniforms[e.name]).forEach((u) => {
-            assert.ok(new RegExp('uniform\\s+\\w+\\s+' + u + '\\b').test(src[e.shader]), e.name + ': ' + u + ' not in the ' + e.shader + ' shader');
+        const src = { bg: ['left', 'centre', 'right'].map(SH.background).join('') };
+        V.EFFECTS.forEach((e) => { if (!e.of) src[e.name] = SH[e.shader](); });
+        Object.keys(v.uniforms).forEach((n) => Object.keys(v.uniforms[n]).forEach((u) => {
+            assert.ok(new RegExp('uniform\\s+\\w+\\s+' + u + '\\b').test(src[n]), n + ': ' + u + ' is in no shader of it');
         }));
     },
     'TRACK: M settings require explicit inputs and cannot leak into the G21 overview'() {
@@ -246,7 +285,7 @@ module.exports = {
         assert.deepStrictEqual([v.show.centre, v.texts.doorSpeed.text, v.texts.doorUnit.text, v.texts.unit.text, v.texts.speed2.text, v.texts.unit2.text], [true, '', '', 'km/h', n.texts.speed2.text, 'mph']);
         assert.deepStrictEqual([v.texts.msg.text, v.texts.mode.text, v.texts.off.text], ['', '', ''], 'the notice has the bottom row, the triangle OFF\'s place');
         // the shader opens BMW's windows for styles 2 and 3 only
-        assert.ok(/if \(u_msg\.x > 1\.5 && u_msg\.x < 3\.5\) a \*= win\(/.test(SH.background()));
+        assert.ok(/if \(u_msg\.x > 1\.5 && u_msg\.x < 3\.5\) a \*= win\(/.test(SH.background('centre')));
         // with no sign there, a piece of BMW's bottom line would stand in the sign's window
         assert.deepStrictEqual(['', 'bar', 'window', 'notice', 'after'].map((x) => at(x).uniforms.bg.u_fade[0]), [1, 1, 0, 0, 0]);
         assert.strictEqual(at('', { sign: { limit: 0, none: true } }).uniforms.bg.u_fade[0], 0, 'the car says there is no sign');
@@ -338,7 +377,7 @@ module.exports = {
         assert.ok(bw.x + f <= 912 && bw.x + bw.w - f >= 1005 && bw.y + f <= 85 && bw.y + bw.h - f >= 119, 'the whole badge open');
         assert.ok(bw.y + bw.h <= 136, 'BMW\'s map frame under the badge kept covered');
         const win = { x: bw.x, y: bw.y, w: bw.w, h: bw.h };
-        V.EFFECTS.forEach((e) => { if (e.name !== 'bg') assert.ok(!overlap(e.place, win), e.name + ' covers the car\'s badge'); });
+        V.EFFECTS.forEach((e) => { if (e.of !== 'bg') assert.ok(!overlap(e.place, win), e.name + ' covers the car\'s badge'); });
         V.TEXTS.forEach((t) => {
             const z = Geo.zoomOf(t.zoom), k = z ? z.k : 1, top = Geo.toPanel(z, 0, t.baseline)[1] - t.cap * k;
             assert.ok(!overlap({ x: t.place.x, y: top, w: t.place.w, h: t.cap * k }, win), t.name + ' covers the car\'s badge');
@@ -348,7 +387,7 @@ module.exports = {
         let ink = 0;
         for (let y = 0; y < 40; y++) for (let x = 0; x < 134; x++) ink += panel.data[y * panel.w + x];
         assert.strictEqual(ink, 0, 'no badge in the atlas');
-        assert.ok(!/0\.17, 0\.74, 1\.0|vec3\(1\.0, 0\.10, 0\.14\)/.test(SH.background()), 'no stripe colours in the background');
+        assert.ok(!/0\.17, 0\.74, 1\.0|vec3\(1\.0, 0\.10, 0\.14\)/.test(BG), 'no stripe colours in the background');
     },
     'size: drawn larger (C.ZOOM), the side blocks keep clear of the brackets and the dials of BMW\'s bottom row'() {
         const zc = Geo.zoomOf('centre'), zl = Geo.zoomOf('left'), zr = Geo.zoomOf('right');
@@ -383,7 +422,7 @@ module.exports = {
         // the wing's contour: its widest at mid-height, mirrored, and clear of both dials' labels
         assert.ok(Math.abs(Geo.wingDistance(C.WING.edge, C.WING.midY)) < 0.01 && Math.abs(Geo.wingDistance(C.PANEL.w - C.WING.edge, C.WING.midY)) < 0.01);
         ['fuel', 'oil'].forEach((k) => C.GAUGE.labels[k].forEach((l) => assert.ok(Geo.wingDistance(l[0] + l[2], l[1] - C.GAUGE.labelCap / 2) > 4, k + ' label outside the wing')));
-        assert.ok(!/mod\(bx/.test(SH.background()), 'bars placed from their index, not mod()');
+        assert.ok(!/mod\(bx/.test(SH.background('right')), 'bars placed from their index, not mod()');
     },
     'dials: one slim line of an even stroke, its ends coloured, as BMW draws them'() {
         const Gc = C.GAUGE, sheets = { fuel: S.gaugeSheet('fuel', { word: 'DIESEL' }), oil: S.gaugeSheet('oil') };
@@ -434,7 +473,7 @@ module.exports = {
         [hw, pw].forEach((w) => assert.ok(!(rim.x < w.x + w.w && rim.x + rim.w > w.x && rim.y < w.y + w.h && rim.y + rim.h > w.y), 'BMW\'s rim covered'));
         [hw, pw].forEach((w) => {
             const win = { x: w.x, y: w.y, w: w.w, h: w.h };
-            V.EFFECTS.forEach((e) => { if (e.name !== 'bg') assert.ok(!overlap(e.place, win), e.name + ' covers BMW\'s Auto Hold'); });
+            V.EFFECTS.forEach((e) => { if (e.of !== 'bg') assert.ok(!overlap(e.place, win), e.name + ' covers BMW\'s Auto Hold'); });
             V.TEXTS.forEach((t) => assert.ok(!overlap(t.place, win), t.name + ' covers BMW\'s Auto Hold'));
             // outside the right wing as it is drawn on the panel (the right side's zoom)
             for (let y = w.y; y <= w.y + w.h; y += 5) { const d = Geo.toDesign(Geo.zoomOf('right'), w.x, y); assert.ok(Geo.wingDistance(d[0], d[1]) > 0, 'window outside the wing at y ' + y); }
@@ -457,7 +496,7 @@ module.exports = {
             assert.ok(Geo.wingDistance(w[0], w[1]) > -1.5, 'clear of the wing at ' + a);
         }
         // no dial, no shift light and none of the strings in it (the bottom row's figures start under it)
-        V.EFFECTS.forEach((e) => { if (e.name !== 'bg' && e.name !== 'revL') assert.ok(!overlap(e.place, box), e.name + ' covers the sign'); });
+        V.EFFECTS.forEach((e) => { if (e.of !== 'bg' && e.name !== 'revL') assert.ok(!overlap(e.place, box), e.name + ' covers the sign'); });
         V.TEXTS.forEach((t) => {
             const k = t.place.w / t.rect.w, top = t.place.y + (t.baseline - t.cap - t.rect.y) * k;
             assert.ok(!overlap({ x: t.place.x, y: top, w: t.place.w, h: t.cap * k }, box), t.name + ' covers the sign');
@@ -475,7 +514,7 @@ module.exports = {
         assert.strictEqual(build(T0, { carLim: true, carSign: false }).uniforms.bg.u_fade[0], 2);
         // the symbol as measured (x 307-361, y 365-412) wholly open
         assert.ok(lm.x + lm.fade <= 307 && lm.x + lm.w - lm.fade >= 361 && lm.y + lm.fade <= 365 && lm.y + lm.h - lm.fade >= 412);
-        assert.ok(/u_fade\.x < 1\.5/.test(SH.background()), 'the car symbol is not drawn under the window');
+        assert.ok(/u_fade\.x < 1\.5/.test(SH.background('left')), 'the car symbol is not drawn under the window');
         // the tyre figures stand clear of it (the columns move apart), a wide reading included
         const open = build(T0, { carLim: true }), z = Geo.zoomOf('left');
         ['pFL', 'tFL', 'pFR', 'tFR', 'pRL', 'tRL', 'pRR', 'tRR'].forEach((n) => {
@@ -577,7 +616,7 @@ module.exports = {
         const gw = C.CAR.gearWindow, belt = { x: C.CAR.belt[0], y: C.CAR.belt[1], w: C.CAR.belt[2] - C.CAR.belt[0], h: C.CAR.belt[3] - C.CAR.belt[1] };
         V.EFFECTS.forEach((e) => {
             assert.ok(inside(e.place), e.name + ' ' + JSON.stringify(e.place));
-            if (e.name !== 'bg') assert.ok(!overlap(e.place, gw), e.name + ' covers BMW\'s gear letter');
+            if (e.of !== 'bg') assert.ok(!overlap(e.place, gw), e.name + ' covers BMW\'s gear letter');
         });
         V.TEXTS.forEach((t) => {
             assert.ok(inside(t.place), t.name + ' ' + JSON.stringify(t.place));
@@ -733,7 +772,7 @@ module.exports = {
             assert.ok(!dial.sheet.data.slice(strip, size).some(Boolean), 'no print in the bottom row');
         });
         const pump = [C.PANELS.strip.rangeX - 28, C.PANELS.strip.baseline - 23];
-        assert.ok(SH.background().indexOf('vec2(' + pump[0].toFixed(5) + ', ' + pump[1].toFixed(5) + ')') > 0, 'the background draws the range\'s pump');
+        assert.ok(SH.background('left').indexOf('vec2(' + pump[0].toFixed(5) + ', ' + pump[1].toFixed(5) + ')') > 0, 'the background draws the range\'s pump');
         let second = 0;
         for (let y = size; y < 2 * size; y += w) for (let x = 0; x < w; x++) {
             const a = left.sheet.data[y + x], b = right.sheet.data[y + w - 1 - x];
@@ -782,7 +821,7 @@ module.exports = {
         ['0123456789', '--', '-:--', '5.9', '1:05', 'PRNDSM', '1/2', '+12.5', '-4', '12:59'].forEach((s) => assert.ok(F.covers(F.num, s), s));
     },
     'shaders stay inside what KOMBIs were seen to take'() {
-        const all = { background: SH.background(), bracket: SH.bracket(), centre: SH.centre(), shift: SH.shift(), gauge: SH.gauge(), symbol: SH.symbol(), testPattern: SH.testPattern() };
+        const all = { bgL: SH.background('left'), bgC: SH.background('centre'), bgR: SH.background('right'), bracket: SH.bracket(), centre: SH.centre(), shift: SH.shift(), gauge: SH.gauge(), symbol: SH.symbol(), testPattern: SH.testPattern() };
         Object.keys(all).forEach((n) => {
             const src = all[n].replace(/\/\/.*$/gm, '');
             const tokens = (src.match(/[A-Za-z_]\w*|\d+\.?\d*|[-+*/<>=!&|]=?|[(){}[\];,.?:]/g) || []).length;

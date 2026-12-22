@@ -56,7 +56,7 @@ in brackets).
 
 | Layer | Kind | Rect | What |
 |---|---|---|---|
-| bg | effect + R8 panel art | whole panel | black (the black level), the wings, the side blocks' hairlines and tyre symbol, the range pump; **windows over BMW's gear letter, the car's badge, AUTO H, the (P) parking-brake light and the recognized speed-limit sign** (LIM ASSIST's as an option) |
+| bgL, bgC, bgR | effect + R8 panel art | 584, 752 and 584 wide, the full height (`C.BACKGROUND`) | the background in three parts, each with its own work only ("Rendering budget"): black (the black level), the wings, the side blocks' hairlines and tyre symbol, the range pump; **windows over BMW's gear letter, the car's badge, AUTO H, the (P) parking-brake light and the recognized speed-limit sign** (LIM ASSIST's as an option) |
 | fuel, oil | effect + R8 sheet | 240 × 232 in the lower corners (264 × 255) | the G21's own dials: one slim white line with coloured ends, the orange-red needle folded in the dial's perspective (`mt_geom.gaugeNeedle`), the grey fill with its light edge (amber in reserve and when hot, red from critical), a soft light inside the line; figures, symbols, `DIESEL` and `COLD` (shown by the shader while cold) from the sheet |
 | revL, revR | effect + R8 sheet | 300 × 540 each (330 × 594) | the mirrored rev brackets: per cross-section the outer contour, band width and scale position (a cubic per half, `mt_geom.bracketFit`), zones, trail, red pointer, contours, cold-limit hatching; ticks and numerals from the sheet |
 | centre | effect + num atlas | 448 × 256 (493 × 282) | the gear, its shifter letter and the km/h speed as distance-field glyph cells, the three setup bars, the rule |
@@ -64,8 +64,8 @@ in brackets).
 | lim | effect + R8 sheet | 72 × 64 | LIM ASSIST, left of the tyre pressures: the symbol in one colour (white in standby, green when active), its second line only with Speed Limit Assist; hidden while the car does not say its state |
 | 49 text layers | text (SDF fonts) | mode, DEMO, km/h, mph, OFF, the limiter's set speed, tyre block, engine block, odometer, BC block, drive overview, bottom row | cluster-render lays the strings out; the unused block's layers hold empty strings |
 
-57 layers (of 64 per client; 58 with the parked test pattern), 8 assets (2 font atlases, the 192 × 320 panel art,
-5 sheets: about 1.4 MB of cluster-render's 16 MB pixel memory), 6 distinct shaders (under the 16-shader burst). The speed and gear are drawn by M Track's shader, not text
+59 layers (of 64 per client; 60 with the parked test pattern), 8 assets (2 font atlases, the 192 × 320 panel art,
+5 sheets: about 1.4 MB of cluster-render's 16 MB pixel memory), 8 distinct shaders (under the 16-shader burst). The speed and gear are drawn by M Track's shader, not text
 layers, so the watchdog value can fade them. An rpm change costs two uniform messages per bracket (its scale
 position and its pointer's place, about 100 bytes each).
 
@@ -78,9 +78,28 @@ and `mt_guard.blocker()` returns the first reason to stay off. Hiding is immedia
 
 ## Rendering budget
 
+Every change makes the KOMBI draw all of M Track's layers again, over BMW's own display, which goes on underneath: there is no
+drawing of the moving part alone. So what a frame costs is the whole panel's shaders, however small the change, and 60 frames a
+second cost twice what 30 do. On the G21 60 looked slower than 30 (December 22, 0.4.7 or later). That the KOMBI's graphics chip
+could not keep up is the likely reason, not a measured one. Since 0.5.0:
+
+| Time of a layer in a software renderer, ms (1920 × 720, driving; only the proportions say something) | 0.4.9 | 0.5.0 |
+|---|---|---|
+| background | 42 | 22 (three parts: 9, 5.5, 7) |
+| rev brackets, each | 7.7 | 3.5 |
+| dials, middle, shift lights | 10 | 9 |
+| a frame | 71 | 35 |
+
+- The background is three layers, so no pixel runs through the work of the others; the middle part does next to nothing while no
+  message shows. The brackets' shader stops early beside the band. Drawn in 24 states, old and new differ by at most one step of
+  255, in under 200 of 5.5 million values.
+- The pointers go in steps of a quarter pixel (`POINTER_STEPS`), and what has not changed is not sent. With simulated values, at idle
+  (± 2 rpm) 13 % of the frames at 60 a second are sent instead of 91 %, at steady revs (± 8 rpm) 51 % instead of 98 %, in a
+  pull all of them as before.
+
 The KOMBI renders the scene itself; M Track sends uniforms when values change, and cluster-render passes them on at
-once (docs/RESEARCH.md, "Frame rate"). The rev pointers move 60 times a second (*Appearance → Rev brackets' motion*
-makes it 30), everything else with the 33 ms tick. A frame goes out in one write, so both brackets reach the KOMBI
+once (docs/RESEARCH.md, "Frame rate"). The rev pointers move 30 times a second (*Appearance → Rev brackets' motion*
+makes it 60), everything else with the 33 ms tick. A frame goes out in one write, so both brackets reach the KOMBI
 together, and one is left out while the service is behind with reading. The frames are counted from when the last one
 was due: neither their work nor a late timer adds up.
 

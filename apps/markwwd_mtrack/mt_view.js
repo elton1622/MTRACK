@@ -30,17 +30,19 @@ const M = require('./mt_modes');
 
 const num = (v) => typeof v === 'number' && isFinite(v);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-const PANEL_RECT = { x: 0, y: 0, w: C.PANEL.w, h: C.PANEL.h };
 const CE = C.CENTRE, P = C.PANELS;
 
 /**
  * The effect layers, bottom to top. `rect`: the design rect the shader works in (its u_rect); `place`: where the layer
  * sits on the panel (C.ZOOM: the design rect drawn larger about its group's point). The background is the exception:
- * its rect is the plain panel (no zoom group), and its shader zooms the side blocks itself, keeping the windows onto
- * BMW's drawing and the bottom row in panel coordinates.
+ * its rects are the panel itself in three parts (no zoom group), and its shader zooms the side blocks itself, keeping
+ * the windows onto BMW's drawing and the bottom row in panel coordinates. `of`: the layer takes the uniforms of that
+ * name (build() gives the background's once, as uniforms.bg).
  */
 const EFFECTS = [
-    { name: 'bg', shader: 'background', rect: Object.assign({}, PANEL_RECT), zoom: null, z: 0 },
+    { name: 'bgL', of: 'bg', shader: 'background', part: 'left', rect: C.BACKGROUND.left, zoom: null, z: 0 },
+    { name: 'bgC', of: 'bg', shader: 'background', part: 'centre', rect: C.BACKGROUND.centre, zoom: null, z: 0 },
+    { name: 'bgR', of: 'bg', shader: 'background', part: 'right', rect: C.BACKGROUND.right, zoom: null, z: 0 },
     { name: 'fuel', shader: 'gauge', rect: S.gaugeRect(-1), zoom: 'left', z: 10, sheet: 'fuel' },
     { name: 'oil', shader: 'gauge', rect: S.gaugeRect(1), zoom: 'right', z: 10, sheet: 'oil' },
     { name: 'revL', shader: 'bracket', rect: S.bracketRect(-1), zoom: 'centre', z: 10, sheet: 'revL' },
@@ -197,10 +199,13 @@ const STACK = { ecopro: 1, comfort: 1, adaptive: 1, sport: 2, sportind: 2, sport
 
 function readout(id) { return READOUTS[id] || READOUTS.none; }
 
+/** The scale in steps of about a quarter pixel (3 rpm of 6000): see pointer(). */
+const POINTER_STEPS = 2048;
 /** What an rpm moves on a bracket: its place on the scale and the pointer bar's height. */
 function pointer(rpm, sc) {
     if (!num(rpm)) return { u_rpm: [-1], u_ptr: [-100, 0] };
-    const B = C.BRACKET, half = B.pointer.h / 2, f = clamp(rpm / sc.max, 0, 1);
+    // a frame that would move the bar by less than a step is not worth sending: the KOMBI draws the whole panel for it
+    const B = C.BRACKET, half = B.pointer.h / 2, f = Math.round(clamp(rpm / sc.max, 0, 1) * POINTER_STEPS) / POINTER_STEPS;
     return { u_rpm: [Math.round(f * 10000) / 10000], u_ptr: [Math.round(clamp(G.bracketY(f), B.top + half, B.bottom - half) * 100) / 100, 0] };
 }
 /** The frames between two whole views: the rev pointers alone. */

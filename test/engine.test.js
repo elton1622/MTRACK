@@ -102,9 +102,9 @@ module.exports = {
         assert.strictEqual(r.eng.guard.count(), 1);
         assert.strictEqual(r.eng.decision.reason, 'error');
     },
-    'while shown: 60 frames a second, every other one a whole tick, without drift'() {
+    'while shown: 30 frames a second, each a whole tick; 60 (a setting), every other one a whole tick; without drift'() {
         // the loop on a clock of its own: each frame's work takes 0-3 ms and its timer comes 0-2 ms late
-        const r = rig(), e = r.eng;
+        const r = rig({ frameRate: '60' }), e = r.eng;
         let t = 5000, k = 0;
         const odd = (n) => (k = (k * 7 + 3) % 101) % (n + 1);
         e.mono = () => t;
@@ -127,12 +127,12 @@ module.exports = {
         for (let i = 0; i < 4; i++) { e._loop(); t += e._nextMs() + odd(2); }
         assert.strictEqual(ticks[0], t0);
         assert.ok(frames[3] - frames[0] >= 45, 'no catching up: ' + (frames[3] - frames[0]) + ' ms for three frames');
-        r.st.set('frameRate', '30');
+        r.st.set('frameRate', undefined);
         run(10000);
-        assert.ok(Math.abs(frames.length - 300) <= 2 && ticks.length === frames.length, 'the setting: 30, each a whole tick');
+        assert.ok(Math.abs(frames.length - 300) <= 2 && ticks.length === frames.length, 'the default: 30, each a whole tick');
     },
     async 'the running loop moves the pointers between its ticks, and counts them for Diagnostics'() {
-        const r = rig(), e = r.eng, t0 = Date.now();
+        const r = rig({ frameRate: '60' }), e = r.eng, t0 = Date.now();
         e.now = e.tele.now = Date.now;
         r.show();
         let n = 0;
@@ -165,10 +165,10 @@ module.exports = {
         out.behind = false;
         e.tele.set('rpm', null); e._motion();
         assert.strictEqual(out.moves, 1, 'no rpm: the next tick decides');
-        assert.strictEqual(r.eng.settings.get('frameRate'), '60');
-        assert.strictEqual(Math.round(e._frameMs()), 17);
-        r.st.set('frameRate', '30');
+        assert.strictEqual(r.eng.settings.get('frameRate'), '30', 'the default: 60 was slower on the G21');
         assert.strictEqual(Math.round(e._frameMs()), 33);
+        r.st.set('frameRate', '60');
+        assert.strictEqual(Math.round(e._frameMs()), 17);
     },
     'the test pattern gives way like the theme (a Check Control message, BMW display now)'() {
         const r = rig();

@@ -44,8 +44,13 @@ const sameNums = (a, b) => {
 const MINOR = { test: true };
 V.TEXTS.forEach((t) => { MINOR[t.name] = true; });
 
+/** The uniforms a shader declares: { name: true }. */
+const declared = (src) => { const o = {}; src.replace(/^uniform\s+\w+\s+(\w+)/gm, (m, name) => { o[name] = true; return m; }); return o; };
 /** Uniform type for an array uniform (u_dst, u_src, u_lines: vec4 arrays). */
 const ARRAY_TYPE = { u_dst: 'vec4', u_src: 'vec4', u_lines: 'vec4' };
+/** Layers that take the uniforms of another name (the background's three parts): name -> layer names. */
+const PARTS = {};
+V.EFFECTS.forEach((e) => { if (e.of) (PARTS[e.of] = PARTS[e.of] || []).push(e.name); });
 /** The background's windows onto BMW's drawing: the test pattern outlines them where they are. */
 const WINDOWS = ['u_gearWin', 'u_badgeWin', 'u_holdWin', 'u_parkWin'];
 
@@ -70,8 +75,10 @@ class ClusterOut extends EventEmitter {
         this.features = {};
         this.budget = null;
         this.layerStates = {};
+        this.takes = {};         // a part of the background -> { uniform its shader declares: true }
         this.refs = {};          // name -> ref
         this.names = {};         // ref -> name
+        this.bg = null;          // the background's uniforms as last given (the test pattern outlines its windows)
         this.sent = {};          // name -> { uniform: numbers } / { text, color, x }
         this.shown = false;
         this.preload = false;
@@ -193,16 +200,17 @@ class ClusterOut extends EventEmitter {
         });
         // the watchdog: one shared value every layer's u_alive follows; its own value 1
         this.alive = add('value:alive', cr.value({ target, type: 'float', v: 1 }));
-        const shaders = { background: SH.background(), bracket: SH.bracket(), centre: SH.centre(), shift: SH.shift(), gauge: SH.gauge(), symbol: SH.symbol() };
+        const shaders = {}, source = (e) => { const k = e.shader + (e.part || ''); return shaders[k] || (shaders[k] = SH[e.shader](e.part)); };
         V.EFFECTS.forEach((e) => {
             // placed on the panel at e.place (the zoom); the shader keeps working in its design rect (u_rect)
             const r = e.rect, pl = e.place;
-            const ref = add(e.name, cr.effect({ target, klass: 'content', z: e.z, x: pl.x, y: pl.y, w: pl.w, h: pl.h, visible: false, fs: shaders[e.shader] }));
+            const ref = add(e.name, cr.effect({ target, klass: 'content', z: e.z, x: pl.x, y: pl.y, w: pl.w, h: pl.h, visible: false, fs: source(e) }));
             cr.uniform(ref, 'u_rect', [r.x, r.y, r.w, r.h].map((v) => Math.round(v * 100) / 100));
             cr.uniform(ref, 'u_alive', [1]);
             cr.uniform(ref, 'u_bright', [1]);
             if (e.sheet) cr.bind(ref, 'u_sheet', this.refs['sheet:' + e.sheet]);
-            if (e.name === 'bg') cr.bind(ref, 'u_panel', art);
+            if (e.shader === 'background') cr.bind(ref, 'u_panel', art);
+            if (e.of) this.takes[e.name] = declared(source(e));
             if (e.atlas) cr.bind(ref, 'u_atlas', fn.asset);
             if (this.alive) cr.link(ref, 'u_alive', this.alive);
             this.enabled[e.name] = true;
@@ -243,19 +251,21 @@ class ClusterOut extends EventEmitter {
     move(U) {
         if (!this.cr) return 0;
         let n = 0;
-        Object.keys(U).forEach((layer) => {
-            const ref = this.refs[layer];
+        Object.keys(U).forEach((of) => (PARTS[of] || [of]).forEach((layer) => {
+            const ref = this.refs[layer], takes = this.takes[layer];
             if (!ref) return;
             const sent = this.sent[layer] || (this.sent[layer] = {});
-            const u = U[layer];
+            const u = U[of];
             Object.keys(u).forEach((name) => {
+                // a part has its own place, and only the uniforms its shader declares
+                if (takes && (name === 'u_rect' || !takes[name])) return;
                 if (sameNums(sent[name], u[name])) return;
                 sent[name] = u[name].slice();
                 const type = ARRAY_TYPE[name];
                 this.cr.uniform(ref, name, u[name], type ? { type } : undefined);
                 n++;
             });
-        });
+        }));
         return n;
     }
     /**
@@ -276,6 +286,7 @@ class ClusterOut extends EventEmitter {
         const U = view.uniforms;
         let n = this.move(U);
         // the test pattern's boxes follow the windows
+        this.bg = U.bg;
         if (this.refs.test && U.bg) n += this._testWindows(U.bg);
         const T = view.texts;
         V.TEXTS.forEach((spec) => {
@@ -345,9 +356,9 @@ class ClusterOut extends EventEmitter {
     }
 
     setPreload(on) {
-        if (!this.cr || this.preload === !!on || !this.refs.bg) return;
+        if (!this.cr || this.preload === !!on || !this.refs.bgC) return;
         this.preload = !!on;
-        this.cr.set(this.refs.bg, { preload: this.preload });
+        this.cr.set(this.refs.bgC, { preload: this.preload });
     }
 
     /**
@@ -402,7 +413,7 @@ class ClusterOut extends EventEmitter {
             this.cr.uniform(ref, 'u_bright', [1]);
             WINDOWS.forEach((w) => this.cr.uniform(ref, w, [0, 0, 0, 0]));
             this.sent.test = {};
-            if (this.sent.bg) this._testWindows(this.sent.bg);
+            if (this.bg) this._testWindows(this.bg);
         }
         this.test = !!on;
         this._visibility();

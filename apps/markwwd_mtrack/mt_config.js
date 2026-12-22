@@ -283,4 +283,7 @@ const RENDERER = {
     app: 'markwwd_mtrack',
 };
 
-module.exports = { PANEL, CAR, BRACKET, SHIFT, CENTRE, GAUGE, WING, ZOOM, PANELS, PALETTES, PROFILES, TIMING, FILES, RENDERER };
+/** The background's three layers side by side (panel px): the wings with all that is on them end inside the outer two. */
+const BACKGROUND = { left: { x: 0, y: 0, w: 584, h: 720 }, centre: { x: 584, y: 0, w: 752, h: 720 }, right: { x: 1336, y: 0, w: 584, h: 720 } };
+
+module.exports = { PANEL, BACKGROUND, CAR, BRACKET, SHIFT, CENTRE, GAUGE, WING, ZOOM, PANELS, PALETTES, PROFILES, TIMING, FILES, RENDERER };

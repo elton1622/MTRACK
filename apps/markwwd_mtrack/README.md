@@ -1,4 +1,4 @@
-# M Track (`markwwd_mtrack`) 0.4.9
+# M Track (`markwwd_mtrack`) 0.5.0
 
 <img src="icon.png" width="72" align="left" alt="M Track icon">
 
