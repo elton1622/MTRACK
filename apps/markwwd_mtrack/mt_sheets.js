@@ -106,12 +106,11 @@ function eachInside(r, back, visit) {
     }
 }
 
-// The sheet's second half: the fill. The fuel dial's outer edge is a crisp light line (GAUGE.rim px, level 1) along the
-// needle's path and on along the empty end's return, fading out there; BMW's temperature dial has no such second line beside
-// its scale, so the oil dial has none. The body stays at or under GAUGE.body, so the shader can tell the two apart, and
-// fades toward the centre. Two thin dark lines cross it (GAUGE.sep).
+// The sheet's second half: the fill. Its outer edge is a crisp light line (GAUGE.rim px, level 1) along the needle's
+// path and on along the empty end's return, fading out there; the body beside it stays at or under GAUGE.body, so the
+// shader can tell the two apart, and fades toward the centre. Thin dark lines cross it (GAUGE.sep).
 function gaugeSweep(sh, r, side) {
-    const Gc = C.GAUGE, seps = Gc.sep.map((s) => ({ p: G.gaugePoint(s, -1), d: G.gaugeDir(s, -1) }));
+    const Gc = C.GAUGE, seps = Gc.sep[side < 0 ? 'fuel' : 'oil'].map((s) => ({ p: G.gaugePoint(s, -1), d: G.gaugeDir(s, -1) }));
     const e0 = Gc.edge[0], end = Math.hypot(Gc.edge[1][0] - e0[0], Gc.edge[1][1] - e0[1]);
     const ex = (Gc.edge[1][0] - e0[0]) / end, ey = (Gc.edge[1][1] - e0[1]) / end;
     eachInside(r, 1, (x, y, d, s, past, across) => {
@@ -126,8 +125,8 @@ function gaugeSweep(sh, r, side) {
         const fade = clamp01((y - 436) / 10) * clamp01((314 - x) / 20);
         // (on the return measured across it: the diagonals run almost along it)
         const rx = x + 0.5 - e0[0], ry = y + 0.5 - e0[1], along = rx * ex + ry * ey;
-        const back = side < 0 && along > 0 ? clamp01(Gc.rim + 0.5 - (rx * ey - ry * ex)) * (1 - Math.pow(clamp01(along / end), 1.4)) : 0;
-        const rim = Math.max(side < 0 && past === null ? clamp01(Gc.rim + 0.5 - d) : 0, back);
+        const back = along > 0 ? clamp01(Gc.rim + 0.5 - (rx * ey - ry * ex)) * (1 - Math.pow(clamp01(along / end), 1.4)) : 0;
+        const rim = Math.max(past === null ? clamp01(Gc.rim + 0.5 - d) : 0, back);
         sh.plot((side < 0 ? x : C.PANEL.w - 1 - x) - r.x, r.h + y - r.y, cover * fade * Math.max(body, rim));
     });
 }

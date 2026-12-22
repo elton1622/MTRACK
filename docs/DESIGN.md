@@ -219,7 +219,7 @@ mirror).
 | the ends in colour, in the same stroke, a hair's gap before them: red at empty; blue at cold, red at hot | `ends`: the oil's meet the white at 70 and 130 °C, to a few degrees |
 | short ticks that do not touch the line, covered by the fill | `ticks` |
 | a slim orange-red needle from just inside the line, in the dial's perspective, fading toward its tip | `needle`, see below |
-| under the needle a grey fill, fading inwards, with a light line along the scale (the fuel dial's only: the temperature dial has no second line) and two dark separators | `fill`, `rim`, `sep` (at 1/8 and 1/4: they stay where they are at another level) |
+| under the needle a grey fill, fading inwards, with a light line along the scale and two dark separators | `fill`, `rim`, `sep` (at 1/8 and 1/4: they stay where they are at another level; M Track's oil dial has the lower one only) |
 | a soft light inside the line between its ends | `glow` |
 | "0", a fraction one half and "1" in squarer, narrower figures; the pump with its arrow, `DIESEL` under it | `mt_sheets.figure`, `symbol`; the word follows the engine profile |
 | the temperature dial: no figures, a symbol, `COLD` while cold | the same with M Track's own oil can: M Track's dial shows the oil, BMW's the engine |

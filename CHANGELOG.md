@@ -1,5 +1,10 @@
 # Changelog
 
+## M Track 0.4.6 (2026-12-22)
+
+- **The oil dial's grey fill has one thin dark line, not two.** The upper one, under the needle, is gone.
+- The light edge along the oil dial's fill is back. 0.4.5 took that away instead, which was the wrong line.
+
 ## M Track 0.4.5 (2026-12-22)
 
 - **The oil dial has no second line.** The light line along its fill, inside the scale, is gone: BMW's temperature dial has

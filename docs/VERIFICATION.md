@@ -1,7 +1,7 @@
 # What is verified, and the parked car test
 
 M Track 0.1.0 and 0.1.2 ran on the car: the centre screen worked, the cluster did not show (the causes, fixed in 0.1.1 and
-0.1.3, are in CHANGELOG.md). 0.1.3 and 0.1.4 show on the G21 (December 20). 0.3.0 and 0.3.1 ran on the G21 (December 20 and 21). 0.3.2 did not install on the G21 (December 21): BMW's app manager refused the speed-limit signals its build added, and the Store kept 0.3.1. **0.3.3 (each signal tried against BMW's interface generator at build; an open door and Check Control messages in a message bar) 0.3.4 (that bar and M Track's own speed-limit sign as BMW's M cluster has them; the car's speed-limit signals recorded) 0.3.5 (BMW's own door picture through windows; the signals' types listed), 0.3.6 (the door notice; the sign from the car's own limit) and 0.3.7 (fixes) were not tried one by one.** 0.3.7 installed on the G21 and shows (December 22): the build's trial ran there and took the door switches, the messages' names and 23 speed-limit signals. 0.3.8 installed too and listed the signals' types. 0.4.1 shows, with M Track's own speed-limit sign from the car's signal (December 22). 0.4.4 shows too (December 22), with the oil dial's needle and the sign; it has no source for LIM ASSIST on this car. **The revs at 60 frames a second, the door picture, the messages, the oil dial without its second line (0.4.5) and the signal that says the limiter's state are still to be seen on the car.** Everything below marked *emulator* was tested on a computer with the
+0.1.3, are in CHANGELOG.md). 0.1.3 and 0.1.4 show on the G21 (December 20). 0.3.0 and 0.3.1 ran on the G21 (December 20 and 21). 0.3.2 did not install on the G21 (December 21): BMW's app manager refused the speed-limit signals its build added, and the Store kept 0.3.1. **0.3.3 (each signal tried against BMW's interface generator at build; an open door and Check Control messages in a message bar) 0.3.4 (that bar and M Track's own speed-limit sign as BMW's M cluster has them; the car's speed-limit signals recorded) 0.3.5 (BMW's own door picture through windows; the signals' types listed), 0.3.6 (the door notice; the sign from the car's own limit) and 0.3.7 (fixes) were not tried one by one.** 0.3.7 installed on the G21 and shows (December 22): the build's trial ran there and took the door switches, the messages' names and 23 speed-limit signals. 0.3.8 installed too and listed the signals' types. 0.4.1 shows, with M Track's own speed-limit sign from the car's signal (December 22). 0.4.4 shows too (December 22), with the oil dial's needle and the sign; it has no source for LIM ASSIST on this car. **The revs at 60 frames a second, the door picture, the messages, the oil dial with one dark line in its fill (0.4.6) and the signal that says the limiter's state are still to be seen on the car.** Everything below marked *emulator* was tested on a computer with the
 app built exactly as the Store builds it, running on Node 8.16.2 (the head unit's version) in the MGU App Kit's
 stub head unit, against a stand-in for cluster-render and simulated signals. Everything marked *car* still needs
 the parked test below.
@@ -75,7 +75,7 @@ the cluster with a phone. Write down what Diagnostics says at each step.
 Only after all of this works parked, try a short drive in SPORT on an empty road, with a passenger watching
 the cluster. Never change settings while driving.
 
-## After installing 0.4.5
+## After installing 0.4.6
 
 - **The revs (0.4.4):** parked in P, rev the engine gently; then watch a pull on a drive. Do the pointers sweep evenly and
   keep up with the engine? While M Track shows, photograph *Diagnostics* (a passenger, or parked with the engine
@@ -88,7 +88,7 @@ the cluster. Never change settings while driving.
   half a minute, switch the limiter on, set it to a speed you know, let it limit once on a drive, and switch it off. Then,
   parked, open *Diagnostics → Car signals → Limiter* and photograph every page (the pages stay as they are while you
   turn them; going back to the first one reads them again). They hold the display data whole and what changed when.
-- **The oil dial (0.4.5):** one line along the scale, the grey fill under the needle without a light edge.
+- **The oil dial (0.4.6):** one thin dark line across the grey fill, near its lower end, at every temperature.
 - **Diagnostics → Car signals**: photograph the green `Build:` and `Added:` lines at the top, and any amber `left out:`
   line after the list. They say whether BMW's interface generator could be run on this head unit and what it refused.
 - **A door, parked** (M Track showing, engine running or ignition on, in P): open the driver's door. BMW's own door

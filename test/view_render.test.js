@@ -707,18 +707,22 @@ module.exports = {
         const strip = Math.min(h, Math.ceil(Geo.toDesign(Geo.zoomOf('left'), 0, C.CAR.stripY)[1] - left.rect.y)) * w;
         [left, right].forEach((dial) => {
             assert.strictEqual(dial.sheet.h, 2 * h);
+            assert.ok(dial.sheet.data.slice(size, size + strip).some((v) => v > 200));
             assert.ok(!dial.sheet.data.slice(size + strip).some(Boolean));
             assert.ok(!dial.sheet.data.slice(strip, size).some(Boolean), 'no print in the bottom row');
         });
-        // the light line along the fill: the fuel dial's only (BMW's temperature dial has no second line beside its scale)
-        const top = (dial) => dial.sheet.data.slice(size, 2 * size).reduce((a, v) => Math.max(a, v), 0) / 255;
-        assert.ok(top(left) > 0.95 && top(right) > C.GAUGE.body - 0.02 && top(right) <= C.GAUGE.body + 0.005, 'fuel ' + top(left) + ', oil ' + top(right));
         const pump = [C.PANELS.strip.rangeX - 28, C.PANELS.strip.baseline - 23];
         assert.ok(SH.background().indexOf('vec2(' + pump[0].toFixed(5) + ', ' + pump[1].toFixed(5) + ')') > 0, 'the background draws the range\'s pump');
+        let second = 0;
         for (let y = size; y < 2 * size; y += w) for (let x = 0; x < w; x++) {
             const a = left.sheet.data[y + x], b = right.sheet.data[y + w - 1 - x];
-            assert.ok(a === b || (a > b && b <= 128), 'the same fill, but for the line');
+            if (a === b) continue;
+            // the one difference: the fuel dial's second dark line (at a quarter), which the oil dial does not have
+            const q = Geo.gaugePoint(0.25, -1), d = Geo.gaugeDir(0.25, -1), off = (y / w - h + left.rect.y + 0.5 - q[1]) * d[0] - (x + left.rect.x + 0.5 - q[0]) * d[1];
+            assert.ok(b > a && Math.abs(off) < 1.5, 'the same fill but for that line: ' + off.toFixed(1) + ' px from it');
+            second++;
         }
+        assert.ok(second > 60, 'the oil dial is without it: ' + second);
     },
     'sheets: drawn inside their rects, nothing cut at the edges'() {
         [6000, 8000].forEach((max) => [-1, 1].forEach((side) => {
