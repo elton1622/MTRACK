@@ -143,34 +143,59 @@ function draw(cv, x0, y0, k, m) {
         const col = flash ? pal.red : mono ? pal.lit : (t < 0.5 ? pal.warn : t < 0.8 ? [1, 0.4, 0.1] : pal.red);
         [-1, 1].forEach((side) => cv.quad(G.shiftSegment(i, side).map((p) => P(p[0], p[1])), hex(col)));
     }
-    // Both side dials share the cluster's scale paths and needle positions.
-    const dialRail = G.gaugeCurve(C.GAUGE.rail);
-    const dial = (side, v) => {
-        const gauge = C.GAUGE, kind = side > 0 ? 'oil' : 'fuel', P = Pz(side > 0 ? 'right' : 'left');
-        const stroke = (pts, colour) => cv.polyline(pts.map((p) => P(G.mirrorX(p[0], side), p[1])), Math.max(1, 2.4 * k), hex(colour));
-        stroke(dialRail, pal.silver);
-        stroke(gauge.bottom, side > 0 ? pal.cold : pal.red);
-        stroke(gauge.top, side > 0 ? pal.red : pal.silver);
-        gauge.marks.forEach((mark) => stroke(mark, pal.silver));
+    // Both side dials share the cluster's scale lines and needle positions.
+    const dial = (side, v, zone) => {
+        const gauge = C.GAUGE, kind = side > 0 ? 'oil' : 'fuel', P = Pz(side > 0 ? 'right' : 'left'), L = S.gaugeLine(kind);
+        const at = (p) => P(G.mirrorX(p[0], side), p[1]);
+        const stroke = (pts, w, colour, alpha) => cv.polyline(pts.map(at), Math.max(1, w * k), hex(colour, alpha));
+        const low = side > 0 ? pal.cold : pal.red, first = gauge.line.upper[0], last = gauge.line.lower[gauge.line.lower.length - 1];
+        const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+        gauge.ticks[kind].forEach((t, i) => stroke(t, gauge.ticks.w, i > 1 ? pal.red : pal.silver));
         if (v >= 0) {
-            const p = G.gaugePoint(v, side), d = G.gaugeDir(v, side), len = gauge.pointer.len * 0.8;
+            const p = G.gaugePoint(v, side), d = G.gaugeDir(v, side), len = gauge.pointer.len * 0.75;
+            // the fill's light edge from the needle to empty, and the needle
+            const edge = [];
+            for (let s = v; s > 0; s -= 0.04) edge.push(G.gaugePoint(s, -1));
+            const colour = zone[3] ? pal.warn : side > 0 && v >= zone[1] ? (v >= zone[2] ? pal.red : pal.warn) : pal.silver;
+            if (edge.length > 1) stroke(edge.concat([G.gaugePoint(0, -1), gauge.edge[0], mid(gauge.edge[0], gauge.edge[1])]), gauge.rim, colour, 0.75);
             const a = P(p[0], p[1]), b = P(p[0] + d[0] * len, p[1] + d[1] * len);
-            cv.line(a[0], a[1], b[0], b[1], Math.max(2, gauge.pointer.w * k), hex(pal.red));
+            cv.line(a[0], a[1], b[0], b[1], Math.max(2, gauge.pointer.w * k), hex([pal.red[0], pal.red[1] + 0.17, pal.red[2] + 0.07]));
         }
+        L.white.forEach((pts) => stroke(pts, gauge.line.w, pal.value));
+        stroke(gauge.notch.pts, gauge.notch.w, pal.value);
+        stroke(L.low, gauge.line.w, low);
+        if (L.high) stroke(L.high, gauge.line.w, pal.red);
+        stroke([first, mid(first, gauge.returns.top)], gauge.returns.w[0], side > 0 ? pal.red : pal.value, 0.6);
+        stroke([last, mid(last, gauge.returns.bottom)], gauge.returns.w[0], low, 0.6);
         gauge.numbers[kind].forEach((label, i) => {
-            const pos = S.gaugeLabelPos(i / 2, side), at = P(pos[0], pos[1] + gauge.labelCap / 2);
-            cv.text(label, at[0], at[1], gauge.labelCap * k * 1.42, hex(pal.value), { align: 'center', font: 'num', literal: true });
+            const pos = S.gaugeLabelPos(i / 2, side), at_ = P(pos[0], pos[1] + gauge.labelCap / 2);
+            cv.text(label, at_[0], at_[1], gauge.labelCap * k * 1.42, hex(pal.value), { align: 'center', font: 'num', literal: true });
         });
+        const word = side > 0 ? (v >= 0 && v < zone[0] ? 'COLD' : '') : m.sc.profile === 'diesel' ? 'DIESEL' : '', w = at(gauge.symbol.word[kind]);
+        if (word) cv.text(word, w[0], w[1], gauge.symbol.cap * k * 1.42, hex(zone[3] ? pal.warn : pal.label), { align: 'center', font: 'lbl', literal: true });
     };
     if (view) {
-        dial(-1, view.uniforms.fuel.u_value[0]);
-        dial(1, view.uniforms.oil.u_value[0]);
+        dial(-1, view.uniforms.fuel.u_value[0], view.uniforms.fuel.u_zone);
+        dial(1, view.uniforms.oil.u_value[0], view.uniforms.oil.u_zone);
         const tx = view.texts, CE = C.CENTRE;
         if (bgU.u_msg[3] && tx.limit.text) {
             const sign = C.PANELS.limit, p = P(sign.cx, sign.cy), radius = sign.r * k;
             cv.circle(p[0], p[1], radius, '#f5f5f5');
             cv.circle(p[0], p[1], radius * sign.ring[1], '#db0f14');
             cv.circle(p[0], p[1], radius * sign.ring[0], '#f5f5f5');
+        }
+        if (view.show.lim) {
+            // LIM ASSIST: its speedometer, LIM beside it, ASSIST under both
+            const L = C.PANELS.lim, U = view.uniforms.lim, x = L.cx - L.size[0] / 2, y = L.cy - L.size[1] / 2, g = L.gauge, col = hex(U.u_col), arc = [];
+            for (let d = 43; d <= 226; d += 15.25) arc.push(P(x + g[0] + g[2] * Math.cos(d * G.RAD), y + g[1] - g[2] * Math.sin(d * G.RAD)));
+            cv.polyline(arc, Math.max(1, g[3] * k), col);
+            const a = P(x + g[0] - 8, y + g[1] - 8), b = P(x + g[0] + 2.5, y + g[1] + 2.5);
+            cv.line(a[0], a[1], b[0], b[1], Math.max(1, 5 * k), col);
+            [['LIM', L.lim, true], ['ASSIST', L.assist, U.u_part[0] > 0]].forEach((w) => {
+                if (!w[2]) return;
+                const p = P(x + w[1][0] + w[1][2] / 2, y + w[1][1]);
+                cv.text(w[0], p[0], p[1], L.cap * k * 1.22, col, { align: 'center', font: 'bold', literal: true });
+            });
         }
         const levels = view.uniforms.bg.u_setup;
         if (levels[0] >= 0) levels.forEach((v, i) => {

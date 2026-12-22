@@ -10,7 +10,7 @@ const path = require('path');
 const A = '../apps/markwwd_mtrack/';
 const { Engine } = require(A + 'mt_engine');
 const V = require(A + 'mt_view');
-const LAYERS = V.EFFECTS.length + V.TEXTS.length;
+const LAYERS = V.EFFECTS.length + V.TEXTS.length, SHOWN = LAYERS - 1;     // (LIM ASSIST's stays hidden: no state from this car)
 const { FakeClusterRender } = require('../emulator/fake_cluster_render');
 const app = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'apps', 'markwwd_mtrack', 'app.json'), 'utf8'));
 
@@ -108,7 +108,7 @@ module.exports = {
             await until(() => r.eng.status().showing, 6000, 'M Track shows in SPORT');
             await until(() => r.cr.panel.state === 'shown', 2000, 'the panel is shown');
             assert.strictEqual(r.layers(), LAYERS, 'every layer made');
-            assert.strictEqual(r.visible(), LAYERS, 'every layer visible');
+            assert.strictEqual(r.visible(), SHOWN, 'every layer visible');
             const st = r.eng.status();
             assert.strictEqual(st.renderer.link, 'ready');
             assert.ok(st.renderer.features.text && st.renderer.features.values);
@@ -174,7 +174,7 @@ module.exports = {
             await until(() => r.eng.status().showing, 6000, 'shows');
             r.cr.fault('restart');
             await until(() => r.eng.status().renderer.link !== 'ready', 1500, 'the client sees the restart');
-            await until(() => r.eng.status().showing && r.visible() === LAYERS, 9000, 'shows again, every layer rebuilt');
+            await until(() => r.eng.status().showing && r.visible() === SHOWN, 9000, 'shows again, every layer rebuilt');
             // the KOMBI refusing a shader: M Track gives way (layerError)
             const c = r.ours();
             let blade = null;

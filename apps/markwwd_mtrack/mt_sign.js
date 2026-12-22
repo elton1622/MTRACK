@@ -1,7 +1,7 @@
 'use strict';
 /**
- * mt_sign.js - the speed limit BMW's display shows, as a number M Track may draw itself. Pure (every time is passed
- * in), Node 8.
+ * mt_sign.js - the speed limit and the limiter's state BMW's display shows, for M Track to draw itself. Pure (every
+ * time is passed in), Node 8.
  *
  * Two of the car's signals say it (members and value names from the G21's own interface list, docs/RESEARCH.md):
  *   display       TrafficSignDisplayControl.displaySpeedLimitAndNoPassingRestriction, what BMW's display is told to show
@@ -16,6 +16,13 @@
  *   s.read(now, { display: up, recognition: up })       -> { limit, warn, why }; limit 0: none to draw, why says so;
  *                                                          up: the signal's provider is there now; warn: 0, 1 or 2
  *   s.scale                                             'kmh' | 'class' | null: how displaySpeedLimit counts (below)
+ *
+ * The limiter (LIM, and LIM ASSIST with Speed Limit Assist) comes from the first signal's neighbour,
+ * TrafficSignDisplayControl.displayDriverAssistanceLongitudinal: dispSLD.dispSLDStatus off, standby or active, and
+ * StatusSLA not off for ASSIST. No value of it has been seen on a car yet: what each means is taken from its names.
+ *
+ *   const l = new Limiter(); l.feed(value, now); l.gone();
+ *   l.read(now, up) -> { known, state: 0 off | 1 standby | 2 active, assist, warn, why }
  */
 
 const CYCLE = { times: 5, minGapMs: 50, maxGapMs: 2000, staleMs: 3000 };
@@ -73,6 +80,47 @@ function recognition(value) {
 function scaleOf(raw) {
     if (raw > 30) return raw % 5 === 0 ? 'kmh' : null;
     return raw % 5 !== 0 ? 'class' : null;
+}
+
+/** A value as text without what changes in every message (a counter, a checksum): the same text, the same message. */
+function bare(value) {
+    let s;
+    try { s = JSON.stringify(value, (k, x) => (/^(counter|crc|length|dataID)$/i.test(k) && typeof x !== 'object' ? undefined : x)); } catch (e) { s = String(value); }
+    return s === undefined ? String(value) : s;
+}
+
+/** displayDriverAssistanceLongitudinal -> { known, state, assist, warn, why }. */
+function limiter(value) {
+    const v = holder(value, 'dispSLD'), unknown = (why) => ({ known: false, state: 0, assist: false, warn: false, why });
+    if (!v || !v.dispSLD || typeof v.dispSLD !== 'object') return unknown('a value of another form');
+    if (v.invalidFlag !== undefined && v.invalidFlag !== 0) return unknown('marked invalid (invalidFlag ' + v.invalidFlag + ')');
+    const s = v.dispSLD.dispSLDStatus, sla = v.StatusSLA;
+    const state = is(s, 'SLD_OFF', 0) ? 0 : is(s, 'SLD_STANDBY', 1) ? 1 : is(s, 'SLD_ACTIVE', 2) ? 2 : -1;
+    if (state < 0) return unknown('dispSLDStatus ' + s);
+    return { known: true, state, assist: is(sla, 'SLA_AKTIV_MANUELL', 1) || is(sla, 'SLA_AKTIV_AUTOMATISCH', 2),
+        warn: is(v.dispSLD.dispLIMStatus, 'LIM_WARNING', 1), why: 'dispSLDStatus ' + s + ', StatusSLA ' + sla };
+}
+
+/**
+ * The limiter's last state, for as long as it holds: a field is sent when it changes and holds while its provider is
+ * there; where the car repeats it unchanged (its counter aside), it is over when that stops for 3 s.
+ */
+class Limiter {
+    constructor() { this.gone(); }
+    gone() { this.at = null; this.v = null; this.text = ''; this.same = 0; this.repeats = false; }
+    feed(value, now) {
+        const text = bare(value), gap = this.at === null ? -1 : now - this.at;
+        if (!(gap >= 0 && gap < CYCLE.minGapMs)) this.same = gap >= 0 && gap <= CYCLE.maxGapMs && text === this.text ? this.same + 1 : 0;
+        if (this.same >= CYCLE.times) this.repeats = true;
+        this.at = now; this.text = text; this.v = limiter(value);
+    }
+    read(now, up) {
+        const none = (why) => ({ known: false, state: 0, assist: false, warn: false, why });
+        if (up !== true) return none('no source for it on this car so far');
+        if (this.at === null) return none('the car has sent no state yet');
+        if (now < this.at || (this.repeats && now - this.at > CYCLE.staleMs)) return none('the last state is too old');
+        return this.v;
+    }
 }
 
 class Sign {
@@ -137,4 +185,4 @@ class Sign {
 /** While BMW asks for its speed warning its sign flashes: whether M Track's is in the dark part of that now. */
 function flashOff(warn, now) { return warn === 2 ? now % 500 >= 300 : warn === 1 ? now % 1000 >= 700 : false; }
 
-module.exports = { Sign, display, recognition, scaleOf, flashOff };
+module.exports = { Sign, Limiter, display, recognition, limiter, scaleOf, flashOff, bare };

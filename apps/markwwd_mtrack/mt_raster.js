@@ -5,7 +5,7 @@
  * under 100 ms. Node 8, no dependencies.
  *
  *   const s = new Sheet(w, h, ox, oy);    a sheet covering panel px (ox, oy) .. (ox + w, oy + h)
- *   s.text(face, str, x, baseline, capPx, { align, spacing, expand })     panel coordinates
+ *   s.text(face, str, x, baseline, capPx, { align, spacing, expand, fit })     panel coordinates; fit: this wide
  *   s.line(x0, y0, x1, y1, width), s.disc(cx, cy, r), s.ring(cx, cy, r, width), s.poly(points, width)
  *   s.data                                 Buffer of w * h coverage bytes (0..255)
  */
@@ -80,8 +80,9 @@ class Sheet {
     /** Text from a distance-field face, capitals capPx tall, on the baseline; returns its width. */
     text(face, str, x, baseline, capPx, opts) {
         opts = opts || {};
-        const k = capPx / face.capHeight, sp = opts.spacing || 0;
-        const w = F.width(face, str, capPx, sp);
+        const k = capPx / face.capHeight, natural = F.width(face, str, capPx, opts.spacing || 0);
+        // fit: drawn narrower (or wider) to be that many px wide
+        const sx = opts.fit ? opts.fit / natural : 1, kx = k * sx, sp = (opts.spacing || 0) * sx, w = natural * sx;
         let pen = opts.align === 'center' ? x - w / 2 : opts.align === 'right' ? x - w : x;
         const px = face.pixels(), AW = face.w, AH = face.h, top = baseline - face.ascent * k;
         const aa = 0.5 / (face.sdf * 2 * k) * 1.6;     // about one screen pixel of edge, in field units
@@ -93,11 +94,11 @@ class Sheet {
             if (!g) continue;
             const gx = g[0], gy = g[1], gw = g[2], gh = g[3];
             if (gw && gh) {
-                const dx0 = pen + g[4] * k, dy0 = top + g[5] * k, dw = gw * k, dh = gh * k;
+                const dx0 = pen + g[4] * kx, dy0 = top + g[5] * k, dw = gw * kx, dh = gh * k;
                 const b = this._box(dx0, dy0, dx0 + dw, dy0 + dh);
                 for (let y = b[1]; y <= b[3]; y++) for (let xx = b[0]; xx <= b[2]; xx++) {
                     // the pixel's centre in atlas px, sampled bilinear
-                    const ux = gx + ((xx + 0.5 + this.ox) - dx0) / k - 0.5, uy = gy + ((y + 0.5 + this.oy) - dy0) / k - 0.5;
+                    const ux = gx + ((xx + 0.5 + this.ox) - dx0) / kx - 0.5, uy = gy + ((y + 0.5 + this.oy) - dy0) / k - 0.5;
                     if (ux < gx - 0.5 || uy < gy - 0.5 || ux > gx + gw - 0.5 || uy > gy + gh - 0.5) continue;
                     const ix = Math.max(0, Math.min(AW - 2, Math.floor(ux))), iy = Math.max(0, Math.min(AH - 2, Math.floor(uy)));
                     const fx = clamp01(ux - ix), fy = clamp01(uy - iy), i0 = iy * AW + ix;
@@ -106,7 +107,7 @@ class Sheet {
                     this.plot(xx, y, t * t * (3 - 2 * t));
                 }
             }
-            pen += g[6] * k + sp + (n + 1 < cs.length ? (face.kern[cs[n] + ',' + cs[n + 1]] || 0) * k : 0);
+            pen += g[6] * kx + sp + (n + 1 < cs.length ? (face.kern[cs[n] + ',' + cs[n + 1]] || 0) * kx : 0);
         }
         return w;
     }

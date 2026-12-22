@@ -3,9 +3,9 @@
  * mt_probe.js - which of this car's signals could carry the recognized speed limit and the limiter's state. Node 8.
  *
  * BMW's own cluster draws the speed-limit sign and LIM ASSIST where its own layout has them; M Track can only leave
- * windows there. To draw them where the M cluster has them (at the foot of the left wing), M Track needs the values
- * from the car: this finds and reads the signals that may carry them, for Diagnostics > Car signals, and hands the two
- * that say what BMW's display shows to mt_sign.js.
+ * windows there. To draw them at its own places (the sign at the foot of the left wing, LIM ASSIST beside the tyre
+ * pressures), M Track needs the values from the car: this finds and reads the signals that may carry them, for
+ * Diagnostics > Car signals, and hands the ones that say what BMW's display shows to mt_sign.js.
  *
  * Read-only. find() reads one file. Live subscribes (in the background, a while after the app's start) to the signals
  * the build found on this head unit (mt_probe_targets.js): getters and notifications, never a setter or a method.
@@ -14,10 +14,10 @@
  *                 first; via: found by what is in its type, not by its name: the member that says it)
  *   grouped(res, width) -> lines: each interface's full name, then its members
  *   new Live({ signals, targets, log }): start() / stop() / lines(width) -> each signal's latest value as it came,
- *                 limit(now) -> the limit M Track may draw, providers(width) -> which of them this car has
+ *                 limit(now) -> the limit M Track may draw, limiter(now) -> the limiter's state, providers(width) -> which of them this car has
  */
 const fs = require('fs');
-const { Sign } = require('./mt_sign');
+const { Sign, Limiter, bare } = require('./mt_sign');
 
 const CATALOG = process.env.MTRACK_SOMEIP_CATALOG || '/etc/oap/someip/someip-interfaces.json';
 /** Names that say it outright, then names that may. */
@@ -197,7 +197,7 @@ function schemaOf(def, datatypes) {
     return Object.keys(rest).length ? rest : null;
 }
 // The signals most likely to say what BMW's display shows, first; what only shares a word (settings, map data, charging).
-const RANK = ['displaySpeedLimitAndNoPassingRestriction', 'TrafficSignDisplayControl', 'FASuS', 'CCP', 'TrafficSignRecognition', 'SignRecognitionFrontCamera', 'SignRecognitionFrontCameraLegacy'];
+const RANK = ['displaySpeedLimitAndNoPassingRestriction', 'displayDriverAssistanceLongitudinal', 'TrafficSignDisplayControl', 'FASuS', 'CCP', 'TrafficSignRecognition', 'SignRecognitionFrontCamera', 'SignRecognitionFrontCameraLegacy'];
 const ASIDE = /^setting|NavGraph|Ncap|Tpeg|resourceHandle|Gantry|Charging|SmartAccess|signboard/i;
 const rankOf = (iface, name) => { const k = RANK.indexOf(name), i = RANK.indexOf(iface.split('.').pop()); return k >= 0 ? k : i >= 0 ? i : RANK.length; };
 /**
@@ -217,7 +217,7 @@ function types(res, width, loadConfig) {
     hits.sort((a, b) => a.r - b.r || a.i - b.i);
     let iface = null;
     hits.forEach((x) => {
-        const h = x.h, key = x.r <= 1;                       // BMW's own display of the sign: every name of its values
+        const h = x.h, key = x.r <= 2;                       // BMW's own display of the sign: every name of its values
         if (h.iface !== iface) { iface = h.iface; out.push((h.strong ? '> ' : '  ') + iface); }
         if (h.via) { out.push(('    ' + h.name + (h.kind === 'field' ? (h.access ? ' (' + h.access + ')' : '') : ' [event]') + ': has ' + h.via).slice(0, width)); return; }
         const sch = ownSchema(h) || schemaOf(h.def, res.datatypes), max = key ? 400 : 24;
@@ -241,6 +241,8 @@ function show(v) {
 
 /** The signals M Track's own sign is read from (mt_sign.js): the interface's last name, the signal. */
 const SIGN = { display: ['TrafficSignDisplayControl', 'displaySpeedLimitAndNoPassingRestriction'], recognition: ['TrafficSignRecognition', 'TrafficSignRecognition'] };
+/** The signal M Track's LIM ASSIST is read from. */
+const LIMITER = ['TrafficSignDisplayControl', 'displayDriverAssistanceLongitudinal'];
 /** A signal's values a second above which its interface is closed again, unless it is one the sign may come from (RANK). */
 const BUSY = 12;
 
@@ -263,7 +265,7 @@ class Live {
         this.saved = {}; this.dirty = false; this.saveTimer = null; this.lookTimer = null; this.lookAt = 0;
         this.up = {};                              // iface -> when its provider was first seen there
         this.scale = null;                         // how displaySpeedLimit counts, once a sign told (mt_sign.js)
-        this.byIface = {}; this.signSub = {};
+        this.byIface = {}; this.signSub = {}; this.limSub = null; this.lim = new Limiter();
         this.saving = 0; this.saveId = 0;          // saves under way; the newest one
         if (this.file) {
             try {
@@ -276,6 +278,7 @@ class Live {
         this.sign = new Sign({ scale: this.scale });
         this.targets.forEach((t) => {
             Object.keys(SIGN).forEach((k) => { if (t.iface.split('.').pop() === SIGN[k][0]) this.signSub[k] = t.iface; });
+            if (t.iface.split('.').pop() === LIMITER[0] && t.fields && LIMITER[1] in t.fields) this.limSub = t.iface;
             Object.keys(t.fields || {}).forEach((name) => this.rows.push(this._row(t.iface, name, 'field')));
             (t.events || []).forEach((name) => this.rows.push(this._row(t.iface, name, 'event')));
         });
@@ -289,6 +292,7 @@ class Live {
     _got(r, v) {
         r.n++; r.value = v;
         Object.keys(SIGN).forEach((k) => { if (r.name === SIGN[k][1] && r.iface === this.signSub[k]) this.sign.feed(k, v, this.now()); });
+        if (r.name === LIMITER[1] && r.iface === this.limSub) this.lim.feed(v, this.now());
         const t = Date.now();
         if (t - r.seen < this.lookMs && t >= r.seen) { r.pending = true; return; }
         r.seen = t; r.pending = false;
@@ -296,7 +300,10 @@ class Live {
     }
     _settle() { this.rows.forEach((r) => { if (r.pending) { r.pending = false; this._note(r, r.value); } }); }
     _note(r, v) {
-        const text = show(v).slice(0, 700);
+        // (without the counter and checksum some messages carry: those alone are no change)
+        let text = bare(v);
+        try { text = show(JSON.parse(text)); } catch (e) { /* as it is */ }
+        text = text.slice(0, 700);
         if (text === r.last) return;
         r.last = text;
         const sp = this.speed();
@@ -342,11 +349,18 @@ class Live {
         const up = {};
         Object.keys(SIGN).forEach((k) => {
             up[k] = !!this.signSub[k] && this._there(this.signSub[k]);
-            if (!up[k]) this.sign.gone(k);                   // back again: only what it sends then counts
+            if (!up[k] && this.byIface[this.signSub[k]]) this.sign.gone(k);   // back again: only what it sends then counts
         });
         const r = this.sign.read(now, up);
         if (this.sign.scale !== this.scale) { this.scale = this.sign.scale; this.dirty = true; this._saveSoon(); if (this.log) this.log.info('displaySpeedLimit counts in ' + this.scale); }
         return r;
+    }
+    /** The limiter's state now: { known, state: 0 off | 1 standby | 2 active, assist, warn, why } (mt_sign.js). */
+    limiter(now) {
+        if (!this.running) return { known: false, state: 0, assist: false, warn: false, why: 'the car\'s signals are not read yet' };
+        const up = !!this.limSub && this._there(this.limSub);
+        if (!up && this.byIface[this.limSub]) this.lim.gone();
+        return this.lim.read(now, up);
     }
     /** Whether an interface's provider is there now (one that sends values is, whatever the binding says). */
     _there(iface) { const s = this.byIface[iface]; return !!(s && !s.error && (s.available || !s.told && this.rows.some((r) => r.iface === iface && r.n > 0))); }
@@ -387,6 +401,7 @@ class Live {
         this.rows.forEach((r) => { r.n = 0; r.value = undefined; r.error = ''; });
         const row = (iface, name) => this.rows.filter((r) => r.iface === iface && r.name === name)[0];
         this.sign = new Sign({ scale: this.scale });
+        this.lim = new Limiter();
         this.byIface = {};
         this.lookAt = Date.now();
         this.lookTimer = setInterval(() => this._look(), 2000);
@@ -433,7 +448,7 @@ class Live {
         this._ranked().forEach((r) => {
             const head = r.iface.split('.').slice(-1)[0] + '.' + r.name + (r.kind === 'event' ? ' [event]' : '') + '  x' + r.n + '  ';
             const s = this.byIface[r.iface], none = !s ? '(not asked yet)' : this._there(r.iface) ? '(there, nothing sent yet)' : this.up[r.iface] ? '(its provider is away now)' : '(not on this car so far)';
-            wrap(head + (r.error ? '(' + r.error + ')' : r.value === undefined ? none : show(r.value)), width, '      ').slice(0, r.name === RANK[0] ? 8 : 3).forEach((l) => out.push(l));
+            wrap(head + (r.error ? '(' + r.error + ')' : r.value === undefined ? none : show(r.value)), width, '      ').slice(0, r.name === RANK[0] || r.name === RANK[1] ? 8 : 3).forEach((l) => out.push(l));
         });
         return out;
     }
@@ -445,7 +460,7 @@ class Live {
             if (!r.hist.length) return;
             out.push('> ' + r.iface.split('.').slice(-1)[0] + '.' + r.name + (r.kind === 'event' ? ' [event]' : ''));
             r.hist.forEach((h) => {
-                wrap('  ' + h.at + '  ' + (h.sp === null ? '  -' : (h.sp < 10 ? '  ' : h.sp < 100 ? ' ' : '') + h.sp) + ' km/h  ' + h.text, width, '                      ').slice(0, r.name === RANK[0] ? 6 : 2).forEach((l) => out.push(l));
+                wrap('  ' + h.at + '  ' + (h.sp === null ? '  -' : (h.sp < 10 ? '  ' : h.sp < 100 ? ' ' : '') + h.sp) + ' km/h  ' + h.text, width, '                      ').slice(0, r.name === RANK[0] || r.name === RANK[1] ? 6 : 2).forEach((l) => out.push(l));
             });
         });
         return out;

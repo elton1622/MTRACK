@@ -290,9 +290,12 @@
         // BMW's speedometer face with its LIM ASSIST symbol (x 307-361, y 365-412 on the G21), its bottom line (y about
         // 645, to a hook at x 751) and the recognized speed-limit sign over that line (ring x 489-582, y 575-665)
         ctx.fillStyle = '#35302f'; ctx.fillRect(230, 300, 230, 170);
-        ctx.fillStyle = '#c9ccd2'; ctx.font = '700 17px sans-serif'; ctx.textAlign = 'center';
-        ctx.fillText('LIM', 343, 386); ctx.fillText('ASSIST', 334, 408);
-        ctx.strokeStyle = '#c9ccd2'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(322, 378, 11, Math.PI * 0.75, Math.PI * 1.9); ctx.stroke();
+        if (!car || car.lim !== 0) {
+            ctx.fillStyle = ctx.strokeStyle = car && car.lim === 2 ? '#3ddc4a' : '#c9ccd2'; ctx.font = '700 17px sans-serif'; ctx.textAlign = 'center';
+            ctx.fillText('LIM', 343, 386);
+            if (!car || car.limAssist !== false) ctx.fillText('ASSIST', 334, 408);
+            ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(322, 378, 11, Math.PI * 0.75, Math.PI * 1.9); ctx.stroke();
+        }
         // the map area (slot 0x100), drawn by BMW
         ctx.fillStyle = '#0c1a2c'; ctx.fillRect(700, 170, 520, 360);
         ctx.fillStyle = '#284a6e'; ctx.font = '22px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('BMW map / assist view', 960, 360);

@@ -238,6 +238,39 @@ module.exports = {
         assert.strictEqual(s.read(t - 5, up).limit, 0, 'a clock that went back');
         assert.deepStrictEqual([0, 1, 2].map((w) => [100, 350, 800].map((x) => flashOff(w, x))), [[false, false, false], [false, false, true], [false, true, true]]);
     },
+    'the limiter\'s state: off, standby and active as the G21\'s list names them, never guessed, over when it stops'() {
+        const { Limiter, limiter, bare } = require(A + 'mt_sign');
+        const val = (more, sld) => Object.assign({ length: 12, counter: 3, dataID: 7, cRC: 99, invalidFlag: 0, activeFuncLongitudinal: 'KEINE_LAENGSDYNAMIKFUNKTION_AKTIV',
+            dispSLD: Object.assign({ dispLIMStatus: 'LIM_WARNING_OFF', dispSLDStatus: 'SLD_STANDBY' }, sld || {}), valueRequestedSpeed: 80, StatusSLA: 'SLA_AKTIV_MANUELL' }, more || {});
+        const says = (v) => { const r = limiter(v); return [r.known, r.state, r.assist, r.warn]; };
+        assert.deepStrictEqual(says(val()), [true, 1, true, false]);
+        assert.deepStrictEqual(says(val({}, { dispSLDStatus: 'SLD_ACTIVE', dispLIMStatus: 'LIM_WARNING' })), [true, 2, true, true]);
+        assert.deepStrictEqual(says(val({ StatusSLA: 'SLA_NICHT_AKTIV' }, { dispSLDStatus: 'SLD_OFF' })), [true, 0, false, false]);
+        // numbers as well as names, and one level down (an event's outputs)
+        assert.deepStrictEqual(says({ out: val({ StatusSLA: 2 }, { dispSLDStatus: 2, dispLIMStatus: 0 }) }), [true, 2, true, false]);
+        // anything else is not known, and says why
+        [val({ invalidFlag: 1 }), val({}, { dispSLDStatus: 'SLD_NEW' }), val({}, { dispSLDStatus: 3 }), { dispSLD: null }, null, 5, 'x', {}].forEach((v) => {
+            assert.deepStrictEqual(says(v), [false, 0, false, false]);
+            assert.ok(limiter(v).why);
+        });
+        // held while its provider is there, when it is sent only on a change
+        let l = new Limiter();
+        assert.strictEqual(l.read(0, true).known, false, 'nothing sent yet');
+        l.feed(val(), 1000);
+        assert.strictEqual(l.read(1000 + 3600e3, true).state, 1);
+        assert.strictEqual(l.read(1001, false).known, false, 'its provider away');
+        assert.strictEqual(l.read(999, true).known, false, 'a clock that jumped back');
+        // sent again and again (only the counter and checksum differ): over 3 s after that stops
+        l = new Limiter();
+        for (let k = 0; k <= 10; k++) l.feed(val({ counter: k, cRC: 1000 - k }), k * 200);
+        assert.strictEqual(l.read(2000 + 2900, true).known, true);
+        assert.strictEqual(l.read(2000 + 3100, true).known, false);
+        l.feed(val(), 9000); assert.strictEqual(l.read(9001, true).known, true, 'and there again');
+        l.gone(); assert.strictEqual(l.read(9002, true).known, false);
+        assert.strictEqual(bare(val({ counter: 1, cRC: 5 })), bare(val({ counter: 2, cRC: 6 })));
+        assert.notStrictEqual(bare(val()), bare(val({ valueRequestedSpeed: 90 })));
+        assert.strictEqual(bare(undefined), 'undefined');
+    },
     'the car-signal types: resolved from the unit\'s list as it is (by reference), BMW\'s sign first, settings left out'() {
         const P = require(A + 'mt_probe'), fs = require('fs'), os = require('os'), path = require('path');
         // the app's own interface config's form

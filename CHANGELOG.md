@@ -1,5 +1,25 @@
 # Changelog
 
+## M Track 0.4.2 (2026-12-22)
+
+From photos of 0.4.1 and of BMW's own cluster on the G21.
+
+- **The fuel and temperature dials are drawn like BMW's own.** They were bulky: a rail, an outer hairline, a dark
+  channel and a heavy foot. Now, traced from two photos of the G21's display (to 1 px): one slim white line with the
+  notch at the half mark, the ends coloured in the same stroke (red at empty; blue at cold and red at hot), thin ends
+  fading out past the corners, short free ticks, a slim orange-red needle and a grey fill with one light edge and two
+  separators. "1/2" is a fraction, `DIESEL` stands under the pump, and the temperature dial has no figures and says
+  `COLD` while the oil is under 70 °C. It still shows the oil's temperature (from 53 to 152 °C); the figure itself is in
+  the drive overview.
+- **LIM ASSIST left of the tyre pressures.** M Track's own symbol, level with the tyre block's cross: white in standby,
+  green while it limits, `LIM` alone without Speed Limit Assist, gone when it is off. The state comes from the car's
+  `displayDriverAssistanceLongitudinal`; no value of it has been seen on the G21 yet, so what each means is taken from
+  its names. While the car does not say it, nothing is drawn, and *BMW's own LIM ASSIST* opens the window onto BMW's
+  symbol as before. *Appearance → LIM ASSIST* turns it off.
+- *Diagnostics → Car signals* says what LIM ASSIST shows and why. The history leaves out the counter and checksum some
+  signals carry, so it keeps real changes only.
+- A sign or limiter state that arrives while its signal is still being subscribed is kept.
+
 ## M Track 0.4.1 (2026-12-22)
 
 - **The speed-limit sign no longer stays off after the head unit was switched off at the wrong moment.** The app marks

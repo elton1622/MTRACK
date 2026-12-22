@@ -377,6 +377,16 @@ class Engine extends EventEmitter {
         const r = this.probe ? this.probe.limit(now) : null;
         return r && r.limit ? { limit: r.limit, off: flashOff(r.warn, now) } : null;
     }
+    /**
+     * LIM ASSIST as M Track draws it itself: { state: 0 off | 1 standby | 2 active, assist, off: in the dark part of the
+     * limiter's warning flash }, or null when the car does not say (or the setting leaves it out). The demo has samples.
+     */
+    _lim(now) {
+        if (this.get('limSymbol') === false) return null;
+        if (this.demo) return { state: 1 + Math.floor(Math.max(0, now - this.demo.start) / 6000) % 2, assist: true, off: false };
+        const r = this.probe ? this.probe.limiter(now) : null;
+        return r && r.known ? { state: r.state, assist: r.assist, off: r.warn && flashOff(1, now) } : null;
+    }
 
     _bcClick() {
         const mode = this.get('bcMode') || 'mtrack', now = this.now();
@@ -540,7 +550,7 @@ class Engine extends EventEmitter {
         return V.build({
             t, sc, cold, rpm: rpmShown, shift, mode: this.demo ? (t.mode || 'sport') : s.mode,
             bc: { page: this.pages.current(), index: this.pages.index(), count: this.pages.count() },
-            demo: !!this.demo, night, get: this.get, message: this._message(now), sign: this._limit(now),
+            demo: !!this.demo, night, get: this.get, message: this._message(now), sign: this._limit(now), lim: this._lim(now),
         });
     }
 
@@ -608,7 +618,7 @@ class Engine extends EventEmitter {
         const shift = this.prevLights.update(t.rpm, sc, cold, now, this.get('shiftFlash') !== false);
         const mode = this.demo ? (t.mode || 'sport') : t.mode;
         const view = V.build({ t, sc, cold, rpm: t.rpm, shift, mode, bc: { page: this.pages.current(), index: this.pages.index(), count: this.pages.count() },
-            demo: !!this.demo, night: false, get: this.get, message: this._message(now), sign: this._limit(now) });
+            demo: !!this.demo, night: false, get: this.get, message: this._message(now), sign: this._limit(now), lim: this._lim(now) });
         return { view, t, sc, cold, rpm: t.rpm, shift, mode, get: this.get, speedText: require('./mt_format').speed(t.speed, this.get('speedCal')) };
     }
 
@@ -632,7 +642,7 @@ class Engine extends EventEmitter {
             bc: { mode: this.get('bcMode'), page: this.pages.current(), clicks: this.bc.clicks, source: this.bc.lastSource,
                 available: this.bc.available(), lastAt: this.lastBc || null, peekLeft: this.peek.left(now) },
             errors: this.guard.count(), tripped: this.guard.tripped(), killed: this.killed, killPath: this.killPath,
-            msgRate: Math.round(rate), engine: this.tele.get('engine'), sign: this._limit(now),
+            msgRate: Math.round(rate), engine: this.tele.get('engine'), sign: this._limit(now), lim: this._lim(now),
         };
     }
     _status(now, s) {

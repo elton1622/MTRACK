@@ -74,19 +74,7 @@ The photo's centre column sits about 8 px right of the brackets' axis; M Track c
 - **Odometer and BC** (right): label at x 1396 and the value after it on baseline 294, a hairline at y 312 from
   x 1393 to 1698 with a separate bright end; the BC page's two title lines at x 1465 (baselines 356, 396); two rows
   with a short label at x 1465, the value at x 1520 (24 px figures) and the unit after it, baselines 450 and 501.
-- **Fuel and engine oil temperature** follow the [G80 M3 Competition photograph](https://hips.hearstapps.com/hmg-prod/images/p90415055-lowres-the-new-bmw-m3-compe-1665675219.jpg),
-  with a second view from [Mirror Media](https://v3-statics.mirrormedia.mg/images/20211104095714-6a32533dad107b1488eb20f593ff2c1c-w1600.jpg)
-  and a [G82 M4 comparison](https://www.mad4wheels.com/img/free-car-images/mobile/18747/bmw-m4-g82-competition-uk-version-2021-623938.jpg).
-  The lower scale flattens into a short coloured line. The narrow upper bend ends in a hook.
-  Both needles follow the same nine-point path, mirrored across the cluster. In the left frame the
-  needle starts at (247, 627), crosses (161, 574) at half scale and reaches (151, 465) at full scale.
-  These coordinates are estimates from photos. The fuel scale reads 0 to 1 tank and the
-  oil-can symbol identifies the 50–150 °C engine oil scale. The app leaves a needle hidden if its signal
-  is missing. The pump turns amber in reserve.
-  Each gauge uses a 240 × 464 R8 texture. The top half stores the numbers, symbols and scale markings.
-  The bottom half stores the silver fill. The shader reveals the fill up to the live pointer and dims it
-  beneath the numbers. The visible layer measures 240 × 232 pixels (placed at 264 × 255, see 0.2.0). The oil
-  dial's fill is blue below 70 °C, amber from 130 °C and red from 140 °C (`GAUGE.oil`).
+- **Fuel and engine oil temperature**: the G21's own dials, see "The dials as on the G21" below.
 - **Bottom row:** a pump symbol and the range from x 283, the clock from x 429, the outside temperature from x
   1490 (the photo: 1470, moved right so BMW's gear letter at x 1380-1460 stays clear), baseline 704.
 
@@ -111,19 +99,12 @@ under the panel shows there, the way the bottom row's gear letter does. Nothing 
 test checks it). The test pattern outlines it in cyan where it is; *Appearance → Badge window position* moves it (its
 defaults are the measured place), *The car's own badge* closes it (black).
 
-## The wings and the dials' feet (0.1.2)
+## The wings (0.1.2)
 
-Two details corrected against the 2021 M3 TRACK photograph:
-
-- **Wings.** On BMW's cluster the drive overview's level bars end just inside the right wing's contour. M Track's ran
-  a few pixels past it. The overview now starts at x 1462 (`PANELS.setup`) and the wings' outer contour is 10 px
-  further out (`WING.edge` 169), so the nearest bar corner is 10 px inside (`mt_geom.wingDistance`, which is the
-  background shader's own formula; a test holds the margin).
-- **Feet.** Past the white rail BMW's dial continues as a thin coloured line (red on the fuel dial, blue on the oil
-  dial), rises through the end face of a bar (an inverted V) and runs up and away as that bar: a bright top edge
-  over a dimmer body, fading out. M Track drew a stepped line and a blurred streak beside it. It now draws the bar
-  itself (`GAUGE.foot`, `mt_sheets.gaugeFoot`): 48 px long, 10.5 px deep, slope -0.33, crisp on every side, with the
-  outer hairline under it left white.
+On BMW's cluster the drive overview's level bars end just inside the right wing's contour (the 2021 M3 TRACK
+photograph). M Track's ran a few pixels past it. The overview now starts at x 1462 (`PANELS.setup`) and the wings' outer
+contour is 10 px further out (`WING.edge` 169), so the nearest bar corner is 10 px inside (`mt_geom.wingDistance`, which
+is the background shader's own formula; a test holds the margin).
 
 ## BMW's Auto Hold and parking brake (0.1.4)
 
@@ -152,19 +133,14 @@ M Track's layout, outside the right wing; a test keeps every M Track layer off i
 - **Gear letter.** `statusGearboxDrive.statusActualStageDrive` is the selector (P R N D, what BMW's strip shows);
   `DataPowerTrain2.statusGearSelectionDrive` the engaged gear, which reads N while the gearbox idles at a stop in D.
 
-## The dials' edge line, the sign, a long name (0.3.1)
+## The sign, a long name (0.3.1)
 
-- **Dials.** BMW's fill has a bright edge line and stands off the scale: outer hairline, white rail with its ticks, a
-  dark channel, then the fill's white edge, with faint separators across the fill at the quarters (reference photo of
-  the M cluster, full tank: channel about 15 px rail to edge line at this size). `GAUGE.track` (the fill's edge and the
-  needle's root) now runs an even 14 to 16 px inside the rail, the sheet draws the edge line at full level (`rim`) over
-  a body kept at or under `body`, and the shader paints what is above the body's level white.
 - **The speed-limit sign.** Two photos of the G21's own display, fitted to the badge, AUTO H, the (P) and the gear
   letter (4 px; BMW's layout comes out mirror-symmetric to 3 px), put the sign's ring at x 489-582, y 575-665, SET left
   of it (x 438-499, y 597-643) and LIM ASSIST at x 307-361, y 365-412. Cockpit+ measured the sign at x 495-580 on a
   G30. `CAR.signWindow` is a round window there (r 46): 4 px clear of the left bracket's outer contour, touching the
   wing's bottom edge. SET has no window: BMW's needle and its "km/h" sit in that place most of the time.
-- **Where the M cluster has them.** BMW's M layout shows the sign and the LIMIT symbol at the foot of the left wing.
+- **Where the M cluster has them.** BMW's M layout shows the sign and a LIMIT symbol at the foot of the left wing.
   On a G21 the KOMBI draws them at its own layout's places, under the panel, and a window cannot move them. Drawing
   them at the M place needs the values from the car (`mt_probe.js` lists the candidates on the car).
 - **A long name.** The wing bows inward above and below its middle, so the overview's top line has the least room
@@ -227,6 +203,43 @@ The KOMBI draws its own sign under the panel at BMW's place (`CAR.signWindow`) a
 Track's sign needs the limit as a number, and shows only when it has one (`build({ sign })`; BMW's window is then
 closed). `mt_sign.js` reads it from the car's own signals as the G21 defines them (docs/RESEARCH.md) and says why when
 it does not; Diagnostics → Car signals shows that on its first line.
+
+## The dials as on the G21 (0.4.2)
+
+Traced from two photos of the G21's own display (its Sport view), each mapped onto the panel by its printed elements
+(within 4 px); the curves fitted to the line within 1 px. BMW's dials are as large as M Track's and stand 62 px further
+out, so the shape is taken over at M Track's place (`GAUGE`, left dial's design coordinates; the right one is its
+mirror).
+
+| BMW draws | Here |
+|---|---|
+| one white line of an even stroke, about 5 px on the panel | `line`: cubic segments above and below the half mark, 4.3 px (4.7 placed) |
+| at the half, the line steps inwards and back: a Z with a sharp point | `notch` |
+| past its corners the line runs on inwards, thinner, fading out | `returns` |
+| the ends in colour, in the same stroke, a hair's gap before them: red at empty; blue at cold, red at hot | `ends`: the oil's meet the white at 70 and 130 °C, to a few degrees |
+| short ticks that do not touch the line, covered by the fill | `ticks` |
+| a slim orange-red needle from just inside the line, square at its root, fading toward its tip | `pointer`: 7.4 to 5.4 px, 80 px long |
+| under the needle a grey fill, fading inwards, with a light line along the scale and two dark separators | `fill`, `rim`, `sep` (at 1/8 and 1/4: they stay where they are at another level) |
+| a soft light inside the line between its ends | `glow` |
+| "0", a fraction one half and "1" in squarer, narrower figures; the pump with its arrow, `DIESEL` under it | `mt_sheets.figure`, `symbol`; the word follows the engine profile |
+| the temperature dial: no figures, a symbol, `COLD` while cold | the same with M Track's own oil can: M Track's dial shows the oil, BMW's the engine |
+
+The dials draw from a 240 × 464 R8 sheet: the upper half the print, the lower half the fill, which the shader shows on
+the needle's empty side. What BMW writes under a warm engine's symbol has not been seen on the G21, so nothing stands
+there from 70 °C.
+
+## LIM ASSIST (0.4.2)
+
+`PANELS.lim`: centre (190, 357) on the panel, level with the tyre block's cross, midway between the left wing's edge and
+the pressures; 62 × 56 px, BMW's symbol at 1.15 times its size, redrawn in strokes (`mt_sheets.limSheet`): a
+speedometer open at the lower right with its needle, LIM beside it, ASSIST under both. Its own layer, in one colour:
+white in standby, green while the limiter works, as BMW's manuals colour the assistants' symbols
+([X7, 2023](https://www.manualslib.com/manual/3088272/Bmw-X7-2023.html?page=218)); ASSIST only with Speed Limit Assist.
+
+The state is `displayDriverAssistanceLongitudinal` (docs/RESEARCH.md), read by `mt_sign.Limiter`: `dispSLDStatus` for
+off, standby and active, `StatusSLA` for ASSIST, `dispLIMStatus` for the warning, which flashes it. While M Track knows
+the state, BMW's own window in the tyre block (`CAR.limWindow`, setting `carLim`) stays closed; an invalid or unknown
+value, or a provider that is gone, leaves it to that window.
 
 ## Corrections (0.2.1)
 

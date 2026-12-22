@@ -8,7 +8,7 @@ car's signals this build asks for, so that BMW's app manager accepts the app:
     so whatever goes wrong here, the app asks for exactly that.
   - Candidates are app.json "signalsToTry" (signals not yet seen to install on a car) and the car's own speed-limit
     and limiter signals (found in the unit's interface list by name, and by what is in their types): M Track's own
-    speed-limit sign is read from two of them (mt_sign.js), Diagnostics > Car signals lists them all.
+    speed-limit sign and LIM ASSIST are read from three of them (mt_sign.js), Diagnostics > Car signals lists them all.
   - Each candidate is tried against BMW's own interface generator, the one the app manager runs at install (the
     kit's oapgen/gen.js loads it from the unit's firmware): the app's manifest with that candidate added must
     generate. What does is added to "signals"; what does not is left out and named in mt_probe_targets.js, so

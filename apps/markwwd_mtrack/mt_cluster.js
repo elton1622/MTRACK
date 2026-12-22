@@ -77,7 +77,7 @@ class ClusterOut extends EventEmitter {
         this.aliveAnim = 0;
         this.connectAt = 0;
         this.sheetKey = '';      // the scale the bracket sheets hold (a new connection's sheets are empty)
-        this.gaugeDone = false;
+        this.gaugeWord = null;      // the word on the fuel dial's sheet once the dials are sent
         this.textAnims = {};
         this.textArmAt = 0;
     }
@@ -190,7 +190,7 @@ class ClusterOut extends EventEmitter {
         });
         // the watchdog: one shared value every layer's u_alive follows; its own value 1
         this.alive = add('value:alive', cr.value({ target, type: 'float', v: 1 }));
-        const shaders = { background: SH.background(), bracket: SH.bracket(), centre: SH.centre(), shift: SH.shift(), gauge: SH.gauge() };
+        const shaders = { background: SH.background(), bracket: SH.bracket(), centre: SH.centre(), shift: SH.shift(), gauge: SH.gauge(), symbol: SH.symbol() };
         V.EFFECTS.forEach((e) => {
             // placed on the panel at e.place (the zoom); the shader keeps working in its design rect (u_rect)
             const r = e.rect, pl = e.place;
@@ -216,16 +216,21 @@ class ClusterOut extends EventEmitter {
     /** Draws and sends the static art for a scale. */
     sheets(scale, opts) {
         if (!this.cr) return;
-        const key = JSON.stringify([scale.max, scale.redline, opts && opts.numerals]);
+        const key = JSON.stringify([scale.max, scale.redline, opts && opts.numerals, scale.profile]);
         if (key === this.sheetKey) return;
         const t0 = Date.now();
         const l = S.bracketSheet(-1, scale, opts), r = S.bracketSheet(1, scale, opts);
         this.cr.pixels(this.refs['sheet:revL'], null, l.sheet.data);
         this.cr.pixels(this.refs['sheet:revR'], null, r.sheet.data);
-        if (!this.gaugeDone) {
-            this.cr.pixels(this.refs['sheet:fuel'], null, S.gaugeSheet('fuel').sheet.data);
-            this.cr.pixels(this.refs['sheet:oil'], null, S.gaugeSheet('oil').sheet.data);
-            this.gaugeDone = true;
+        // BMW prints the fuel under the pump; M Track knows it as the engine profile (the car's, or the setting)
+        const word = scale.profile === 'diesel' ? 'DIESEL' : '';
+        if (this.gaugeWord !== word) {
+            this.cr.pixels(this.refs['sheet:fuel'], null, S.gaugeSheet('fuel', { word }).sheet.data);
+            if (this.gaugeWord === null) {
+                this.cr.pixels(this.refs['sheet:oil'], null, S.gaugeSheet('oil').sheet.data);
+                this.cr.pixels(this.refs['sheet:lim'], null, S.limSheet().sheet.data);
+            }
+            this.gaugeWord = word;
         }
         this.sheetKey = key;     // only once sent: a draw that throws is tried again next time
         this.log.info('static art drawn in ' + (Date.now() - t0) + ' ms (max ' + scale.max + ', numerals ' + ((opts && opts.numerals) || 'both') + ')');
@@ -284,6 +289,7 @@ class ClusterOut extends EventEmitter {
         // which layers may show at all (shift lights off, BMW's strip)
         const en = Object.assign({}, this.enabled);
         en.shift = view.show.shift !== false;
+        en.lim = view.show.lim === true;
         en.centre = view.show.centre !== false;          // BMW's door picture has the middle
         V.STRIP_TEXTS.forEach((k) => { en[k] = view.show.strip !== false; });
         let changed = false;

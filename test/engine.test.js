@@ -432,6 +432,62 @@ module.exports = {
         } finally { live.stop(); }
         assert.deepStrictEqual(shows(), BMW, 'stopped');
     },
+    async 'M Track\'s own LIM ASSIST from the car\'s limiter signal: BMW\'s window only while the car does not say it'() {
+        const { Live } = require(A + 'mt_probe');
+        const TSD = 'de.bmw.dass.driverassistanceapplications.TrafficSignDisplayControl', FIELD = 'displayDriverAssistanceLongitudinal';
+        const r = rig({ carLim: true });
+        r.show(0, 'P');
+        const sub = { available: true, shutdown() {} };
+        let notify = null, early = null;
+        const live = r.eng.probe = new Live({ now: r.now, log: null, clock: () => 't', lookMs: 0, targets: [{ iface: TSD, instance: '1', fields: { [FIELD]: 's' }, events: [] }],
+            signals: { watch: (i, n, h) => { notify = h[FIELD]; if (early) notify(early); return Promise.resolve(sub); } } });
+        let count = 0;
+        const value = (state, sla, more) => Object.assign({ counter: ++count % 15, cRC: count * 7919, invalidFlag: 0, dispSLD: { dispLIMStatus: 'LIM_WARNING_OFF', dispSLDStatus: state }, StatusSLA: sla || 'SLA_AKTIV_MANUELL', valueRequestedSpeed: 80 }, more || {});
+        // [the symbol shows, ASSIST under it, BMW's own window is open]
+        const shows = () => { const v = r.eng.previewModel().view; return [v.show.lim, v.uniforms.lim.u_part[0], v.uniforms.bg.u_fade[0] >= 2]; };
+        const BMW = [false, 0, true];
+        assert.deepStrictEqual(shows(), BMW, 'not read yet');
+        // a state sent while the subscription is still being made is kept
+        early = value('SLD_STANDBY');
+        const started = live.start();
+        await Promise.resolve(); await Promise.resolve();
+        shows();
+        await started;
+        early = null;
+        try {
+            assert.deepStrictEqual(shows(), [true, 1, false], 'standby, sent while subscribing');
+            notify(value('SLD_ACTIVE')); assert.deepStrictEqual(shows(), [true, 1, false]);
+            assert.deepStrictEqual(r.eng.previewModel().view.uniforms.lim.u_col.slice(0, 3), C.PANELS.lim.active);
+            assert.deepStrictEqual(r.eng.status().lim, { state: 2, assist: true, off: false });
+            notify(value('SLD_ACTIVE', 'SLA_NICHT_AKTIV')); assert.deepStrictEqual(shows(), [true, 0, false], 'the plain limiter: LIM alone');
+            notify(value('SLD_OFF', 'SLA_NICHT_AKTIV')); assert.deepStrictEqual(shows(), [false, 0, false], 'off: neither');
+            notify(value('SLD_STANDBY', undefined, { invalidFlag: 1 })); assert.deepStrictEqual(shows(), BMW, 'invalid: not known');
+            notify(value('SLD_STANDBY'));
+            r.st.set('limSymbol', false); assert.deepStrictEqual(shows(), BMW, 'the setting leaves it to BMW');
+            r.st.set('limSymbol', true); assert.deepStrictEqual(shows(), [true, 1, false]);
+            // the limiter's warning flashes it, BMW's window closed all the while
+            notify(value('SLD_ACTIVE', undefined, { dispSLD: { dispLIMStatus: 'LIM_WARNING', dispSLDStatus: 'SLD_ACTIVE' } }));
+            const seen = {};
+            for (let k = 0; k < 20; k++) { r.go(100); seen[shows().join()] = true; }
+            assert.deepStrictEqual(Object.keys(seen).sort(), ['false,1,false', 'true,1,false']);
+            // the history keeps its changes, not every message's counter
+            const kept = () => live.rows[0].hist.length;
+            notify(value('SLD_STANDBY')); const n = kept();
+            for (let k = 0; k < 5; k++) notify(value('SLD_STANDBY'));
+            assert.strictEqual(kept(), n);
+            assert.ok(!/counter|cRC/.test(live.rows[0].hist[n - 1].text) && /SLD_STANDBY/.test(live.rows[0].hist[n - 1].text));
+            live._look();
+            sub.available = false; assert.deepStrictEqual(shows(), BMW, 'its provider went away');
+            sub.available = true; assert.deepStrictEqual(shows(), BMW, 'back: only a new value counts');
+            notify(value('SLD_STANDBY')); assert.deepStrictEqual(shows(), [true, 1, false]);
+        } finally { live.stop(); }
+        assert.deepStrictEqual(shows(), BMW, 'stopped');
+        // the demo has samples of both colours
+        r.run(300, 0, 'P');
+        assert.strictEqual(r.eng.startDemo(), '');
+        assert.deepStrictEqual(shows(), [true, 1, false]);
+        r.eng.stopDemo();
+    },
     'sample limits stay in the demo when the car sends none'() {
         const r = rig();
         r.show(0, 'P');

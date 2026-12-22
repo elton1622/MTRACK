@@ -45,7 +45,7 @@ module.exports = {
     },
     'view: every uniform it sets exists in its shader'() {
         const v = build(T0);
-        const src = { background: SH.background(), bracket: SH.bracket(), centre: SH.centre(), shift: SH.shift(), gauge: SH.gauge() };
+        const src = { background: SH.background(), bracket: SH.bracket(), centre: SH.centre(), shift: SH.shift(), gauge: SH.gauge(), symbol: SH.symbol() };
         V.EFFECTS.forEach((e) => Object.keys(v.uniforms[e.name]).forEach((u) => {
             assert.ok(new RegExp('uniform\\s+\\w+\\s+' + u + '\\b').test(src[e.shader]), e.name + ': ' + u + ' not in the ' + e.shader + ' shader');
         }));
@@ -343,9 +343,9 @@ module.exports = {
             const right = Geo.toPanel(zl, t.x + F.width(F[t.face], '2.6', t.cap, 0) / (t.align === 'center' ? 2 : 1), 0)[0];
             [top, bot].forEach((y) => assert.ok(outerAt(y, -1) - right >= 10, t.name + ' clear of the left bracket'));
         });
-        // the dials' feet stay above BMW's bottom row, drawn larger
-        const foot = Geo.toPanel(zl, C.GAUGE.foot.base[0], C.GAUGE.foot.base[1])[1];
-        assert.ok(foot <= C.CAR.stripY - 4, 'the dials\' feet at y ' + foot.toFixed(1));
+        // the dials' scales and the word under the symbols stay above BMW's bottom row, drawn larger
+        const dl = C.GAUGE.line.lower.concat([C.GAUGE.returns.bottom, C.GAUGE.symbol.word.fuel, C.GAUGE.symbol.word.oil]);
+        dl.forEach((p) => assert.ok(Geo.toPanel(zl, p[0], p[1])[1] <= C.CAR.stripY - 4, 'the dials at y ' + p[1]));
     },
     'wings: every level bar of the drive overview sits inside the right wing, clear of its edge'() {
         const SU = C.PANELS.setup;
@@ -364,23 +364,37 @@ module.exports = {
         ['fuel', 'oil'].forEach((k) => C.GAUGE.labels[k].forEach((l) => assert.ok(Geo.wingDistance(l[0] + l[2], l[1] - C.GAUGE.labelCap / 2) > 4, k + ' label outside the wing')));
         assert.ok(!/mod\(bx/.test(SH.background()), 'bars placed from their index, not mod()');
     },
-    'dials: the foot is a crisp bar from its end face, coloured, with no detached smear'() {
-        const Ft = C.GAUGE.foot, fuel = S.gaugeSheet('fuel'), oil = S.gaugeSheet('oil');
-        const at = (d, x, y) => d.sheet.data[(Math.round(y - 0.5) - d.rect.y) * d.rect.w + Math.round(x - 0.5) - d.rect.x];
-        const on = (t, across) => [Ft.apex[0] + t + 0.33 * across * 0.3, Ft.apex[1] + Ft.slope * t + across];
-        // the bright top edge near the face, the dimmer body under it, nothing above the edge or under the bar
-        let p = on(12, 1); assert.ok(at(fuel, p[0], p[1]) > 215, 'top edge ' + at(fuel, p[0], p[1]));
-        p = on(12, 6); assert.ok(at(fuel, p[0], p[1]) > 100 && at(fuel, p[0], p[1]) < 180, 'body ' + at(fuel, p[0], p[1]));
-        p = on(12, -4); assert.strictEqual(at(fuel, p[0], p[1]), 0, 'clean above the bar');
-        p = on(12, Ft.thick + 4); assert.strictEqual(at(fuel, p[0], p[1]), 0, 'clean under the bar');
-        // fading out toward the tip, gone past it
-        p = on(Ft.len * 0.8, 1); assert.ok(at(fuel, p[0], p[1]) > 10 && at(fuel, p[0], p[1]) < 140, 'fading ' + at(fuel, p[0], p[1]));
-        p = on(Ft.len + 6, 3); assert.strictEqual(at(fuel, p[0], p[1]), 0, 'gone past its tip');
-        // the oil dial's is its mirror image
-        for (let t = 4; t < Ft.len; t += 6) { p = on(t, 4); assert.strictEqual(at(oil, C.PANEL.w - p[0], p[1]), at(fuel, p[0], p[1])); }
-        // the coloured line runs level into the end face: no vertical jog in the foot's outline
-        C.GAUGE.bottom.forEach((q, i) => { if (i) assert.ok(Math.abs(q[0] - C.GAUGE.bottom[i - 1][0]) > 2, 'no vertical step at ' + q); });
-        assert.deepStrictEqual(C.GAUGE.bottom.slice(-2), [Ft.apex, Ft.base]);
+    'dials: one slim line of an even stroke, its ends coloured, as BMW draws them'() {
+        const Gc = C.GAUGE, sheets = { fuel: S.gaugeSheet('fuel', { word: 'DIESEL' }), oil: S.gaugeSheet('oil') };
+        const at = (d, x, y) => d.sheet.data[(Math.round(y - 0.5) - d.rect.y) * d.rect.w + Math.round(x - 0.5) - d.rect.x] / 255;
+        ['fuel', 'oil'].forEach((kind) => {
+            const L = S.gaugeLine(kind), X = (x) => Geo.mirrorX(x, kind === 'oil' ? 1 : -1);
+            L.white.concat([L.low], L.high ? [L.high] : []).forEach((l) => {
+                for (let i = 6; i + 6 < l.length; i += 8) {
+                    const a = l[i], e = l[i + 1], k = Math.hypot(e[0] - a[0], e[1] - a[1]), n = [-(e[1] - a[1]) / k, (e[0] - a[0]) / k];
+                    let wide = 0;
+                    for (let t = -7; t <= 7; t += 0.25) if (at(sheets[kind], X(a[0] + n[0] * t), a[1] + n[1] * t) > 0.5) wide += 0.25;
+                    assert.ok(wide >= 3.5 && wide <= 5.25, kind + ': the line ' + wide + ' px wide at ' + a);
+                }
+            });
+            // the coloured end starts right where the white stops, a hair's gap between them
+            const w = L.white[1][L.white[1].length - 1], c = L.low[0], gap = Math.hypot(w[0] - c[0], w[1] - c[1]);
+            assert.ok(Math.abs(gap - Gc.ends.gap) < 0.1 && Math.abs((w[0] + c[0]) / 2 - Gc.ends[kind].bottomX) < 0.5, kind + ': the gap ' + gap);
+        });
+        // BMW's fuel dial has a red end at empty only, its temperature dial blue at cold and red at hot
+        assert.strictEqual(S.gaugeLine('fuel').high, null);
+        const hot = S.gaugeLine('oil').high;
+        assert.ok(hot[hot.length - 1][1] < Gc.ends.oil.topY && S.gaugeLine('oil').white[0][0][1] > Gc.ends.oil.topY);
+        // past its lower corner the line runs back inwards, thinner and fading: nothing left at its end
+        const f0 = Gc.line.lower[Gc.line.lower.length - 1], e0 = Gc.returns.bottom;
+        const back = [0.1, 0.4, 0.7, 1.1].map((t) => at(sheets.fuel, f0[0] + (e0[0] - f0[0]) * t, f0[1] + (e0[1] - f0[1]) * t));
+        assert.ok(back[0] > 0.7 && back[0] > back[1] && back[1] > back[2] && back[2] > 0 && back[3] === 0, 'fading ' + back);
+        // the figures of the photos: 0, a half and 1 on the fuel dial, none on the temperature dial
+        assert.deepStrictEqual([Gc.numbers.fuel, Gc.numbers.oil, Gc.labels.oil], [['0', '1/2', '1'], [], []]);
+        // the fuel's name under the pump only when it is known; COLD is printed, and shown by the shader while cold
+        const ink = (d, kind) => { let n = 0; const w = Gc.symbol.word[kind], X = Geo.mirrorX(w[0], kind === 'oil' ? 1 : -1); for (let y = w[1] - 14; y < w[1]; y++) for (let x = X - 24; x < X + 24; x++) n += at(d, x + 0.5, y + 0.5) > 0.5 ? 1 : 0; return n; };
+        assert.ok(ink(sheets.fuel, 'fuel') > 150 && ink(sheets.oil, 'oil') > 100);
+        assert.strictEqual(ink(S.gaugeSheet('fuel', { word: '' }), 'fuel'), 0);
     },
     'view: BMW\'s Auto Hold and parking brake show through a window nothing of M Track\'s covers'() {
         const hw = C.CAR.holdWindow, pw = C.CAR.parkWindow, v = build(T0);
@@ -449,6 +463,46 @@ module.exports = {
             assert.ok(!overlap({ x: cx - w / 2, y: base - t.cap * z.k, w, h: t.cap * z.k }, { x: lm.x, y: lm.y, w: lm.w, h: lm.h }), n + ' clear of LIM ASSIST');
             assert.strictEqual(v.texts[n].x, t.x, n + ' at its place with the window closed');
         });
+    },
+    'view: M Track\'s own LIM ASSIST left of the tyre pressures, white in standby, green when active'() {
+        const L = C.PANELS.lim, r = S.limRect(), e = V.EFFECTS.filter((x) => x.name === 'lim')[0];
+        assert.deepStrictEqual(e.place, r, 'a panel place, not zoomed');
+        const on = (state, more, set) => build(T0, set, { lim: Object.assign({ state, assist: true, off: false }, more) });
+        assert.strictEqual(build(T0).show.lim, false, 'not known: not drawn');
+        assert.strictEqual(on(0).show.lim, false, 'off');
+        assert.deepStrictEqual([on(1).show.lim, on(1).uniforms.lim.u_col.slice(0, 3)], [true, L.standby]);
+        assert.deepStrictEqual([on(2).show.lim, on(2).uniforms.lim.u_col.slice(0, 3)], [true, L.active]);
+        assert.strictEqual(on(2, { off: true }).show.lim, false, 'the dark part of the limiter\'s warning flash');
+        // without Speed Limit Assist only LIM: the cut runs between the two words
+        assert.deepStrictEqual([on(1).uniforms.lim.u_part, on(1, { assist: false }).uniforms.lim.u_part], [[1], [0]]);
+        const sh = S.limSheet().sheet, cut = on(1).uniforms.lim.u_col[3] * L.h, row = (y) => { let n = 0; for (let x = 0; x < sh.w; x++) n += sh.data[y * sh.w + x]; return n; };
+        assert.ok(row(Math.round(cut)) < 300 && row(Math.round(cut) - 5) > 1000 && row(Math.round(cut) + 6) > 1000, 'the cut at ' + cut);
+        // BMW's window in the tyre block stays closed while M Track knows the state, open (when set) while it does not
+        [0, 1, 2].forEach((state) => assert.strictEqual(on(state, {}, { carLim: true }).uniforms.bg.u_fade[0], 1));
+        assert.strictEqual(build(T0, { carLim: true }).uniforms.bg.u_fade[0], 3);
+        // inside the wing and clear of every other text and layer, whatever the left block shows
+        const ink = { x: L.cx - L.size[0] / 2, y: L.cy - L.size[1] / 2, w: L.size[0], h: L.size[1] }, z = Geo.zoomOf('left');
+        [[0, 0], [1, 0], [0, 1], [1, 1]].forEach((c) => {
+            const p = Geo.toDesign(z, ink.x + ink.w * c[0], ink.y + ink.h * c[1]);
+            assert.ok(Geo.wingDistance(p[0], p[1]) < -8, 'corner ' + c + ' ' + (-Geo.wingDistance(p[0], p[1])).toFixed(1) + ' px inside the wing');
+        });
+        [undefined, 'engine'].forEach((block) => {
+            const v = on(1, {}, { leftBlock: block });
+            V.TEXTS.forEach((t) => {
+                const x = v.texts[t.name];
+                if (!x || !x.text) return;
+                const zt = Geo.zoomOf(t.zoom) || { k: 1 }, k = zt.k, w = F.width(F[t.face], x.text, t.cap, t.spacing) * k;
+                const at = Geo.toPanel(Geo.zoomOf(t.zoom), typeof x.x === 'number' ? x.x : t.x, t.baseline);
+                const box = { x: t.align === 'center' ? at[0] - w / 2 : t.align === 'right' ? at[0] - w : at[0], y: at[1] - t.cap * k, w, h: t.cap * k };
+                assert.ok(!overlap({ x: ink.x - 10, y: ink.y - 6, w: ink.w + 20, h: ink.h + 12 }, box), t.name + ' (' + x.text + ') beside LIM ASSIST');
+            });
+        });
+        // level with the tyre block's cross, midway between the wing's edge and the figures
+        assert.ok(Math.abs(Geo.toPanel(z, 0, C.PANELS.tyres.divider[2])[1] - L.cy) < 4, 'level with the cross');
+        const figures = Geo.toPanel(z, V.TEXT.pFL.x, 0)[0] - F.width(F.lbl, '2.6', V.TEXT.pFL.cap, 0) * z.k / 2;
+        let edge = 0;
+        for (let x = 60; x < 300; x++) { const p = Geo.toDesign(z, x, L.cy); if (Geo.wingDistance(p[0], p[1]) < 0) { edge = x; break; } }
+        assert.ok(Math.abs((edge + figures) / 2 - L.cx) < 6, 'midway between ' + edge + ' and ' + figures.toFixed(0));
     },
     'overview: a long name is drawn smaller so every line ends inside the wing'() {
         const M = require(A + 'mt_modes'), SU = C.PANELS.setup, OVERVIEW = { page: 'setup', index: 0, count: 5 };
@@ -552,14 +606,14 @@ module.exports = {
         });
     },
     'dials: the pointer follows the measured scale and mirrors at every reading'() {
-        const samples = [[247, 627], [194, 616], [161, 574], [136, 514], [154, 466]];
+        const samples = [[246.4, 632.6], [194.2, 619.1], [156.3, 572.1], [127.8, 507.9], [147.8, 460.0]];
         samples.forEach((p, i) => assert.deepStrictEqual(Geo.gaugePoint(i / 4, -1), p));
-        // the fill's edge runs an even channel inside the rail (BMW's dial: a dark band between the scale and the fill)
-        const rail = Geo.gaugeCurve(C.GAUGE.rail);
-        const toRail = (p) => Math.min.apply(null, rail.map((q) => Math.hypot(p[0] - q[0], p[1] - q[1])));
-        for (let s = 0.125; s <= 1.0001; s += 0.0625) {
-            const d = toRail(Geo.gaugePoint(s, -1));
-            assert.ok(d > 12 && d < 17.5, 'channel ' + d.toFixed(1) + ' px at ' + s);
+        // the fill's edge runs just inside the line, evenly (BMW's dial: a hair of dark between the scale and the fill)
+        const L = S.gaugeLine('fuel'), line = L.white[0].concat(L.white[1], L.low);
+        const toLine = (p) => Math.min.apply(null, line.map((q) => Math.hypot(p[0] - q[0], p[1] - q[1])));
+        for (let s = 0; s <= 1.0001; s += 0.0625) {
+            const d = toLine(Geo.gaugePoint(s, -1));
+            assert.ok(d > 8.8 && d < 11.8, 'the line ' + d.toFixed(1) + ' px outside the fill at ' + s);
         }
         // the sheet: the edge line at full level along the track, the body under it kept below (the shader tells them apart)
         const g = S.gaugeSheet('fuel'), sh = g.sheet, r0 = g.rect;
@@ -578,7 +632,8 @@ module.exports = {
             const v = p[1] + p[0] / 2;
             assert.ok(v < last, 'each diagonal must intersect the sweep once');
             last = v;
-            const x = p[0] + d[0] * C.GAUGE.pointer.len, y = p[1] + d[1] * C.GAUGE.pointer.len;
+            // (the needle fades to nothing at its length: its last tenth has under a tenth of its light)
+            const x = p[0] + d[0] * C.GAUGE.pointer.len * 0.9, y = p[1] + d[1] * C.GAUGE.pointer.len * 0.9;
             const r = S.gaugeRect(-1);
             assert.ok(x < r.x + r.w - 5 && y > r.y + 5 && y < C.CAR.stripY - 5);
         }
@@ -586,7 +641,7 @@ module.exports = {
     'dials: tank calibration, reserve and engine oil stay separate from coolant'() {
         const input = (fuelL, oil) => build(Object.assign({}, T0, { fuelL, oil, coolant: 87 }), { tankLitres: 52 }).uniforms;
         [0, 0.25, 0.5, 0.75, 1].forEach((s) => {
-            const u = input(52 * s, 50 + 100 * s);
+            const u = input(52 * s, C.GAUGE.oil.min + (C.GAUGE.oil.max - C.GAUGE.oil.min) * s);
             assert.deepStrictEqual(u.oil.u_value, [s]);
             assert.deepStrictEqual(u.fuel.u_value, [s]);
             assert.deepStrictEqual(u.fuel.u_ptr, u.oil.u_ptr);
@@ -597,6 +652,11 @@ module.exports = {
         assert.strictEqual(input(26, null).oil.u_value[0], -1);
         assert.strictEqual(input(26, 30).oil.u_value[0], 0);
         assert.strictEqual(input(26, 160).oil.u_value[0], 1);
+        // where the white line meets its coloured ends the needle reads the zones they stand for: cold and hot
+        const G0 = C.GAUGE, S0 = S.gaugeLine('oil');
+        const near = (p) => { let best = 0, d = 1e9; for (let k = 0; k <= 400; k++) { const q = Geo.gaugePoint(k / 400, -1), e = Math.hypot(q[0] - p[0], q[1] - p[1]); if (e < d) { d = e; best = k / 400; } } return G0.oil.min + (G0.oil.max - G0.oil.min) * best; };
+        assert.ok(Math.abs(near(S0.low[0]) - G0.oil.cold) < 6, 'blue ends at ' + near(S0.low[0]).toFixed(0) + ' C');
+        assert.ok(Math.abs(near(S0.high[S0.high.length - 1]) - G0.oil.hot) < 6, 'red starts at ' + near(S0.high[S0.high.length - 1]).toFixed(0) + ' C');
     },
     'dials: both textures contain mirrored fill below the print without leaking into the range row'() {
         const left = S.gaugeSheet('fuel'), right = S.gaugeSheet('oil');
@@ -635,6 +695,14 @@ module.exports = {
             for (let y = 0; y < sh.h; y++) for (let x = 0; x < sh.w; x++) if (x === 0 || y === 0 || x === sh.w - 1 || y === sh.h - 1) edge += sh.data[y * sh.w + x];
             assert.strictEqual(edge, 0, k + ' sheet cut at its edge');
         });
+        const lim = S.limSheet().sheet;
+        let ink = 0;
+        for (let y = 0; y < lim.h; y++) for (let x = 0; x < lim.w; x++) {
+            const v = lim.data[y * lim.w + x];
+            ink += v > 128 ? 1 : 0;
+            if (x === 0 || y === 0 || x === lim.w - 1 || y === lim.h - 1) assert.strictEqual(v, 0, 'LIM ASSIST cut at its edge');
+        }
+        assert.ok(ink > 700, 'LIM ASSIST drawn (' + ink + ')');
     },
     'fonts cover every string the theme can show'() {
         const B = require(A + 'mt_bc'), RO = require(A + 'mt_readouts').READOUTS;
@@ -645,7 +713,7 @@ module.exports = {
         ['0123456789', '--', '-:--', '5.9', '1:05', 'PRNDSM', '1/2', '+12.5', '-4', '12:59'].forEach((s) => assert.ok(F.covers(F.num, s), s));
     },
     'shaders stay inside what KOMBIs were seen to take'() {
-        const all = { background: SH.background(), bracket: SH.bracket(), centre: SH.centre(), shift: SH.shift(), gauge: SH.gauge(), testPattern: SH.testPattern() };
+        const all = { background: SH.background(), bracket: SH.bracket(), centre: SH.centre(), shift: SH.shift(), gauge: SH.gauge(), symbol: SH.symbol(), testPattern: SH.testPattern() };
         Object.keys(all).forEach((n) => {
             const src = all[n].replace(/\/\/.*$/gm, '');
             const tokens = (src.match(/[A-Za-z_]\w*|\d+\.?\d*|[-+*/<>=!&|]=?|[(){}[\];,.?:]/g) || []).length;

@@ -437,18 +437,19 @@ void main() {
 }
 
 /**
- * The top half of each sheet carries the fixed print. The lower half stores
- * the metallic sweep, masked by the live pointer's half-plane. Fold the oil
- * gauge into the fuel coordinate frame for all maths except the text.
+ * The top half of each sheet carries the print (and, under GAUGE.glow.level, the soft light inside the scale); the
+ * lower half the fill, shown on the live needle's empty side. The oil gauge is folded into the fuel dial's frame for
+ * all maths except the text.
  */
 function gauge() {
     const stripY = G.toDesign(G.zoomOf('left'), 0, C.CAR.stripY)[1];   // BMW's bottom row, in the dials' design coordinates
-    const gc = C.GAUGE;
-    // Keep contrast behind the numbers when a red needle passes their baseline.
-    const masks = gc.labels.fuel.map((v, i) => {
-        const vec = (a) => 'vec3(' + a.map(f).join(', ') + ')';
-        return 'labelFade(p, mix(' + vec(v) + ', ' + vec(gc.labels.oil[i]) + ', oil))';
-    });
+    const gc = C.GAUGE, N = gc.pointer, foot = gc.line.lower[gc.line.lower.length - 1], R = gc.returns.bottom;
+    const fall = (foot[1] - R[1]) / (R[0] - foot[0]);
+    const vec = (a) => 'vec' + a.length + '(' + a.map(f).join(', ') + ')';
+    // Keep contrast behind the figures when the needle passes them (the fuel dial's; the oil dial has none).
+    const masks = gc.labels.fuel.map((v) => 'labelFade(p, ' + vec(v) + ')');
+    const tick = (t) => 'tick(p, ' + vec(t[0].concat(t[1])) + ', lit)';
+    const T = gc.ticks;
     return HEAD + OVER + `
 uniform float u_side;
 uniform float u_value;
@@ -465,62 +466,81 @@ uniform vec3 u_num;
 uniform sampler2D u_sheet;
 float labelFade(vec2 p, vec3 labelBox) {
     vec2 q = abs(p - labelBox.xy) - vec2(labelBox.z, ${f(gc.labelCap / 2)});
-    float corner = length(max(q + 5.0, vec2(0.0))) - 5.0;
-    return mix(0.16, 1.0, smoothstep(-2.0, 9.0, corner));
+    float corner = length(max(q + 4.0, vec2(0.0))) - 4.0;
+    return mix(0.62, 1.0, smoothstep(-4.0, 7.0, corner));
+}
+/* a free tick from t.xy to t.zw; the fill covers all but its outer end */
+float tick(vec2 p, vec4 t, float lit) {
+    vec2 d = t.zw - t.xy;
+    float k = clamp(dot(p - t.xy, d) / dot(d, d), 0.0, mix(1.0, 0.22, lit));
+    return clamp(${f(T.w / 2 + 0.5)} - length(p - t.xy - k * d), 0.0, 1.0);
 }
 void main() {
     vec2 p = u_rect.xy + v_uv * u_rect.zw;
     if (u_side > 0.0) p.x = 1920.0 - p.x;
+    float oil = step(0.0, u_side);
     vec2 uv = vec2(v_uv.x, v_uv.y * 0.5);
     float ink = texture2D(u_sheet, uv).r;
     float sweep = texture2D(u_sheet, uv + vec2(0.0, 0.5)).r;
     vec4 acc = vec4(0.0);
 
-    // Flat blue or red return at the bottom, red hook at the top on the oil dial.
-    float lower = smoothstep(214.0, 218.0, p.x) * smoothstep(-7.5, -3.5, p.y - ${f(gc.foot.apex[1])} - ${f(gc.foot.slope)} * (p.x - ${f(gc.foot.apex[0])}))
-        * (1.0 - smoothstep(645.0, 647.0, p.y));
-    float upper = 1.0 - smoothstep(480.0, 486.0, p.y);
-    float oil = step(0.0, u_side);
-    vec3 ruby = u_red * vec3(0.78, 0.28, 0.86);
-    vec3 printCol = mix(u_num, mix(ruby, u_cold, oil), lower);
-    if (p.y < 470.0 || p.x < 141.0) printCol = mix(printCol, ruby, upper * oil);
-    // The amber sweep is very small near empty. Keep the pump visible in reserve.
-    if (u_zone.w > 0.5 && p.x < 148.0 && p.y > 588.0) printCol = u_warn;
+    // the scale's coloured ends by their place: red reserve, or the oil dial's blue and red
+    vec3 red = vec3(u_red.r * 0.95, u_red.g * 0.9, u_red.b * 1.6);
+    float low = step(mix(${f(gc.ends.fuel.bottomX)}, ${f(gc.ends.oil.bottomX)}, oil), p.x) * step(${f(foot[1] - 11)} - max(p.x - ${f(foot[0])}, 0.0) * ${f(fall)}, p.y);
+    float high = oil * step(p.y, ${f(gc.ends.oil.topY)});
+    vec3 printCol = mix(u_num, mix(red, u_cold, oil), low);
+    printCol = mix(printCol, red, high);
+    // the symbol outside the scale: the pump amber in reserve, COLD only while the oil is cold
+    if (p.y > 590.0 && p.x < 147.0 + 0.8 * (p.y - 590.0)) {
+        printCol = u_zone.w > 0.5 ? u_warn : u_num * 0.86;
+        if (oil > 0.5 && p.y > ${f(gc.symbol.word.oil[1] - gc.symbol.cap - 2)} && (u_value < 0.0 || u_value >= u_zone.x)) ink = 0.0;
+    }
+
+    vec2 d = p - u_ptr.xy;
+    float along = dot(d, u_ptr.zw);
+    float side = dot(d, u_norm);
+    float progress = clamp(along / ${f(N.len)}, 0.0, 1.0);
+    float thick = mix(${f(N.w / 2)}, ${f(N.tip / 2)}, progress);
+    float lit = u_value < 0.0 ? 0.0 : smoothstep(thick - 0.6, thick + 0.8, side) * smoothstep(0.0, 0.04, u_value);
+
+    // the free ticks: under the fill
+    float marks = mix(max(${tick(T.fuel[0])}, ${tick(T.fuel[1])}), max(${tick(T.oil[0])}, ${tick(T.oil[1])}), oil);
+    acc = over(acc, u_num, marks);
+    acc = over(acc, red, ${tick(T.fuel[2])} * (1.0 - oil));
 
     if (u_value >= 0.0 && p.y < ${f(stripY)}) {
-        vec2 d = p - u_ptr.xy;
-        float along = dot(d, u_ptr.zw);
-        float side = dot(d, u_norm);
-        float width = ${f(gc.pointer.w / 2)};
-        float lengthPx = ${f(gc.pointer.len)};
-        float progress = clamp(along / lengthPx, 0.0, 1.0);
-        float dist = abs(side);
-        float lit = smoothstep(width + 0.9, width + 2.2, side) * smoothstep(0.0, 0.04, u_value);
-        vec3 silver = mix(u_silver * 0.53, u_lit, 1.0 - smoothstep(0.0, 101.0, side));
-        vec3 fill = u_zone.w > 0.5 ? u_warn : silver;
-        // the oil dial's zones (u_zone: cold, hot, critical as fractions of the dial)
-        if (oil > 0.5) {
-            if (u_value < u_zone.x) fill = mix(silver, u_cold, 0.85);
-            else if (u_value >= u_zone.z) fill = u_red;
-            else if (u_value >= u_zone.y) fill = u_warn;
-        }
-        // the fill's edge line (the sheet's level above the body's) is white, with a trace of the fill's colour;
-        // the body a little under it so the line reads along its whole length
+        // grey, as BMW's; amber in reserve and with hot oil, red from critical (u_zone: cold, hot, critical, reserve)
+        vec3 fill = mix(u_silver, u_lit, 0.5) * 0.86;
+        if (u_zone.w > 0.5) fill = u_warn;
+        if (oil > 0.5 && u_value >= u_zone.y) fill = u_value >= u_zone.z ? u_red : u_warn;
+        // the fill's edge line (the sheet's level above the body's) is light, the body dimmer
         float rim = smoothstep(${f(gc.body + 0.06)}, ${f(gc.body + 0.2)}, sweep);
-        acc = over(acc, mix(fill, mix(u_num, fill, 0.12), rim), min(sweep / ${f(gc.body)}, 1.0) * mix(0.84, 1.0, rim) * lit);
-        // Long, nearly parallel red blade with a dark cut and a feathered tip.
-        float root = smoothstep(-0.65, 0.65, along - 0.31 * side);
-        float tip = 1.0 - smoothstep(0.44, 1.0, progress);
-        float h = width * (1.0 - 0.23 * progress);
-        float blade = root * tip * (1.0 - smoothstep(h - 0.55, h + 0.55, dist));
-        vec3 crimson = vec3(u_red.r, u_red.g * 0.26, max(u_red.b, 0.17));
-        acc = over(acc, crimson, 0.38 * root * tip * (1.0 - smoothstep(h, h + 6.0, dist)));
-        acc = over(acc, mix(crimson, vec3(1.0, 0.20, 0.34), 1.0 - smoothstep(0.0, h, dist)), blade);
+        acc = over(acc, mix(fill, mix(u_num, fill, 0.2) * 0.92, rim), mix(sweep * 0.9, sweep, rim) * lit);
+        // the needle: a slim orange-red bar, its root cut square, fading out toward its tip
+        float blade = clamp(along + 0.5, 0.0, 1.0) * (1.0 - smoothstep(${f(N.solid)}, 1.0, progress)) * clamp(thick + 0.5 - abs(side), 0.0, 1.0);
+        acc = over(acc, vec3(u_red.r, u_red.g + 0.17, u_red.b + 0.07), blade);
     }
-    acc *= ${masks.join(' * ')};
+    acc *= mix(${masks.join(' * ')}, 1.0, oil);
+    // the soft light inside the scale is the sheet's level under the print's; the fill covers it
+    float soft = (1.0 - low) * (1.0 - high) * step(480.0, p.y) * (1.0 - smoothstep(${f(gc.glow.level + 0.02)}, ${f(gc.glow.level + 0.2)}, ink));
+    ink *= 1.0 - soft * (u_value < 0.0 ? 0.0 : max(lit, smoothstep(-16.0, 0.0, side)));
     float visible = u_strip > 0.5 || p.y < ${f(stripY)} ? 1.0 : 0.0;
-    acc = over(acc, printCol, ink * visible);
+    acc = over(acc, mix(printCol, u_silver, soft), ink * visible);
     gl_FragColor = vec4(acc.rgb / max(acc.a, 0.001) * u_bright, clamp(acc.a, 0.0, 1.0) * u_alive);
+}
+`;
+}
+
+/** A symbol in one colour from its own sheet (LIM ASSIST); under u_col.w of its height only when there is that part (u_part). */
+function symbol() {
+    return HEAD + `
+uniform vec4 u_col;
+uniform float u_part;
+uniform sampler2D u_sheet;
+void main() {
+    float a = texture2D(u_sheet, v_uv).r;
+    if (v_uv.y > u_col.w) a *= u_part;
+    gl_FragColor = vec4(u_col.rgb * u_bright, a * u_alive);
 }
 `;
 }
@@ -589,4 +609,4 @@ ${hood}    col = mix(col, vec3(1.0, 0.62, 0.1), 1.0 - smoothstep(1.0, 2.5, abs(p
 `;
 }
 
-module.exports = { background, bracket, centre, shift, gauge, testPattern };
+module.exports = { background, bracket, centre, shift, gauge, symbol, testPattern };

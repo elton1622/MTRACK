@@ -18,8 +18,8 @@
 const net = require('net');
 const C = require('./mt_config');
 
-/** What a build on a G21 adds for the sign (tools/build_app.py): the emulator feeds it (control "limit"). */
-const TARGETS = [{ iface: 'de.bmw.dass.driverassistanceapplications.TrafficSignDisplayControl', instance: '1', fields: { displaySpeedLimitAndNoPassingRestriction: 's' }, events: [] }];
+/** What a build on a G21 adds for the sign and LIM ASSIST (tools/build_app.py): the emulator feeds them (controls "limit", "lim"). */
+const TARGETS = [{ iface: 'de.bmw.dass.driverassistanceapplications.TrafficSignDisplayControl', instance: '1', fields: { displaySpeedLimitAndNoPassingRestriction: 's', displayDriverAssistanceLongitudinal: 's' }, events: [] }];
 
 function create(path, log) {
     const handlers = {};      // iface -> [{ field: fn }]
@@ -89,7 +89,7 @@ function create(path, log) {
         const st = e.status();
         send({ status: { reason: st.reason, text: st.reasonText, showing: st.showing, mode: st.mode, theme: st.theme, demo: st.demo, test: st.test,
             parked: st.parked, bc: st.bc, scale: st.scale, cold: st.cold, renderer: st.renderer && { link: st.renderer.link, target: st.renderer.target, errors: st.renderer.errors, layerError: st.renderer.layerError },
-            msgRate: st.msgRate, errors: st.errors, killed: st.killed, limit: st.sign ? st.sign.limit : 0 } });
+            msgRate: st.msgRate, errors: st.errors, killed: st.killed, limit: st.sign ? st.sign.limit : 0, lim: st.lim ? st.lim.state : null } });
     };
     return {
         targets: TARGETS,

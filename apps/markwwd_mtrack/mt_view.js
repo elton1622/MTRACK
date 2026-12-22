@@ -9,7 +9,8 @@
  *
  * input = { t (telemetry snapshot), sc (scale), cold (rpm or null), rpm (displayed rpm), shift ({lit, flash, on}),
  *           mode (slot or null), bc ({ page, index, count }), demo, night, get (settings), message (the engine's
- *           _message()), sign (null, or { limit: km/h, off }: M Track's own speed-limit sign) }
+ *           _message()), sign (null, or { limit: km/h, off }: M Track's own speed-limit sign),
+ *           lim (null: not known, or { state: 0 off | 1 standby | 2 active, assist, off }: its own LIM ASSIST) }
  *
  * The layout is BMW's M cluster's ("large bracket" view, docs/DESIGN.md): the rev brackets left and right of
  * the centre, the gear with the setup bars over a rule, the speed in km/h and mph under it, the tyre block and
@@ -45,6 +46,7 @@ const EFFECTS = [
     { name: 'revR', shader: 'bracket', rect: S.bracketRect(1), zoom: 'centre', z: 10, sheet: 'revR' },
     { name: 'centre', shader: 'centre', rect: CE.rect, zoom: 'centre', z: 20, atlas: 'num' },
     { name: 'shift', shader: 'shift', rect: C.SHIFT.rect, zoom: null, z: 20 },
+    { name: 'lim', shader: 'symbol', rect: S.limRect(), zoom: null, z: 20, sheet: 'lim' },
 ];
 EFFECTS.forEach((e) => { if (!e.place) e.place = G.placeRect(G.zoomOf(e.zoom), e.rect); });
 
@@ -224,8 +226,13 @@ function build(input) {
     // the windows onto BMW's own drawing: panel places (x, y, w, h; 0 0 0 0 closed)
     const dwin = (on, r) => (on ? [r.x, r.y, r.w, r.h] : [0, 0, 0, 0]);
     const hw = C.CAR.holdWindow, pw = C.CAR.parkWindow;
-    // LIM ASSIST's window sits in the tyre block: opened, the block's car and cross make room
-    const lim = get('carLim') === true;
+    // LIM ASSIST: M Track's own symbol once the car sends the limiter's state; else, with carLim on, a window onto BMW's
+    // in the tyre block, whose car and cross make room
+    const own = input.lim || null, lim = get('carLim') === true && !own;
+    show.lim = !!own && own.state > 0 && !own.off;
+    const LS = P.lim, lr = S.limRect();
+    U.lim = { u_rect: [lr.x, lr.y, lr.w, lr.h], u_bright: [bright], u_part: [own && own.assist ? 1 : 0],
+        u_col: (own && own.state === 2 ? LS.active : LS.standby).concat([Math.round(((LS.h - LS.size[1]) / 2 + LS.lim[1] + 2) / LS.h * 1000) / 1000]) };
     U.bg = {
         u_rect: [0, 0, C.PANEL.w, C.PANEL.h], u_bright: [bright], u_base: [black, black, black * 1.15],
         u_line: pal.silver, u_gearWin: dwin(strip, { x: gx, y: gw.y, w: gw.w, h: gw.h }), u_strip: [strip ? 1 : 0],
@@ -308,7 +315,7 @@ function build(input) {
     const om = Gc.oil, oilV = num(t.oil) ? clamp((t.oil - om.min) / (om.max - om.min), 0, 1) : -1;
     const ro = S.gaugeRect(1);
     const oz = (c) => Math.round((c - om.min) / (om.max - om.min) * 1000) / 1000;
-    // the oil fill: blue while cold, amber from hot, red from critical (the shader's oil zones)
+    // the oil: COLD below the first, the fill amber from hot and red from critical (the shader's zones)
     U.oil = Object.assign({ u_rect: [ro.x, ro.y, ro.w, ro.h], u_side: [1], u_value: [Math.round(oilV * 1000) / 1000],
         u_zone: [oz(om.cold), oz(om.hot), oz(om.crit), 0] }, dial(oilV), dialCommon);
 

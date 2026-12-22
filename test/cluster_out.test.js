@@ -180,7 +180,7 @@ module.exports = {
         out.stop(); out.start();
         const c = MockClient.last;
         out.sheets(sc, {});
-        assert.strictEqual(c.sent.filter((x) => x[0] === 'pixels').length, 2 + 1 + 2 + 2, 'two font atlases, the panel art, both brackets and both dials');
+        assert.strictEqual(c.sent.filter((x) => x[0] === 'pixels').length, 2 + 1 + 2 + 2 + 1, 'two font atlases, the panel art, both brackets, both dials and LIM ASSIST');
     },
     'the test pattern: an error of its own does not stop the theme; its boxes follow the windows'() {
         const out = new ClusterOut({ log: quiet, now: () => 0, Client: MockClient });

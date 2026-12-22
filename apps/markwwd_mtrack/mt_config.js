@@ -48,7 +48,8 @@ const CAR = {
     /**
      * BMW's LIM ASSIST symbol (Speed Limit Assist), drawn inside BMW's speedometer: x 307-361, y 365-412 (the same
      * fit), which is the middle of M Track's tyre block, on BMW's grey dial face where its needle passes at town
-     * speeds. Off by default (setting carLim): opened, the tyre block's car and cross make room for it.
+     * speeds. M Track draws its own beside the tyre pressures (PANELS.lim) once the car sends the limiter's state; this
+     * window is for a car that does not (setting carLim, off by default): the tyre block's car and cross make room.
      */
     limWindow: { x: 300, y: 358, w: 68, h: 61, fade: 4 },
     /**
@@ -105,31 +106,51 @@ const CENTRE = {
 };
 
 /**
- * M3 / M4 side instruments. Track anchors follow the inside edge of the scale,
- * from empty to full in eighths. Coordinates are in the left dial's frame.
+ * The fuel and temperature dials, traced from two close-ups of the G21's own display (December 2026; docs/DESIGN.md):
+ * mapped onto the KOMBI's pixels through its other elements (within 4 px), the line's points fitted within 1 px. BMW's
+ * dials are the same size, 62 px further out. Coordinates in the left dial's frame (drawn C.ZOOM.k larger); the right
+ * dial is its mirror image.
  */
 const GAUGE = {
-    rail: [[142, 461], [116, 491], [116, 501], [126, 531], [136, 563], [162, 608], [183, 627],
-        [192, 635], [203, 641], [215, 642]],
-    // the foot, as BMW's: a thin coloured line on from the rail, the end face of a bar (an inverted V), and the bar
-    // itself running up and away from `apex`, `thick` px deep under its bright top edge, fading out over `len`
-    bottom: [[215, 642], [244, 642.5], [248, 631.5], [252, 642.5]],
-    foot: { apex: [248, 631.5], base: [252, 642.5], slope: -0.33, len: 48, thick: 10.5 },
-    top: [[142, 461], [150, 465], [146, 456]],
-    marks: [[[122, 519], [127, 517]], [[184, 628], [188, 623]], [[147, 577], [155, 574], [150, 581]]],
-    // the fill's outer edge and the needle's root: an even 14 to 16 px inside the rail, so a dark channel runs
-    // between the scale and the fill, as on BMW's dial
-    track: [[247, 627], [215, 627], [194, 616], [177, 595], [161, 574],
-        [146, 543], [136, 514], [138, 491], [154, 466]],
-    emptyAngle: -21, fullAngle: -5,
-    // rim: the fill's bright edge line along the track (px wide); body: the fill's own level under it (the sheet
-    // keeps the two apart by level: the shader draws the rim white); sep: the quarter separators across the fill
-    pointer: { len: 62, w: 9 }, fill: 57, rim: 3.2, body: 0.74, sep: [0.25, 0.75], labelCap: 18.5,
-    // Centre x, y and half-width of the printed numbers in the left frame, low to high.
-    labels: { fuel: [[249, 602, 11], [207, 548, 25], [173, 477, 7]], oil: [[241, 602, 23], [203, 550, 31], [181, 490, 31]] },
-    numbers: { fuel: ['0', '1/2', '1'], oil: ['50', '100', '150'] },
+    // the scale: one line of an even stroke, above and below the half mark (cubic segments, 3 points each)
+    line: {
+        upper: [[140.5, 451.4], [139.2, 453.2], [137.8, 454.9], [136.5, 456.7], [121.6, 477.1], [116.9, 485.7], [116.9, 498.8],
+            [116.9, 514.8], [126.0, 536.2], [136.3, 555.7], [138.9, 560.8], [141.6, 565.8], [144.2, 570.9]],
+        lower: [[147.5, 576.2], [184.6, 634.3], [200.8, 641.9], [245.5, 641.9], [248.2, 641.9], [250.9, 641.9], [253.6, 641.9]],
+        w: 4.3,
+    },
+    // the half mark: the line breaks into a point toward the centre
+    notch: { pts: [[144.2, 570.9], [161.2, 570.0], [147.5, 576.2]], w: 3.4 },
+    // past its corners the line turns toward the centre, thinner, and fades out: at the top (full) and the bottom (empty)
+    returns: { top: [190.0, 446.6], bottom: [303.6, 622.7], w: [3.6, 2.4], level: 0.9 },
+    // where the coloured ends start, with a small gap in the line: fuel's red reserve, the temperature dial's blue and red
+    ends: { fuel: { bottomX: 214.9 }, oil: { bottomX: 200.0, topY: 500.0 }, gap: 2.8 },
+    // the free ticks just inside the line (from, to); the needle's fill covers them
+    ticks: {
+        fuel: [[[122.5, 509.1], [132.0, 507.9]], [[187.3, 621.8], [197.5, 618.7]], [[215.5, 635.5], [225.5, 632.3]]],
+        oil: [[[122.4, 500.9], [132.7, 499.1]], [[204.1, 632.3], [216.4, 628.2]]], w: 3.0,
+    },
+    // the needle's root and the fill's outer edge, empty to full in eighths: an even dark channel inside the line
+    track: [[246.4, 632.6], [218.2, 630.8], [194.2, 619.1], [173.4, 597.1], [156.3, 572.1],
+        [139.6, 541.0], [127.8, 507.9], [132.4, 480.3], [147.8, 460.0]],
+    emptyAngle: -21, fullAngle: -5.5,
+    // the needle: a slim bar, `w` px at its root and `tip` at its end, solid to `solid` of its length, then fading out
+    pointer: { len: 80, w: 7.4, tip: 5.4, solid: 0.42 },
+    // the fill between the needle and empty: `rim` its thin light edge line (which runs on along the empty end's return,
+    // `edge`), `body` the fill's own level under it (the sheet keeps the two apart by level), fading out over `fill` px;
+    // `sep` its two thin dark lines
+    fill: 78, rim: 3.7, body: 0.72, edge: [[258.2, 632.6], [305.5, 614.2]], sep: [0.125, 0.25],
+    // the soft light inside the line between its coloured ends
+    glow: { level: 0.38, deep: 44, from: 0.15, to: 0.78 },
+    // the printed figures (centre x, y, half-width): the fuel dial's only, as BMW's temperature dial has none
+    labels: { fuel: [[276.8, 606.1, 10], [186.5, 559.1, 18], [171.4, 454.1, 7]], oil: [] },
+    numbers: { fuel: ['0', '1/2', '1'], oil: [] },
+    labelCap: 21,
+    // outside the line's lower part: a symbol with a word under it (DIESEL; COLD while the oil is cold)
+    symbol: { pump: [121.0, 597.5], arrow: [150.0, 616.0], can: [146.0, 612.5], word: { fuel: [150.5, 649.0], oil: [146.0, 649.0] }, cap: 18 },
     rect: { x: 80, y: 430, w: 240, h: 232 },
-    oil: { min: 50, max: 150, cold: 70, hot: 130, crit: 140 },
+    // the range puts 70 degC at the end of the blue piece and 130 at the start of the red one
+    oil: { min: 53, max: 152, cold: 70, hot: 130, crit: 140 },
     fuel: { low: 0.15, reserveKm: 50 },
 };
 
@@ -171,6 +192,10 @@ const PANELS = {
     // block (its cross is at x 350 at this size), its centre just above the contour (panel px; the wing's bottom edge is
     // at y 575 at this size). `ring`: the red ring's inner and outer radius as parts of r
     limit: { cx: 350, cy: 571, r: 41, ring: [0.77, 0.98], cap: 25, cap3: 20 },
+    // M Track's own LIM ASSIST: between the left wing's edge and the tyre pressures, level with the block's cross (panel
+    // px). BMW's symbol at 1.15 times its size: a gauge (centre, radius, stroke), LIM beside it, ASSIST under both
+    lim: { cx: 190, cy: 357, w: 72, h: 64, gauge: [22.2, 18.6, 16.1, 4.4], lim: [30.0, 34.6, 32.0], assist: [0.4, 55.4, 62.0], cap: 16.2,
+        size: [62.5, 55.6], standby: [0.93, 0.94, 0.95], active: [0.27, 0.87, 0.30] },
     // the speed while BMW's door picture has the middle: small, above it (as BMW's own readout is, beside it)
     doorSpeed: { x: 960, baseline: 240, cap: 40, unitCap: 17, gap: 12 },
     // right, the drive overview: four rows of an icon, a line of text and slanted level bars, inside the right wing
@@ -184,10 +209,10 @@ const PANELS = {
 const PALETTES = {
     track: { lit: [0.93, 0.94, 0.95], litLow: [0.55, 0.57, 0.60], warn: [1.0, 0.50, 0.10], red: [0.95, 0.10, 0.09],
         unlit: [0.062, 0.064, 0.072], unlitRed: [0.30, 0.04, 0.04], silver: [0.78, 0.80, 0.83], label: [0.76, 0.79, 0.84],
-        value: [0.99, 0.995, 1.0], cold: [0.20, 0.45, 0.95] },
+        value: [0.99, 0.995, 1.0], cold: [0.07, 0.56, 0.93] },
     silver: { lit: [0.80, 0.82, 0.86], litLow: [0.45, 0.47, 0.50], warn: [1.0, 0.55, 0.12], red: [0.95, 0.12, 0.10],
         unlit: [0.06, 0.062, 0.07], unlitRed: [0.26, 0.04, 0.04], silver: [0.66, 0.68, 0.72], label: [0.52, 0.54, 0.58],
-        value: [0.88, 0.89, 0.91], cold: [0.25, 0.45, 0.90] },
+        value: [0.88, 0.89, 0.91], cold: [0.12, 0.54, 0.88] },
     amber: { lit: [1.0, 0.70, 0.30], litLow: [0.60, 0.42, 0.18], warn: [1.0, 0.45, 0.08], red: [1.0, 0.14, 0.10],
         unlit: [0.07, 0.06, 0.05], unlitRed: [0.28, 0.05, 0.04], silver: [0.80, 0.66, 0.48], label: [0.62, 0.53, 0.40],
         value: [1.0, 0.86, 0.66], cold: [0.30, 0.50, 0.95] },
