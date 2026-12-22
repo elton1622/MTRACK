@@ -232,14 +232,19 @@ class Page {
         let lines, title;
         const none = ['This build reads none of the car\'s speed-limit signals (see the Build lines above).', 'Photograph the Names list instead.'];
         const off = this.eng && this.eng.probeOff ? ['! ' + this.eng.probeOff] : [];
+        // what M Track's own sign says now and why, and which of the sources this car has at all
+        const about = () => {
+            const s = live.limit(live.now());
+            return ['# M Track\'s sign: ' + (s.limit ? s.limit + ' km/h, ' + s.why + (s.warn ? ', with BMW\'s speed warning' : '') : 'BMW\'s own instead - ' + s.why)].concat(live.providers(CH));
+        };
         if (o.mode === 'live') {
             const n = live.targets.length;
             title = 'Car signals, live values' + (live.running && live.ready < n ? ' (reading ' + live.ready + ' of ' + n + ' interfaces)' : '');
-            lines = n ? off.concat(live.lines(CH)) : none;
+            lines = n ? off.concat(about(), live.lines(CH)) : none;
         } else if (o.mode === 'history') {
             const hl = live.history(CH);
             title = 'Car signals, history (each change, with the time and the car\'s speed)';
-            lines = !live.targets.length ? none : off.concat(hl.length ? hl : ['Nothing recorded yet. Drive past a few speed-limit signs, then photograph this list while parked.']);
+            lines = !live.targets.length ? none : off.concat(about(), hl.length ? hl : ['Nothing recorded yet. Drive past a few speed-limit signs, then photograph this list while parked.']);
         } else {
             title = o.title;
             lines = o.lines;

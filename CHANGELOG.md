@@ -1,5 +1,27 @@
 # Changelog
 
+## M Track 0.3.9 (2026-12-22)
+
+From eleven photos of 0.3.8 on the G21: the Types list, whole, and the Live values.
+
+- **M Track's own speed-limit sign reads the car's real signals.** `displaySpeedLimitAndNoPassingRestriction` (what
+  BMW's display is told to show) and, beside it, `TrafficSignRecognition`, as the G21 defines them (`mt_sign.js`). It
+  replaces the reader of a format this car does not have. Only a plain limit in km/h moves to the left panel; one with a
+  supplementary sign (rain, time, trailer, ...), an uncertain sign, a no-overtaking sign beside it or anything marked
+  invalid stays with BMW's own sign, and so does a limit on which the two signals differ. When BMW asks for its speed
+  warning, M Track's sign flashes too.
+- **How `displaySpeedLimit` counts settles itself.** The list says it is a number, not whether that is km/h or the class
+  the other signals use (x 5 km/h). 18 can only be the class of 90, and 90 only 90 km/h; until a sign like that has
+  come, an ambiguous figure (10: 10 or 50) is not drawn. Once settled it is kept.
+- **On the G21, parked, none of the sign signals had sent anything.** The lists now say why: which providers this car has
+  now, which were seen before (kept across restarts, so one drive tells) and which never. The first line says what M
+  Track's sign shows and, if none, the reason.
+- **The search is exact now, and looks deeper.** It took *Acceleration*, *UserAccounts* and *ACCompressor* for ACC
+  (cruise control), so 0.3.8 listened to the car's acceleration all the time, many times a second, for nothing.
+  Those are gone. A signal whose name says nothing is found by the members of its type, German names included. Anything
+  that still floods (over 12 a second) and is no source of the sign is closed.
+- Types: the value for "none" is shown as such, not as raw text.
+
 ## M Track 0.3.8 (2026-12-22)
 
 From seven photos of the G21's *Diagnostics → Car signals → Types*. 0.3.7 installed there: the build's trial ran on the

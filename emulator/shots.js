@@ -32,7 +32,7 @@ const reset = [{ action: 'fault', value: 'stock', on: false }, { action: 'fault'
     app({ do: 'set', key: 'bcMode', value: 'mtrack' }), app({ do: 'set', key: 'enabled', value: true }), app({ do: 'set', key: 'shiftFlash', value: true }),
     { action: 'tyreLow', value: false }, app({ do: 'set', key: 'leftBlock', value: 'tyres' }),
     { action: 'noSign', value: false }, app({ do: 'set', key: 'carLim', value: false }), { action: 'door', value: false },
-    app({ do: 'set', key: 'doorView', value: 'window' })];
+    app({ do: 'set', key: 'doorView', value: 'window' }), { action: 'limit', value: 0 }];
 
 // Return to the drive overview even if the previous scenario advanced the BC page.
 const otherPages = ['trip', 'range', 'dist', 'temps'];
@@ -49,6 +49,9 @@ const SCENARIOS = [
     ['tyre-low', [{ action: 'tyreLow', value: true }, { action: 'at', value: 26.3 }, wait(11000)], { showing: true }, '20-tyre-low.png', 'Front right tyre 0.6 bar under the car\'s own target pressure: amber within the 10 s tyre read (BMW\'s TPMS telltale stays the authority)'],
     ['left-engine-block', [app({ do: 'set', key: 'leftBlock', value: 'engine' }), { action: 'at', value: 26.3 }, wait(2200)], { showing: true }, '21-left-engine-block.png', 'Left block set to two readouts (oil and coolant temperature) instead of the tyres'],
     ['sport-individual', [{ action: 'mode', value: 3 }, { action: 'at', value: 26.3 }, wait(2400)], { showing: true }, '23-sport-individual.png', 'SPORT INDIVIDUAL: the overview\'s long first line drawn smaller, inside the wing; BMW\'s speed-limit sign through its round window beside the left bracket'],
+    ['speed-limit', [{ action: 'limit', value: 40 }, { action: 'at', value: 26.3 }, wait(2200)], { showing: true, limit: 40 }, '30-speed-limit.png', 'The car sends its recognized limit (the G21\'s displaySpeedLimitAndNoPassingRestriction): M Track\'s own sign on the left wing\'s bottom edge, BMW\'s window closed'],
+    ['speed-limit-rain', [{ action: 'limit', value: 90, more: { displaySpeedLimitSupplemental: 'REGEN' } }, { action: 'at', value: 26.3 }, wait(2200)], { showing: true, limit: 0 }, null, 'A limit with a supplementary sign (rain): BMW\'s own sign shows through its window'],
+    ['speed-limit-gone', [{ action: 'limit', value: 90 }, wait(1200), { action: 'limit', value: 0 }, wait(1200)], { showing: true, limit: 0 }, null, 'The signal\'s provider goes away: BMW\'s own sign'],
     ['no-sign', [{ action: 'noSign', value: true }, { action: 'at', value: 26.3 }, wait(2200)], { showing: true }, '24-no-sign.png', 'BMW recognizes no speed limit: the sign\'s window shows a short stroke of BMW\'s bottom line'],
     ['lim-assist', [app({ do: 'set', key: 'carLim', value: true }), { action: 'at', value: 26.3 }, wait(2400)], { showing: true }, '25-lim-assist.png', 'Setting "BMW\'s LIM ASSIST" on: its window in the tyre block (BMW\'s dial face shows grey around the symbol), the block\'s car and cross gone'],
     ['door-open', [{ action: 'scenario', value: 'parked' }, wait(1200), { action: 'door', value: true }, wait(2000)], { showing: true }, '26-door-open.png', 'Parked, the driver\'s door open: BMW\'s own door picture (here a stand-in: the car with its red door, the bar "Door open.") shows through M Track\'s middle; M Track\'s gear and speed make room, the speed small above'],
@@ -114,8 +117,8 @@ async function main() {
         const app = await page.evaluate(() => window.__emu.app);
         const scene = await page.evaluate(() => window.__emu.scene && window.__emu.scene.panel);
         const exp = sc[2];
-        let ok = !!app && app.showing === exp.showing && (!exp.reason || app.reason === exp.reason);
-        if (!ok) fails.push(sc[0] + ': expected ' + JSON.stringify(exp) + ', app says ' + JSON.stringify(app && { showing: app.showing, reason: app.reason, text: app.text }));
+        let ok = !!app && app.showing === exp.showing && (!exp.reason || app.reason === exp.reason) && (exp.limit === undefined || app.limit === exp.limit);
+        if (!ok) fails.push(sc[0] + ': expected ' + JSON.stringify(exp) + ', app says ' + JSON.stringify(app && { showing: app.showing, reason: app.reason, text: app.text, limit: app.limit }));
         if (sc[3]) await page.screenshot({ path: path.join(OUT, sc[3]) });
         report.push({ name: sc[0], ok, file: sc[3], note: sc[4], app: app ? app.text : '-', reason: app ? app.reason : '-', panel: scene ? scene.state : '-' });
         console.log((ok ? 'ok   ' : 'FAIL ') + sc[0] + ' - ' + (app ? app.text : 'no status') + ' (panel ' + (scene ? scene.state : '-') + ')');

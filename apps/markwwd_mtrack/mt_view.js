@@ -8,7 +8,8 @@
  *   build(input)         -> { uniforms: { layer: { name: [numbers] } }, texts: { name: { text, color, x } }, show: { layer: bool } }
  *
  * input = { t (telemetry snapshot), sc (scale), cold (rpm or null), rpm (displayed rpm), shift ({lit, flash, on}),
- *           mode (slot or null), bc ({ page, index, count }), demo, night, get (settings) }
+ *           mode (slot or null), bc ({ page, index, count }), demo, night, get (settings), message (the engine's
+ *           _message()), sign (null, or { limit: km/h, off }: M Track's own speed-limit sign) }
  *
  * The layout is BMW's M cluster's ("large bracket" view, docs/DESIGN.md): the rev brackets left and right of
  * the centre, the gear with the setup bars over a rule, the speed in km/h and mph under it, the tyre block and
@@ -206,8 +207,9 @@ function build(input) {
     const lightsOn = atPoint && (input.shift.on || get('shiftFlash') === false);
     const flashU = [atPoint ? 1 : 0, lightsOn ? 1 : 0];
     const tyres = (get('leftBlock') || 'tyres') === 'tyres';
-    // the recognized speed limit as a figure to show (km/h or mph as the car signs it), when M Track knows it
-    const ownLimit = num(input.limit) && input.limit >= 5 && input.limit <= 160 ? Math.round(input.limit) : 0;
+    // the recognized speed limit as a figure to show, when M Track knows it; signOn: not in the dark part of a warning's flash
+    const sign = input.sign || {}, ownLimit = num(sign.limit) && sign.limit >= 5 && sign.limit <= 160 ? Math.round(sign.limit) : 0;
+    const signOn = ownLimit && !sign.off;
 
     // background: black, BMW's gear letter open, the side blocks' hairlines and the tyre symbol
     const bw = C.CAR.badgeWindow;
@@ -329,7 +331,7 @@ function build(input) {
     TX.msg = { text: msgText, color: value, scale: msgW > P.message.room ? Math.max(0.6, Math.floor(P.message.room / msgW * 100) / 100) : 1 };
     const tri = doorView && !notice ? 0 : (im.triangle || 0);
     const style = notice ? 3 : doorView ? 2 : msgText ? 1 : 0;
-    U.bg.u_msg = [style, notice || msgText ? (im.doors || 0) : 0, tri, ownLimit ? 1 : 0];
+    U.bg.u_msg = [style, notice || msgText ? (im.doors || 0) : 0, tri, signOn ? 1 : 0];
     show.centre = !doorView;
     const DS = P.doorSpeed, dsText = doorView ? Fm.speed(t.speed, get('speedCal')) : '';
     const dsW = F.width(F.num, dsText, DS.cap, 0), duW = F.width(F.lbl, 'km/h', DS.unitCap, 0.5);
@@ -337,7 +339,7 @@ function build(input) {
     TX.doorUnit = { text: doorView ? 'km/h' : '', color: unit };
     X_.doorSpeed = Math.round(DS.x - (dsW + DS.gap + duW) / 2);
     X_.doorUnit = Math.round(X_.doorSpeed + dsW + DS.gap);
-    TX.limit = { text: ownLimit ? String(ownLimit) : '', color: [0.07, 0.07, 0.08, 1], scale: ownLimit >= 100 ? P.limit.cap3 / P.limit.cap : 1, mid: true };
+    TX.limit = { text: signOn ? String(ownLimit) : '', color: [0.07, 0.07, 0.08, 1], scale: ownLimit >= 100 ? P.limit.cap3 / P.limit.cap : 1, mid: true };
     TX.mode = { text: get('modeTag') === false || msgText || doorView ? '' : (ms && ms.track ? 'TRACK' : M.LABEL[input.mode] || ''), color: value };
     TX.scaleUnit = { text: '1/min x1000', color: label };
     TX.demo = { text: input.demo ? 'DEMO' : '', color: accent };

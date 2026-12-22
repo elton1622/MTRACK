@@ -158,6 +158,86 @@ module.exports = {
         assert.strictEqual(none.ok, false);
         assert.ok(/cannot be read/.test(none.error) && none.hits.length === 0);
     },
+    async 'the car\'s speed-limit signals: which providers this car has, kept across restarts; one that floods is closed'() {
+        const P = require(A + 'mt_probe'), fs = require('fs');
+        const file = require('path').join(require('os').tmpdir(), 'mt-prov-' + process.pid + '.json');
+        const subs = {}, targets = [
+            { iface: 'de.x.TrafficSignDisplayControl', instance: '1', others: [], fields: { displaySpeedLimitAndNoPassingRestriction: 's' }, events: [] },
+            { iface: 'de.x.FASuS', instance: '1', others: ['2'], fields: { statusSLITextMessage: 'rs' }, events: [] },
+            { iface: 'de.x.SpeedAcceleration', instance: '1', others: [], fields: { LateralAcceleration: 's' }, events: [] }];
+        const signals = { watch: (iface, i, h) => { subs[iface] = { available: iface !== 'de.x.FASuS', h, closed: false, shutdown() { this.over = true; } }; return Promise.resolve(subs[iface]); } };
+        let live = new P.Live({ signals, targets, log: null, file, clock: () => '17:02:11' });
+        assert.ok(live.lines(150).every((l) => /\(not asked yet\)$/.test(l)));
+        await live.start();
+        live.lookAt = Date.now() - 2000;
+        for (let i = 0; i < 90; i++) { subs['de.x.SpeedAcceleration'].h.LateralAcceleration({ a: i }); subs['de.x.TrafficSignDisplayControl'].h.displaySpeedLimitAndNoPassingRestriction({ n: i }); }
+        live._look();
+        assert.strictEqual(subs['de.x.SpeedAcceleration'].over, true, 'closed: it sends 45 a second and is no source of the sign');
+        assert.ok(!subs['de.x.TrafficSignDisplayControl'].over, 'one the sign may come from stays');
+        subs['de.x.SpeedAcceleration'].h.LateralAcceleration({ a: 'late' });
+        const lines = live.lines(150);
+        assert.ok(/^SpeedAcceleration\.LateralAcceleration {2}x90 {2}\(closed: 4\d a second\)$/.test(lines[2]), lines[2]);
+        assert.ok(/^FASuS\.statusSLITextMessage {2}x0 {2}\(not on this car so far\)$/.test(lines[1]), lines[1]);
+        assert.deepStrictEqual(live.providers(150), ['# On this car now: TrafficSignDisplayControl, SpeedAcceleration', '# Never seen on this car: FASuS (instance 1; also 2)']);
+        subs['de.x.TrafficSignDisplayControl'].available = false;
+        assert.deepStrictEqual(live.providers(150)[1], '# Seen before: TrafficSignDisplayControl 17:02:11');
+        live.scale = live.sign.scale = 'class';
+        live.dirty = true;
+        live.stop();
+        live = new P.Live({ signals, targets, log: null, file });
+        assert.deepStrictEqual([live.up['de.x.TrafficSignDisplayControl'], live.up['de.x.FASuS'], live.sign.scale], ['17:02:11', undefined, 'class'], 'kept across a restart');
+        fs.unlinkSync(file);
+    },
+    'the speed limit of BMW\'s display: read as the G21\'s list defines it, plain limits only, its scale settled by a sign that can only mean one'() {
+        const { Sign, display, recognition, scaleOf, flashOff } = require(A + 'mt_sign');
+        const D8 = (n, more) => Object.assign({ invalidFlag: 0, displaySymbolStyle: 'ECE', displayNoPassingRestriction: 'KEIN_UEBERHOLVERBOT_ERKANNT', displayRemainingDistanceNoPassingRestriction: 0,
+            displaySpeedLimitSupplemental: 'KEIN_ZUSATZZEICHEN', displaySpeedLimitUnit: 'KM_H', displaySpeedLimit: n, displaySpeedLimitWarning: 'SLI_WARNUNG_NICHT_ANGEFORDERT' }, more || {});
+        const byNumber = { invalidFlag: 0, displaySymbolStyle: 0, displayNoPassingRestriction: 0, displaySpeedLimitSupplemental: 0, displaySpeedLimitUnit: 0, displaySpeedLimit: 18, displaySpeedLimitWarning: 2 };
+        assert.deepStrictEqual([display(D8(18)).raw, display(byNumber).raw, display(byNumber).warn, display({ value: D8(18) }).raw], [18, 18, 2, 18], 'enums by name or number');
+        [{ invalidFlag: 1 }, { invalidFlag: undefined }, { displaySymbolStyle: 'ECE_UNSURE' }, { displaySymbolStyle: 'US' }, { displaySpeedLimitUnit: 'MPH' }, { displaySpeedLimitUnit: 'NICHT_VERFUEGBAR' }, { displaySpeedLimitSupplemental: 'REGEN' },
+            { displaySpeedLimitSupplemental: 'ANHAENGER' }, { displayNoPassingRestriction: 'UEBERHOLVERBOT_PKW' }, { displaySpeedLimit: 0 }, { displaySpeedLimit: 255 }, { displaySpeedLimit: '50' }]
+            .forEach((m) => { const x = display(D8(18, m)); assert.ok(x.raw === 0 && x.why, JSON.stringify(m)); });
+        [null, 5, 'x', {}, { other: 1 }].forEach((x) => assert.strictEqual(display(x).raw, 0));
+        // a class: x 5 km/h, as FASuS names them (_50 = 10, _90 = 18)
+        const T = (c, more) => Object.assign({ presentWithdrawalLimitSpeed: 1, recognitionNoPassing: 0, nextClassLimitSpeed: 255, presentClassLimitSpeed: c, countryCodingTrafficSign: 0, unitOfMeasurementSpeedLimit: 0, displaySupplementalSign: 0, controlSLIWarning: 0 }, more || {});
+        assert.deepStrictEqual([10, 18, 26].map((c) => recognition(T(c)).raw), [50, 90, 130]);
+        [{ presentClassLimitSpeed: 0 }, { presentClassLimitSpeed: 255 }, { presentClassLimitSpeed: 254 }, { presentClassLimitSpeed: 29 }, { presentWithdrawalLimitSpeed: 2 }, { presentWithdrawalLimitSpeed: 3 }, { unitOfMeasurementSpeedLimit: 1 },
+            { countryCodingTrafficSign: 15 }, { displaySupplementalSign: 15 }, { displaySupplementalSign: 2 }, { recognitionNoPassing: 1 }].forEach((m) => assert.strictEqual(recognition(T(18, m)).raw, 0, JSON.stringify(m)));
+        // which figure settles how displaySpeedLimit counts
+        assert.deepStrictEqual([5, 10, 25, 30, 8, 18, 26, 50, 90, 130, 33].map(scaleOf), [null, null, null, null, 'class', 'class', 'class', 'kmh', 'kmh', 'kmh', null]);
+        const up = { display: true, recognition: true };
+        let s = new Sign({}), t = 1e6;
+        const say = (n, more) => { t += 30000; s.feed('display', D8(n, more), t); return s.read(t + 100, up).limit; };
+        assert.deepStrictEqual([say(10), say(20), say(18), say(10), say(20)], [0, 0, 90, 50, 100]);
+        assert.strictEqual(s.scale, 'class');
+        assert.deepStrictEqual([say(90), say(18)], [0, 0], 'a value that says otherwise: nothing drawn from it any more');
+        s = new Sign({});
+        assert.deepStrictEqual([say(30), say(50), say(30)], [0, 50, 30]);
+        s = new Sign({ scale: 'class' });
+        assert.strictEqual(say(10), 50, 'known from an earlier drive');
+        assert.strictEqual(s.read(t + 3600000, up).limit, 50, 'sent only when it changes: holds while the provider is there');
+        assert.strictEqual(s.read(t + 100, { display: false }).limit, 0);
+        s.gone('display');
+        assert.strictEqual(s.read(t + 100, up).limit, 0, 'a provider that went away: a new value first');
+        // a burst of changes is no repeating sender; one that repeats the same value and then stops is over after 3 s
+        for (let i = 0; i < 12; i++) { t += 200; s.feed('display', D8(18, { displayRemainingDistanceNoPassingRestriction: i }), t); }
+        assert.strictEqual(s.read(t + 60000, up).limit, 90);
+        for (let i = 0; i < 12; i++) { t += 500; s.feed('display', D8(18), t); }
+        assert.deepStrictEqual([s.read(t + 2500, up).limit, s.read(t + 3500, up).limit], [90, 0]);
+        // read and notified at the same moment: one message
+        s = new Sign({ scale: 'class' }); t += 1e5;
+        for (let i = 0; i < 9; i++) s.feed('display', D8(18), t + i);
+        assert.strictEqual(s.read(t + 60000, up).limit, 90);
+        // the recognition is an event: used while it keeps coming; it settles the scale, and must agree
+        s = new Sign({}); t += 1e6;
+        s.feed('recognition', T(10), t); assert.strictEqual(s.read(t + 10, up).limit, 0, 'one alone is not enough');
+        for (let i = 0; i < 6; i++) { t += 1000; s.feed('recognition', T(10), t); }
+        assert.strictEqual(s.read(t + 10, up).limit, 50);
+        s.feed('display', D8(10), t); assert.deepStrictEqual([s.read(t + 10, up).limit, s.scale], [50, 'class']);
+        s.feed('display', D8(18), t + 20); assert.ok(s.read(t + 30, up).limit === 0 && /differ/.test(s.read(t + 30, up).why));
+        assert.strictEqual(s.read(t - 5, up).limit, 0, 'a clock that went back');
+        assert.deepStrictEqual([0, 1, 2].map((w) => [100, 350, 800].map((x) => flashOff(w, x))), [[false, false, false], [false, false, true], [false, true, true]]);
+    },
     'the car-signal types: resolved from the unit\'s list as it is (by reference), BMW\'s sign first, settings left out'() {
         const P = require(A + 'mt_probe'), fs = require('fs'), os = require('os'), path = require('path');
         // the app's own interface config's form
@@ -178,7 +258,9 @@ module.exports = {
                 displaySpeedLimitAndNoPassingRestriction: { dataRef: T + 'Sign', notifier: { id: 6 } } }, methods: [{ name: 'setSomething' }] },
             'de.bmw.dass.TrafficSignRecognition': { events: [{ name: 'TrafficSignRecognition', eventId: 32769, eventgroups: [1], outputs: [{ dataRef: 'UInt8', defaultValue: 255, name: 'presentClassLimitSpeed' }] }] },
             'de.bmw.infotainment.navigation.ADAS': { fields: { speedLimitProfileNavGraph2: { dataRef: 'UInt8', getter: { id: 1 }, setter: {} } } },
+            'de.bmw.infotainment.Kombi9': { fields: { statusAnzeige: { dataRef: T + 'Wrap', notifier: { id: 1 } }, statusColour: { dataRef: T + 'Unit', getter: { id: 2 } } } },
         }, datatypes: {
+            [T + 'Wrap']: { type: 'struct', members: [{ name: 'inner', dataRef: T + 'Tempo' }] }, [T + 'Tempo']: { type: 'struct', members: [{ name: 'wrap', dataRef: T + 'Wrap' }, { name: 'tempoLimit', dataRef: 'UInt8' }] },
             [T + 'Base']: { type: 'struct', members: [{ name: 'qualifier', dataRef: T + 'Unit' }] },
             [T + 'Sign']: { type: 'struct', extends: T + 'Base', members: [{ name: 'limit', dataRef: T + 'Value', defaultValue: 255 }, { name: 'names', dataRef: T + 'Many' }, { name: 'self', dataRef: T + 'Sign' }] },
             [T + 'Value']: { type: 'typedef', dataRef: T + 'Value2' }, [T + 'Value2']: { type: 'typedef', baseType: 'UInt8' },
@@ -192,7 +274,9 @@ module.exports = {
         assert.deepStrictEqual(lines.slice(0, 4), ['> ' + TSD, '    displaySpeedLimitAndNoPassingRestriction (s):', '        qualifier: Enum{KMH=0, MPH=1}', '        limit: UInt8 (none: 255)']);
         assert.ok(/^ {8}names: Enum\{SIGN_0=0/.test(lines[4]) && lines.some((l) => /SIGN_295=59\}$/.test(l)), 'every value of BMW\'s sign named, however many');
         assert.deepStrictEqual(lines.slice(lines.indexOf('        self: Sign ...')), ['        self: Sign ...', '    displayColorLabel (s): Missing', '    displayForesight (s): [{ qualifier: Enum{KMH=0, MPH=1} }]',
-            '> de.bmw.dass.TrafficSignRecognition', '    TrafficSignRecognition [event]:', '        presentClassLimitSpeed: UInt8 (none: 255)', '> ' + SET, '    displayStatusSpeedLimitAssist (s): Enum{KMH=0, MPH=1}']);
+            '> de.bmw.dass.TrafficSignRecognition', '    TrafficSignRecognition [event]:', '        presentClassLimitSpeed: UInt8 (none: 255)', '> ' + SET, '    displayStatusSpeedLimitAssist (s): Enum{KMH=0, MPH=1}',
+            '  de.bmw.infotainment.Kombi9', '    statusAnzeige (s): has inner.tempoLimit'], 'found by what is in its type too');
+        assert.ok(P.grouped(res, 150).some((l) => /^ {6}~statusAnzeige\(s\)$/.test(l)));
         // the app's own config first, where this build reads the signal
         const own = (iface) => { if (iface !== TSD) throw new Error('no config'); return { fields: { displaySpeedLimitAndNoPassingRestriction: { schema: limit }, displayColorLabel: { schema: { t: 'Bool' } } }, events: {} }; };
         assert.deepStrictEqual(P.types(res, 150, own).slice(1, 6), ['    displaySpeedLimitAndNoPassingRestriction (s):', '        speedLimit: UInt8', '        unit: Enum{KMH=0, MPH=1}', '        next: [{ value: UInt16 }]', '    displayColorLabel (s): Bool']);
@@ -280,14 +364,18 @@ module.exports = {
             'de.bmw.infotainment.navigation.ADAS': { fields: { speedLimitProfileNavGraph2: { getter: 1, setter: 1 } } },
             'de.bmw.infotainment.x.NoInstance': { fields: { statusSpeedLimitX: { getter: 1 } } },
             'de.bmw.dass.settingsdriverassistancefunctions.SettingsDriverAssistanceFunctions': { fields: { settingSpeedLimitAssist: { getter: { reliable: true }, notifier: { id: 5 }, setter: {} }, displayStatusSpeedLimitAssist: { getter: { id: 0 }, notifier: { id: 6 } } } },
-        }, instanceIDs: { 'de.bmw.dass.driverassistanceapplications.TrafficSignDisplayControl': { 1: 1 }, 'de.bmw.infotainment.fasus.FASuS': { 1: 1 },
+            // what 0.3.8 took for ACC on the G21, and a signal whose name says nothing but its type does
+            'de.bmw.x.SpeedAcceleration': { fields: { LateralAccelerationCenterOfGravity: { notifier: { id: 1 } }, isVisibleMenuUserAccounts: { getter: { id: 2 } }, statusActualValuePowerACCompressor: { notifier: { id: 3 } }, wlanAccessPointSettings: { notifier: { id: 4 } } } },
+            'de.bmw.x.Kombi9': { fields: { statusAnzeige: { dataRef: 'T.Wrap', notifier: { id: 1 } }, statusFarbe: { dataRef: 'UInt8', notifier: { id: 2 } } } },
+        }, datatypes: { 'T.Wrap': { type: 'struct', members: [{ name: 'inner', dataRef: 'T.Tempo' }] }, 'T.Tempo': { type: 'typedef', dataRef: 'T.Tempo2' }, 'T.Tempo2': { type: 'struct', members: [{ name: 'tempoLimit', dataRef: 'UInt8' }] } }, instanceIDs: { 'de.bmw.x.SpeedAcceleration': { 1: 1 }, 'de.bmw.x.Kombi9': { 1: 1, 2: 2 }, 'de.bmw.dass.driverassistanceapplications.TrafficSignDisplayControl': { 1: 1 }, 'de.bmw.infotainment.fasus.FASuS': { 1: 1 },
             'de.bmw.infotainment.navigation.adasng.CCP': { Main_Instance: 7 }, 'de.bmw.infotainment.navigation.ADAS': { 1: 1 },
             'de.bmw.dass.settingsdriverassistancefunctions.SettingsDriverAssistanceFunctions': { 1: 1 } } }));
         const r = cp.spawnSync('python3', [path.join(__dirname, '..', 'tools', 'build_app.py'), '--pick', f], { encoding: 'utf8' });
         fs.unlinkSync(f);
         assert.strictEqual(r.status, 0, r.stderr);
         const out = JSON.parse(r.stdout);
-        assert.deepStrictEqual(out.targets.map((t) => t.iface.split('.').pop()), ['TrafficSignDisplayControl', 'FASuS', 'CCP', 'SettingsDriverAssistanceFunctions']);
+        assert.deepStrictEqual(out.targets.map((t) => t.iface.split('.').pop()), ['TrafficSignDisplayControl', 'FASuS', 'CCP', 'SettingsDriverAssistanceFunctions', 'Kombi9']);
+        assert.deepStrictEqual([out.targets[4].fields, out.targets[4].others], [{ statusAnzeige: 's' }, ['2']], 'by what is in its type');
         assert.deepStrictEqual(out.targets[3].fields, { displayStatusSpeedLimitAssist: 's' }, 'no setting; a getter without an id is never asked for');
         assert.deepStrictEqual(out.targets[0].fields, { displayColor: 'r', displaySpeedLimit: 'rs' });       // the setter-only field left out
         assert.deepStrictEqual(out.targets[1].fields, { statusDCCLimiter: 'r', statusNextSpeedLimitRecognition: 'rs', statusSLITextMessage: 's' });

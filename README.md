@@ -41,9 +41,9 @@ from photos of the real cluster ([docs/DESIGN.md](docs/DESIGN.md)) and redrawn b
 ### Speed limit sign
 
 With **Appearance → Speed limit sign** on, supported km/h signs appear [on the lower edge of the left panel](screenshots/30-speed-limit.png),
-above the range and clock. The screenshot uses a simulated 40 km/h signal. BMW's original sign stays in its own
-position until M Track receives a compatible current reading. On the G21 that is still to come: its signal is
-`displaySpeedLimitAndNoPassingRestriction`, whose members **Diagnostics → Car signals → Types** lists.
+above the range and clock. The screenshot uses a simulated 40 km/h signal, in the G21's own format. BMW's original sign
+stays in its own position for anything but a plain limit, and until the car sends one. Whether the G21 sends it to the
+head unit at all is still to be seen: **Diagnostics → Car signals → History**, after a drive, says so.
 
 ### Door notice
 
@@ -128,7 +128,7 @@ Update, remove and recovery are covered in [docs/INSTALL.md](docs/INSTALL.md).
 npm install && npx playwright install chromium   # Playwright, for screenshots only
 npm test                                         # 123 unit and integration tests (also on Node 8.16.2)
 npm run emu                                      # cluster http://localhost:8090, centre screen http://localhost:8077
-npm run shots                                    # 42 scenarios with expected decisions, screenshots/
+npm run shots                                    # 45 scenarios with expected decisions, screenshots/
 npm run build                                    # the Store's build, locally (inspection only: a placeholder SDK)
 ```
 

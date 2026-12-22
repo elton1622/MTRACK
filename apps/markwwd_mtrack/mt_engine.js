@@ -28,6 +28,7 @@ const { Spring, Lead } = require('./mt_smooth');
 const { DieselSim } = require('./mt_sim');
 const Sg = require('./mt_signals');
 const Probe = require('./mt_probe');
+const { flashOff } = require('./mt_sign');
 let Targets = [];
 try { Targets = require('./mt_probe_targets'); if (!Array.isArray(Targets)) Targets = []; } catch (e) { Targets = []; }
 const { Signals } = Sg;
@@ -135,7 +136,7 @@ class Engine extends EventEmitter {
     /* ---------------- the car's speed-limit signals (read and recorded, for Diagnostics > Car signals) ---------------- */
     /**
      * The signals the build added on this head unit are read in the background, a while after the start, and their
-     * changes recorded (mt_probe.Live). Only a supported current sign can move to the left panel.
+     * changes recorded (mt_probe.Live). M Track's own speed-limit sign is read from two of them (mt_sign.js).
      * A mark is left in the data folder while subscribing. A start that finds the mark (the app hung or crashed
      * while subscribing them; ending in good order takes it away) leaves them alone until Car signals is opened by hand.
      */
@@ -353,12 +354,15 @@ class Engine extends EventEmitter {
         const view = mask && !this.demo && (choice === 'window' || choice === 'notice') ? choice : 'bar';
         return { text, doors: mask, triangle: active ? (cc.red ? 3 : 2) : (mask ? 1 : 0), view };
     }
-    // A missing or ambiguous limit leaves the factory window open. Sample limits stay in the demo.
+    /**
+     * The speed limit M Track draws itself: { limit: km/h, off: in the dark part of the flash of BMW's speed warning }, or
+     * null: BMW's own sign shows through its window (none to draw, or not a plain one). The demo has samples of its own.
+     */
     _limit(now) {
         if (this.get('carSign') === false) return null;
-        if (!this.demo) return this.probe ? this.probe.limit(now) : null;
-        const s = Math.floor(Math.max(0, now - this.demo.start) / 6000) % 3;
-        return [50, 90, 120][s];
+        if (this.demo) return { limit: [50, 90, 120][Math.floor(Math.max(0, now - this.demo.start) / 6000) % 3], off: false };
+        const r = this.probe ? this.probe.limit(now) : null;
+        return r && r.limit ? { limit: r.limit, off: flashOff(r.warn, now) } : null;
     }
 
     _bcClick() {
@@ -523,7 +527,7 @@ class Engine extends EventEmitter {
         return V.build({
             t, sc, cold, rpm: rpmShown, shift, mode: this.demo ? (t.mode || 'sport') : s.mode,
             bc: { page: this.pages.current(), index: this.pages.index(), count: this.pages.count() },
-            demo: !!this.demo, night, get: this.get, message: this._message(now), limit: this._limit(now),
+            demo: !!this.demo, night, get: this.get, message: this._message(now), sign: this._limit(now),
         });
     }
 
@@ -591,7 +595,7 @@ class Engine extends EventEmitter {
         const shift = this.prevLights.update(t.rpm, sc, cold, now, this.get('shiftFlash') !== false);
         const mode = this.demo ? (t.mode || 'sport') : t.mode;
         const view = V.build({ t, sc, cold, rpm: t.rpm, shift, mode, bc: { page: this.pages.current(), index: this.pages.index(), count: this.pages.count() },
-            demo: !!this.demo, night: false, get: this.get, message: this._message(now), limit: this._limit(now) });
+            demo: !!this.demo, night: false, get: this.get, message: this._message(now), sign: this._limit(now) });
         return { view, t, sc, cold, rpm: t.rpm, shift, mode, get: this.get, speedText: require('./mt_format').speed(t.speed, this.get('speedCal')) };
     }
 
@@ -615,7 +619,7 @@ class Engine extends EventEmitter {
             bc: { mode: this.get('bcMode'), page: this.pages.current(), clicks: this.bc.clicks, source: this.bc.lastSource,
                 available: this.bc.available(), lastAt: this.lastBc || null, peekLeft: this.peek.left(now) },
             errors: this.guard.count(), tripped: this.guard.tripped(), killed: this.killed, killPath: this.killPath,
-            msgRate: Math.round(rate), engine: this.tele.get('engine'),
+            msgRate: Math.round(rate), engine: this.tele.get('engine'), sign: this._limit(now),
         };
     }
     _status(now, s) {

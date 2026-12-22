@@ -59,7 +59,7 @@ const IF = {
     FES: 'de.bmw.infotainment.drivingexcitement.FES', KIF: 'de.bmw.infotainment.KombiIF', ENV: 'de.bmw.infrastructure.EnvironmentalInformation',
     LIGHT: 'de.bmw.body.Light', CCM: 'de.bmw.infotainment.checkcontrol.CheckControlMaster', KI2: 'de.bmw.infotainment.KombiInterface_2',
     VEH: 'de.bmw.infotainment.vehicle.Vehicle', MD: 'de.bmw.infotainment.misc.MDrive', TPMS: 'de.bmw.infotainment.vehicle.TPMS',
-    DOORS: 'de.bmw.body.DoorsWindowsRoofMirrors',
+    DOORS: 'de.bmw.body.DoorsWindowsRoofMirrors', SIGN: 'de.bmw.dass.driverassistanceapplications.TrafficSignDisplayControl',
 };
 const Car = {
     scenario: 'drive',       // drive (the diesel model loops) | parked | manual
@@ -170,6 +170,15 @@ function doors() {
     feed(IF.DOORS, 'CentralLockingSystemAndPanelStatus', { statusDoorSwitchDRD: Car.door ? 'TUERKONTAKT_OFFEN' : 'TUERKONTAKT_GESCHLOSSEN',
         statusDoorSwitchPSD: 'TUERKONTAKT_GESCHLOSSEN', statusDoorSwitchDRDR: 'TUERKONTAKT_GESCHLOSSEN', statusDoorSwitchPSDR: 'TUERKONTAKT_GESCHLOSSEN' });
 }
+// the recognized limit as the G21's interface list has it (displaySpeedLimit as a class: x 5 km/h), only when it changes;
+// 0: no provider for it, as a car without that signal. more: members to send otherwise (a supplementary sign, a warning)
+function speedLimit(kmh, more) {
+    Car.limit = kmh || 0;
+    if (!Car.limit) { feedClients.forEach((s) => { try { s.write(JSON.stringify({ iface: IF.SIGN, available: false }) + '\n'); } catch (e) { /* gone */ } }); return; }
+    feed(IF.SIGN, 'displaySpeedLimitAndNoPassingRestriction', Object.assign({ invalidFlag: 0, displaySymbolStyle: 'ECE', displayNoPassingRestriction: 'KEIN_UEBERHOLVERBOT_ERKANNT',
+        displayRemainingDistanceNoPassingRestriction: 0, displaySpeedLimitSupplemental: 'KEIN_ZUSATZZEICHEN', displaySpeedLimitUnit: 'KM_H', displaySpeedLimit: Car.limit / 5,
+        displaySpeedLimitWarning: 'SLI_WARNUNG_NICHT_ANGEFORDERT' }, more || {}));
+}
 setInterval(sendFast, 50);
 setInterval(sendSlow, 500);
 
@@ -278,6 +287,7 @@ function control(m) {
     else if (a === 'cold') Car.cold = !!m.value;
     else if (a === 'tyreLow') Car.tyreLow = !!m.value;
     else if (a === 'noSign') Car.sign = !m.value;       // BMW recognizes no speed limit: no sign under the panel
+    else if (a === 'limit') speedLimit(m.value, m.more);
     else if (a === 'door') { Car.door = !!m.value; doors(); }
     else if (a === 'lose') {
         Car.lost[m.value] = !!m.on;
@@ -304,7 +314,7 @@ setInterval(() => {
     if (!streams.size) return;
     const snap = cr.snapshot();
     const msg = JSON.stringify({ t: 'scene', scene: snap, car: { scenario: Car.scenario, mode: Car.mode, at: Car.at, dayNight: Car.dayNight, lost: Car.lost, cold: Car.cold,
-        tyreLow: !!Car.tyreLow, sign: Car.sign !== false, door: !!Car.door, kill: fs.existsSync(killFile()), anims: cr.playAnims !== false, ccShown: Date.now() < (Car.ccPopupUntil || 0),
+        tyreLow: !!Car.tyreLow, sign: Car.sign !== false, limit: Car.limit || 90, door: !!Car.door, kill: fs.existsSync(killFile()), anims: cr.playAnims !== false, ccShown: Date.now() < (Car.ccPopupUntil || 0),
         sim: raw() }, app: appStatus, logs: logs.slice(-40), centre: NO_CENTRE ? null : 'http://localhost:' + CENTRE_PORT });
     if (msg === lastPush) return;
     lastPush = msg;

@@ -59,17 +59,19 @@ No source code was copied from cluster_themes, adam_mtrack, adam_shiftlights or 
 
 ### The recognized speed limit on the G21
 
-Names and access from the head unit's own interface list (`/etc/oap/someip/someip-interfaces.json`, 689 interfaces),
-photographed in Diagnostics → Car signals in December 2026. The members and value names are still to be read (0.3.8).
+Names, access and types from the head unit's own interface list (`/etc/oap/someip/someip-interfaces.json`, 689
+interfaces), photographed in Diagnostics → Car signals in December 2026. **Parked, none of these had sent a value**
+(FASuS, which can be asked, did not answer either): whether the G21 has their providers is still to be seen on a drive.
 
-| Interface · signal | Access | Note |
+| Interface · signal | Access | What it holds |
 |---|---|---|
-| `de.bmw.dass.driverassistanceapplications.TrafficSignDisplayControl` · `displaySpeedLimitAndNoPassingRestriction` | notified only | what BMW's display shows, by its name: the first candidate |
-| the same · `displayForesight`, `displayDriverAssistanceLongitudinal`, `displayColorLabel` | notified only | the next limit; the limiter and cruise control, perhaps LIM ASSIST; a label |
-| `de.bmw.dass.TrafficSignRecognition` · `TrafficSignRecognition` | event | `presentClassLimitSpeed`, `nextClassLimitSpeed` (UInt8, 255 none), `presentWithdrawalLimitSpeed` (3 none), `recognitionNoPassing` (15 none), ... |
-| `de.bmw.infotainment.navigation.externalize.adasng.CCP` · `effectiveSpeedLimit`, `speedLimitUnit`, `variableSpeedLimitSign` | events | the navigation's limit (`speedLimit`, UInt32), its unit |
-| `de.bmw.infotainment.fasus.FASuS` · `statusNextSpeedLimitRecognition`, `statusRoadSignConfigStatus`, `statusSLITextMessage` | read, notified | |
-| `de.bmw.environmentalmodel.SignRecognitionFrontCamera`, `...Legacy` | events | the camera's raw signs (`trafficSignType`, `trafficSignID`, ...) |
+| `de.bmw.dass.driverassistanceapplications.TrafficSignDisplayControl` · `displaySpeedLimitAndNoPassingRestriction` | notified | `invalidFlag`; `displaySymbolStyle` (`ECE` 0, `ECE_UNSURE` 1, US, China, Korea, Japan); `displaySpeedLimit` (UInt8); `displaySpeedLimitUnit` (`KM_H` 0, `MPH` 1, 2 none); `displaySpeedLimitSupplemental` (`KEIN_ZUSATZZEICHEN` 0, `UHRZEIT` 1, `REGEN` 2, `SCHNEE` 3, `NEBEL` 9, `ANHAENGER` 11, `ZONE` 12, ...); `displayNoPassingRestriction` (`KEIN_UEBERHOLVERBOT_ERKANNT` 0, `UEBERHOLVERBOT_PKW` 1, ...); `displaySpeedLimitWarning` (0 none, 1 asked for, 2 stage 2) |
+| the same · `displayDriverAssistanceLongitudinal` | notified | the limiter and cruise control: `StatusSLA` (0 off, 1 manual, 2 automatic), `dispSLD` (`dispSLDStatus`: `SLD_OFF` 0, `SLD_STANDBY` 1, `SLD_ACTIVE` 2; `dispLIMStatus`), `valueRequestedSpeed`: a LIMIT symbol of M Track's own could come from here |
+| the same · `displayForesight` | notified | the next limit: `dispSpeedForesight` (`SPEED_50` 10, `SPEED_90` 18: a class, x 5 km/h), its distance |
+| `de.bmw.dass.TrafficSignRecognition` · `TrafficSignRecognition` | event | `presentClassLimitSpeed` (255 none), `presentWithdrawalLimitSpeed` (1 a limit, 2 its end), `displaySupplementalSign`, `recognitionNoPassing`, `unitOfMeasurementSpeedLimit`, `controlSLIWarning`, ... |
+| `de.bmw.infotainment.fasus.FASuS` · `statusNextSpeedLimitRecognition` | read, notified | `nextClassLimitSpeed` names the classes: `_5` 1, `_50` 10, `_90` 18, `_130` 26, `AUFHEBUNG_ALLES` 0, 254 and 255 none |
+| `de.bmw.infotainment.navigation.externalize.adasng.CCP` · `effectiveSpeedLimit`, `speedLimitUnit` | events | the navigation's limit (`speedLimit`, UInt32; `KMH` 0): from the map, not the sign BMW shows |
+| `de.bmw.environmentalmodel.SignRecognitionFrontCamera`, `...Legacy` | events | the camera's raw signs, with type, value, position and quality |
 
 The list's form (as the kit's `sigdoc.py` reads it): a field has a `dataRef` into `datatypes` (`struct` with `members`
 and `extends`, `enum` with `items`, `typedef`, `array` with `elementDataRef`), an event has `outputs`. A `getter`

@@ -40,6 +40,7 @@
 | `mt_smooth.js` | the blades' spring and the shift lights' optional look-ahead |
 | `mt_format.js`, `mt_readouts.js` | how each readout is written (speed, clock, units) and the BC / side-block readouts |
 | `mt_sim.js` | the deterministic diesel model (demo and emulator) |
+| `mt_sign.js` | M Track's own speed-limit sign: which of the car's limits may be drawn, and how its figure counts |
 | `mt_probe.js`, `mt_probe_targets.js` | Diagnostics → Car signals: the names in the head unit's own interface list that may carry the speed limit, how the car gives each (its type: members and value names), and the values of those the build found, read in the background and each change recorded with the time and the car's speed (read-only) |
 | `tools/build_app.py` | the Store's build entry. `app.json` "signals" holds only what a car installed with. On a head unit this tries each candidate (`app.json` "signalsToTry", and the car's speed-limit signals it finds by name) against BMW's interface generator, adds those that generate, writes the outcome into `mt_probe_targets.js`, then runs the kit's build. A trial that cannot run, or that takes what 0.3.2 was refused for, adds nothing |
 | `mt_emufeed.js` | emulator only, loaded only when `MTRACK_EMU_FEED` is set |

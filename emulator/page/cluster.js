@@ -317,7 +317,7 @@
         if (!car || car.sign !== false) {
             ctx.fillStyle = '#e0242a'; ctx.beginPath(); ctx.arc(536, 620, 45, 0, Math.PI * 2); ctx.fill();
             ctx.fillStyle = '#f4f4f4'; ctx.beginPath(); ctx.arc(536, 620, 34, 0, Math.PI * 2); ctx.fill();
-            ctx.fillStyle = '#16181c'; ctx.font = '500 34px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('90', 536, 632);
+            ctx.fillStyle = '#16181c'; ctx.font = '500 34px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(String((car && car.limit) || 90), 536, 632);
         }
         // BMW's own door picture while a door is open, drawn by the KOMBI under the panel (a stand-in, not BMW's art; at
         // the places fitted on two photos of the G21): the car in 3D with the open door red (x 743-1155, y 293-502), the

@@ -82,7 +82,7 @@ module.exports = {
         c.texts = true; c.emit('ready');
         const get = () => undefined, sc = R.resolveScale(get, 'diesel');
         const view = (limit) => V.build({ t: { speed: 0, rpm: 800, stage: 'P', gear: 0, mode: 'sport' }, sc, cold: null, rpm: 800, shift: { lit: 0, flash: false, on: true },
-            mode: 'sport', bc: { page: 'trip', index: 0, count: 4 }, demo: false, night: false, get, limit });
+            mode: 'sport', bc: { page: 'trip', index: 0, count: 4 }, demo: false, night: false, get, sign: { limit, off: false } });
         out.apply(view(50));
         const spec = V.TEXT.limit, L = require(A + 'mt_config').PANELS.limit;
         c.sent = [];

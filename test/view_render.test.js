@@ -249,7 +249,7 @@ module.exports = {
                 a.forEach((x) => { if (typeof x === 'string' && x[0] === '#') colours.push(x); });
                 return 0;
             } });
-            const t = Object.assign({}, T0, { speed: 0, gear: 0, stage: 'P' }), g = get({}), view = build(t, {}, { message, limit });
+            const t = Object.assign({}, T0, { speed: 0, gear: 0, stage: 'P' }), g = get({}), view = build(t, {}, { message, sign: limit ? { limit, off: false } : null });
             Pv.draw(cv, 0, 0, 0.4, { view, t, sc: R.resolveScale(g, 'diesel'), rpm: 800, shift: { lit: 0 }, mode: 'sport', get: g, speedText: '0' });
             return { texts, n: (s) => texts.filter((x) => x === s).length, has: (c) => colours.indexOf(c) >= 0 };
         };
@@ -267,15 +267,18 @@ module.exports = {
     },
     'view: M Track\'s own speed-limit sign on the left wing\'s bottom edge; BMW\'s window closes while it shows'() {
         const L = C.PANELS.limit, SG = C.CAR.signWindow;
-        const v = build(T0, {}, { limit: 50 });
+        const v = build(T0, {}, { sign: { limit: 50, off: false } });
         assert.deepStrictEqual([v.uniforms.bg.u_msg[3], v.uniforms.bg.u_fade[0], v.texts.limit.text, v.texts.limit.scale], [1, 0, '50', 1]);
-        const three = build(T0, {}, { limit: 120 });
+        const three = build(T0, {}, { sign: { limit: 120, off: false } });
         assert.ok(three.texts.limit.text === '120' && three.texts.limit.scale < 1, 'three figures smaller');
         assert.ok(F.width(F.lbl, '120', L.cap, 0) * three.texts.limit.scale < 2 * L.r * L.ring[0] - 4, 'inside the ring');
         assert.ok(F.width(F.lbl, '90', L.cap, 0) < 2 * L.r * L.ring[0] - 8);
+        // the dark part of a speed warning's flash: neither the sign nor its figure, and BMW's window stays closed
+        const dark = build(T0, {}, { sign: { limit: 50, off: true } });
+        assert.deepStrictEqual([dark.uniforms.bg.u_msg[3], dark.uniforms.bg.u_fade[0], dark.texts.limit.text], [0, 0, '']);
         // no limit known, or one that is no sign's figure: BMW's own sign through its window, as before
         [undefined, null, 0, 3, 400, NaN, '50'].forEach((x) => {
-            const b = build(T0, {}, { limit: x });
+            const b = build(T0, {}, { sign: x === undefined ? undefined : { limit: x } });
             assert.deepStrictEqual([b.uniforms.bg.u_msg[3], b.uniforms.bg.u_fade[0], b.texts.limit.text], [0, 1, ''], String(x));
         });
         assert.strictEqual(build(T0, { carSign: false }, {}).uniforms.bg.u_fade[0], 0);

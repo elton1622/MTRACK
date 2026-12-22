@@ -223,11 +223,9 @@ bottom edge is at y 575 at this size. A white disc in a red ring (0.77 to 0.98 r
 figure a text layer in the label face (25 px capitals, 20 px for three figures).
 
 The KOMBI draws its own sign under the panel at BMW's place (`CAR.signWindow`) and a window cannot move it. So M
-Track's sign needs the limit as a number, and shows only when it has one (`build({ limit })`; BMW's window is then
-closed). The live reader accepts a single `TrafficSignDisplayControl.displaySpeedLimit` field with exactly
-`speedLimit`, `unit` and `state`. The head unit must define KMH and VALID in those enums. This matches the emulator
-fixture. The G21 has no such field: its sign is `TrafficSignDisplayControl.displaySpeedLimitAndNoPassingRestriction`,
-notified only, without a getter (docs/RESEARCH.md). Diagnostics → Car signals → Types lists its members.
+Track's sign needs the limit as a number, and shows only when it has one (`build({ sign })`; BMW's window is then
+closed). `mt_sign.js` reads it from the car's own signals as the G21 defines them (docs/RESEARCH.md) and says why when
+it does not; Diagnostics → Car signals shows that on its first line.
 
 ## Corrections (0.2.1)
 

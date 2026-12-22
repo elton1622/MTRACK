@@ -16,6 +16,10 @@
  * signals.js does, reads every field it has once when an interface becomes available.
  */
 const net = require('net');
+const C = require('./mt_config');
+
+/** What a build on a G21 adds for the sign (tools/build_app.py): the emulator feeds it (control "limit"). */
+const TARGETS = [{ iface: 'de.bmw.dass.driverassistanceapplications.TrafficSignDisplayControl', instance: '1', fields: { displaySpeedLimitAndNoPassingRestriction: 's' }, events: [] }];
 
 function create(path, log) {
     const handlers = {};      // iface -> [{ field: fn }]
@@ -77,6 +81,7 @@ function create(path, log) {
         sock.on('close', () => { sock = null; setTimeout(connect, 500); });
     }
     connect();
+    C.TIMING.probeDelayMs = 1000;                 // the sign's signals soon after the start here
     log.warn('EMULATOR FEED ACTIVE (' + path + '): vehicle signals come from the emulator, not a car');
     const statusOut = () => {
         const e = attached && attached.engine;
@@ -84,9 +89,10 @@ function create(path, log) {
         const st = e.status();
         send({ status: { reason: st.reason, text: st.reasonText, showing: st.showing, mode: st.mode, theme: st.theme, demo: st.demo, test: st.test,
             parked: st.parked, bc: st.bc, scale: st.scale, cold: st.cold, renderer: st.renderer && { link: st.renderer.link, target: st.renderer.target, errors: st.renderer.errors, layerError: st.renderer.layerError },
-            msgRate: st.msgRate, errors: st.errors, killed: st.killed } });
+            msgRate: st.msgRate, errors: st.errors, killed: st.killed, limit: st.sign ? st.sign.limit : 0 } });
     };
     return {
+        targets: TARGETS,
         watch(iface, instance, h) {
             (handlers[iface] = handlers[iface] || []).push(h);
             const res = {
@@ -101,6 +107,8 @@ function create(path, log) {
                 },
                 shutdown: () => Promise.resolve(),
             };
+            // a provider that was there before: its fields once, as the kit reads them (and a field notifies on subscribing)
+            if (avail[iface] === true) setImmediate(() => Object.keys(h).forEach((f) => { const k = iface + '.' + f; if (avail[iface] !== false && !lost[k] && k in last) h[f](last[k]); }));
             return Promise.resolve(res);
         },
         /** main.js: the engine (and page) whose status goes to the emulator and whose actions it can press. */

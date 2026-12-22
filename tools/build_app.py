@@ -7,7 +7,8 @@ car's signals this build asks for, so that BMW's app manager accepts the app:
   - app.json "signals" holds only what earlier versions installed with on a car. The kit's build reads nothing else,
     so whatever goes wrong here, the app asks for exactly that.
   - Candidates are app.json "signalsToTry" (signals not yet seen to install on a car) and the car's own speed-limit
-    and limiter signals (found by name in the unit's interface list, for Diagnostics > Car signals).
+    and limiter signals (found in the unit's interface list by name, and by what is in their types): M Track's own
+    speed-limit sign is read from two of them (mt_sign.js), Diagnostics > Car signals lists them all.
   - Each candidate is tried against BMW's own interface generator, the one the app manager runs at install (the
     kit's oapgen/gen.js loads it from the unit's firmware): the app's manifest with that candidate added must
     generate. What does is added to "signals"; what does not is left out and named in mt_probe_targets.js, so
@@ -41,18 +42,48 @@ TRIAL_S = 60
 
 # names that say it outright; the limiter's and cruise control's; what is never wanted (bulk map data, settings of
 # other things that only share a word)
-STRONG = re.compile(r'speed.?limit|limit.?info|traffic.?sign|road.?sign|sign.?recogni|limiter|limit.?assist', re.I)
+STRONG = re.compile(r'speed.?limit|limit.?info|traffic.?sign|road.?sign|sign.?recogni|limiter|limit.?assist|limit.?speed'
+                    r'|tempo.?limit|verkehrs.?zeichen|geschwindigkeits.?(begrenz|limit)', re.I)
 ABBR = re.compile(r'(^|[a-z_])SL[IA]([A-Z_]|$)')
-FAMILY = re.compile(r'cruise|speed.?limiter|(^|[a-z_])(DCC|ACC)([A-Z_]|$)|set.?speed', re.I)
+FAMILY = re.compile(r'(?i:cruise|speed.?limiter|(^|[^f])set.?speed)|(^|[a-z_])(DCC|ACC)([A-Z_]|$)')
+# 0.3.2's own (settle's check needs what it asked for): they took Acceleration, UserAccounts and OffsetSpeed for ACC and
+# set speed too
+STRONG_032 = re.compile(r'speed.?limit|limit.?info|traffic.?sign|road.?sign|sign.?recogni|limiter|limit.?assist', re.I)
+FAMILY_032 = re.compile(r'cruise|speed.?limiter|(^|[a-z_])(DCC|ACC)([A-Z_]|$)|set.?speed', re.I)
 NEVER = re.compile(r'NavGraph|Ncap|Tpeg|resourceHandle|Gantry|Charging|SmartAccess', re.I)
 # the interfaces most likely to hold what the cluster shows, first
 ORDER = ['TrafficSignDisplayControl', 'FASuS', 'CCP', 'TrafficSignRecognition', 'SignRecognitionFrontCamera',
          'SignRecognitionFrontCameraLegacy', 'SettingsDriverAssistanceFunctions']
 MAX_IFACES, MAX_PER_IFACE, MAX_MEMBERS, MAX_FAMILY = 12, 16, 60, 8
+MAX_INSIDE_IFACES, MAX_INSIDE = 8, 3        # found by what is in a signal's type: so many interfaces, so many signals of each
 
 
-def strong(name):
-    return bool(STRONG.search(name) or ABBR.search(name))
+def strong(name, as_032=False):
+    return bool((STRONG_032 if as_032 else STRONG).search(name) or ABBR.search(name))
+
+
+def says_limit(ref, datatypes, memo, depth=0):
+    """Whether a type has a member that names a speed limit or a sign (typedefs, arrays, extended structs followed)."""
+    if not isinstance(ref, str) or depth > 8:
+        return False
+    if ref in memo:
+        return memo[ref]
+    memo[ref] = False                       # a type that holds itself
+    d = datatypes.get(ref)
+    if isinstance(d, dict):
+        parts = [m for m in (d.get('members') or []) if isinstance(m, dict)]
+        memo[ref] = any(strong(str(m.get('name', ''))) for m in parts) or any(
+            says_limit(r, datatypes, memo, depth + 1)
+            for r in [m.get('dataRef') for m in parts] + [d.get(k) for k in ('extends', 'dataRef', 'elementDataRef', 'valueDataRef')])
+    return memo[ref]
+
+
+def inside(f, datatypes, memo):
+    """says_limit for a field (its dataRef) or an event (its outputs)."""
+    if not isinstance(f, dict):
+        return False
+    outs = [m for m in (f.get('outputs') or []) if isinstance(m, dict)] if isinstance(f.get('outputs'), list) else []
+    return says_limit(f.get('dataRef'), datatypes, memo) or any(strong(str(m.get('name', ''))) or says_limit(m.get('dataRef'), datatypes, memo) for m in outs)
 
 
 def members(part):
@@ -69,49 +100,67 @@ def usable(x):
 
 
 def pick(db, have=(), as_032=False):
-    """The car's speed-limit signals to look at: [{iface, instance, fields: {name: 'r'|'s'|'rs'}, events: [name]}].
+    """The car's speed-limit signals to look at: [{iface, instance, others, fields: {name: 'r'|'s'|'rs'}, events: [name]}],
+    by their names, then a few more by what is in their types. others: the interface's further instances.
     as_032: what 0.3.2 asked for, for the trial's own check (settle): settings and unusable getters too."""
     interfaces = db.get('interfaces') if isinstance(db, dict) else None
     if not isinstance(interfaces, dict):
         return []
     instance_ids = db.get('instanceIDs') if isinstance(db.get('instanceIDs'), dict) else {}
-    found, family = [], 0
+    datatypes = db.get('datatypes') if isinstance(db.get('datatypes'), dict) else {}
+    found, family, memo, family_re = [], 0, {}, FAMILY_032 if as_032 else FAMILY
     for iface in sorted(interfaces):
         unit = interfaces[iface]
         if iface in have or not isinstance(unit, dict):
             continue
         last = iface.split('.')[-1]
-        whole = strong(last)
-        fields, events = {}, []
+        whole = strong(last, as_032)
+        fields, events, within = {}, [], []
         for name, f in sorted(members(unit.get('fields')).items()):
             if NEVER.search(name) or not isinstance(f, dict) or (name.startswith('setting') and not as_032):
                 continue
-            fam = bool(FAMILY.search(name))
-            if not (whole or strong(name) or (fam and family < MAX_FAMILY)):
+            fam = bool(family_re.search(name))
+            if not (whole or strong(name, as_032) or (fam and family < MAX_FAMILY)):
+                if not as_032 and len(within) < MAX_INSIDE and inside(f, datatypes, memo):
+                    within.append(name)
                 continue
             access = ('r' if (f.get('getter') if as_032 else usable(f.get('getter'))) else '') + ('s' if f.get('notifier') else '')
             if not access or len(fields) + len(events) >= MAX_PER_IFACE:
                 continue
             fields[name] = access
-            family += 1 if fam and not (whole or strong(name)) else 0
-        for name in sorted(members(unit.get('events'))):
-            if NEVER.search(name) or not (whole or strong(name)) or len(fields) + len(events) >= MAX_PER_IFACE:
+            family += 1 if fam and not (whole or strong(name, as_032)) else 0
+        by_name = bool(fields)
+        for name, f in sorted(members(unit.get('events')).items()):
+            if NEVER.search(name) or len(fields) + len(events) >= MAX_PER_IFACE:
                 continue
+            if whole or strong(name, as_032):
+                by_name = True
+            elif as_032 or len(within) >= MAX_INSIDE or not inside(f, datatypes, memo):
+                continue
+            else:
+                within.append(name)
             events.append(name)
+        for name in within:
+            f = members(unit.get('fields')).get(name)
+            access = ('r' if usable(f.get('getter')) else '') + ('s' if f.get('notifier') else '') if isinstance(f, dict) else ''
+            if access and name not in events and len(fields) + len(events) < MAX_PER_IFACE:
+                fields[name] = access
         if not fields and not events:
             continue
         ids = instance_ids.get(iface)
         names = sorted(ids) if isinstance(ids, dict) and ids else []
         if not names:
             continue
-        found.append({'iface': iface, 'instance': '1' if '1' in names else names[0], 'fields': fields, 'events': events})
+        first = '1' if '1' in names else names[0]
+        found.append({'iface': iface, 'instance': first, 'others': [n for n in names if n != first][:6], 'fields': fields, 'events': events, 'by_name': by_name})
     rank = lambda t: (ORDER.index(t['iface'].split('.')[-1]) if t['iface'].split('.')[-1] in ORDER else len(ORDER), t['iface'])
     found.sort(key=rank)
     out, total = [], 0
-    for t in found[:MAX_IFACES]:
+    for t in [t for t in found if t['by_name']][:MAX_IFACES] + [t for t in found if not t['by_name']][:MAX_INSIDE_IFACES]:
         n = len(t['fields']) + len(t['events'])
         if total + n > MAX_MEMBERS:
             break
+        del t['by_name']
         out.append(t)
         total += n
     return out
@@ -242,7 +291,7 @@ def settle(spec, db, catalog):
                 cur, _ = nxt, kept.append(t)
                 continue
             # the interface as a whole does not generate: its members one at a time
-            part, out = {'iface': t['iface'], 'instance': t['instance'], 'fields': {}, 'events': []}, []
+            part, out = {'iface': t['iface'], 'instance': t['instance'], 'others': t['others'], 'fields': {}, 'events': []}, []
             singles = [('fields', n, a) for n, a in t['fields'].items()] + [('events', n, None) for n in t['events']]
             for kind, name, access in singles if len(singles) > 1 else []:
                 if trial.left() < 10:

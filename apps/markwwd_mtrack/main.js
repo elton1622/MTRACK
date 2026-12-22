@@ -22,6 +22,7 @@ function signalSource(bg) {
 function startEngine(bg) {
     try {
         const eng = new Engine({ log: bg.log, settings: bg.settings, signals: signalSource(bg), dataDir: bg.dataDir });
+        if (emuFeed) eng.probeTargets = emuFeed.targets;
         eng.start();
         if (emuFeed) emuFeed.attach({ engine: eng, settings: bg.settings });
         process.on('exit', (code) => { try { eng.stop(!!code); } catch (e) { /* exiting anyway */ } });

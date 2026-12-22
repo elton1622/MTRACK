@@ -389,103 +389,50 @@ module.exports = {
         bare.run(C.TIMING.ccHoldMs + C.TIMING.showHoldMs + 300, 52);
         assert.deepStrictEqual(bare.eng._message(bare.now()), { text: 'Check Control message', doors: 0, triangle: 2, view: 'bar' });
     },
-    async 'left-panel sign requires a current valid km/h display field and closes only the sign window'() {
+    async 'M Track\'s own sign from the car\'s signal: plain limits only, BMW\'s window closed only while it shows, gone with its provider'() {
         const { Live } = require(A + 'mt_probe');
+        const TSD = 'de.bmw.dass.driverassistanceapplications.TrafficSignDisplayControl', FIELD = 'displaySpeedLimitAndNoPassingRestriction';
         const r = rig({ carLim: true });
         r.show(0, 'P');
-        const target = { iface: 'test.TrafficSignDisplayControl', fields: { displaySpeedLimit: 'rs' } };
-        // Deliberately different enum numbers from the emulator. Only the local schema can define them.
-        const schema = { t: 'Struct', e: [{ n: 'speedLimit', t: 'UInt8' },
-            { n: 'unit', t: 'Enum', e: { KMH: 7, MPH: 8 } },
-            { n: 'state', t: 'Enum', e: { VALID: 9, NO_SIGN: 1, CONDITIONAL: 2 } }] };
-        let notify, resolve, polls = 0;
-        const sub = { available: true, proxy: { getValue: (key) => {
-            assert.strictEqual(key, 'displaySpeedLimit');
-            polls++;
-            return new Promise((ok) => { resolve = ok; });
-        } } };
-        const signals = {
-            loadConfig: () => ({ fields: { displaySpeedLimit: { schema } } }),
-            watch: (i, instance, handlers) => { notify = handlers.displaySpeedLimit; return sub; },
-        };
-        const live = r.eng.probe = new Live({ signals, targets: [target], now: r.now });
-        const check = (text, window) => {
-            const v = r.eng.previewModel().view;
-            assert.deepStrictEqual([v.texts.limit.text, v.uniforms.bg.u_msg[3], v.uniforms.bg.u_fade[0]], [text, text ? 1 : 0, window]);
-        };
+        const sub = { available: true, shutdown() {} };
+        let notify = null;
+        const live = r.eng.probe = new Live({ now: r.now, log: null, targets: [{ iface: TSD, instance: '1', fields: { [FIELD]: 's' }, events: [] }],
+            signals: { watch: (i, n, h) => { notify = h[FIELD]; return Promise.resolve(sub); } } });
+        // the value as the G21's interface list has it
+        const send = (limit, more) => notify(Object.assign({ invalidFlag: 0, displaySymbolStyle: 'ECE', displayNoPassingRestriction: 'KEIN_UEBERHOLVERBOT_ERKANNT', displayRemainingDistanceNoPassingRestriction: 0,
+            displaySpeedLimitSupplemental: 'KEIN_ZUSATZZEICHEN', displaySpeedLimitUnit: 'KM_H', displaySpeedLimit: limit, displaySpeedLimitWarning: 'SLI_WARNUNG_NICHT_ANGEFORDERT' }, more || {}));
+        // [the figure, the sign, BMW's window (2: only LIM ASSIST's is open, 3: the sign's too)]
+        const shows = () => { const v = r.eng.previewModel().view; return [v.texts.limit.text, v.uniforms.bg.u_msg[3], v.uniforms.bg.u_fade[0]]; };
+        const BMW = ['', 0, 3], own = (n) => [String(n), 1, 2];
+        assert.deepStrictEqual(shows(), BMW, 'not read yet');
         await live.start();
-        const sign = { speedLimit: 40, state: 9, unit: 7 };
-        notify(sign);
-        check('40', 2);
-        r.run(1100, 0, 'P');
-        assert.strictEqual(polls, 1);
-        notify({ speedLimit: 130, state: 'VALID', unit: 'KMH' });
-        resolve(sign);
-        await Promise.resolve();
-        check('130', 2); // a late getter cannot undo a new notification
-        for (const bad of [{ unit: 8 }, { unit: 'MPH' }, { state: 1 }, { state: 'CONDITIONAL' }, { state: undefined },
-            { speedLimit: '40' }, { speedLimit: 0 }, { speedLimit: 41 }, { speedLimit: 255 }, { distance: 80 }]) {
-            notify(Object.assign({}, sign, bad));
-            check('', 3);
-        }
-        notify(sign);
-        r.st.set('carSign', false);
-        check('', 2);
-        r.st.set('carSign', true);
-        sub.available = false;
-        check('', 3);
-        sub.available = true;
-        check('', 3);
-        notify(sign);
-        check('40', 2);
-        r.run(2100, 0, 'P');
-        check('', 3); // unrefreshed
-        live.stop();
-        notify(sign);
-        check('', 3);
+        try {
+            assert.deepStrictEqual(shows(), BMW, 'nothing sent yet');
+            send(10); assert.deepStrictEqual(shows(), BMW, '10 is 10 or 50 km/h: not known yet');
+            send(18); assert.deepStrictEqual(shows(), own(90), '18 is the class of 90');
+            send(10); assert.deepStrictEqual(shows(), own(50), 'and so 10 the class of 50');
+            r.run(20000, 50, 'D');
+            assert.deepStrictEqual(shows(), own(50), 'sent only when it changes: it holds while its provider is there');
+            send(18, { displaySpeedLimitSupplemental: 'REGEN' }); assert.deepStrictEqual(shows(), BMW);
+            send(18, { displayNoPassingRestriction: 'UEBERHOLVERBOT_PKW' }); assert.deepStrictEqual(shows(), BMW);
+            send(18, { invalidFlag: 1 }); assert.deepStrictEqual(shows(), BMW);
+            send(0); assert.deepStrictEqual(shows(), BMW);
+            send(26); assert.deepStrictEqual(shows(), own(130));
+            r.st.set('carSign', false); assert.deepStrictEqual(shows(), ['', 0, 2]);
+            r.st.set('carSign', true); assert.deepStrictEqual(shows(), own(130));
+            live._look();                                         // (every 2 s: this binding says who is there)
+            sub.available = false; assert.deepStrictEqual(shows(), BMW, 'its provider went away');
+            sub.available = true; assert.deepStrictEqual(shows(), BMW, 'back: only a new value counts');
+            send(26); assert.deepStrictEqual(shows(), own(130));
+            // BMW's speed warning flashes its sign: M Track's flashes too, BMW's window closed all the while
+            send(26, { displaySpeedLimitWarning: 'SLI_WARNUNG_ANGEFORDERT' });
+            const seen = {};
+            for (let k = 0; k < 20; k++) { r.go(100); seen[shows().join()] = true; }
+            assert.deepStrictEqual(Object.keys(seen).sort(), [['', 0, 2].join(), own(130).join()].sort());
+        } finally { live.stop(); }
+        assert.deepStrictEqual(shows(), BMW, 'stopped');
     },
-    async 'one read of the limit that fails or hangs does not make the sign jump; a limit that cannot be read is never drawn'() {
-        const { Live } = require(A + 'mt_probe');
-        const schema = { t: 'Struct', e: [{ n: 'speedLimit', t: 'UInt8' }, { n: 'unit', t: 'Enum', e: { KMH: 0, MPH: 1 } }, { n: 'state', t: 'Enum', e: { VALID: 1, NO_SIGN: 0 } }] };
-        const sign = { speedLimit: 50, unit: 0, state: 1 };
-        const tick = () => new Promise((ok) => setImmediate(ok));
-        const run = async (access, answer) => {
-            let t = 1e6, notify, reads = 0;
-            const sub = { available: true, proxy: { getValue: () => answer(++reads) } };
-            const live = new Live({ now: () => t, targets: [{ iface: 'test.TrafficSignDisplayControl', instance: '1', fields: { displaySpeedLimit: access } }],
-                signals: { loadConfig: () => ({ fields: { displaySpeedLimit: { schema } } }), watch: (i, n, h) => { notify = h.displaySpeedLimit; return sub; } } });
-            await live.start();
-            notify(sign);
-            let shown = 0;
-            for (let i = 0; i < 60; i++) { t += 100; if (live.limit(t) === 50) shown++; await tick(); }
-            live.stop();
-            return { shown, reads };
-        };
-        assert.strictEqual((await run('rs', () => Promise.resolve(sign))).shown, 60);
-        assert.strictEqual((await run('rs', (n) => (n === 3 ? Promise.reject(new Error('timeout')) : Promise.resolve(sign)))).shown, 60, 'one failed read');
-        assert.strictEqual((await run('rs', (n) => { if (n === 3) throw new Error('gone'); return Promise.resolve(sign); })).shown, 60, 'one that throws');
-        const dead = await run('rs', () => Promise.reject(new Error('timeout')));
-        assert.ok(dead.shown === 19 && dead.reads < 14, 'no answer any more: gone at two seconds, then asked once a second (' + JSON.stringify(dead) + ')');
-        assert.deepStrictEqual(await run('s', () => Promise.resolve(sign)), { shown: 0, reads: 0 }, 'notified only: BMW\'s sign stays where it is');
-    },
-    async 'unsupported or ambiguous sign definitions leave BMW in charge'() {
-        const { Live } = require(A + 'mt_probe');
-        const target = { iface: 'test.TrafficSignDisplayControl', fields: { displaySpeedLimit: 's' } };
-        const signals = {
-            loadConfig: () => ({ fields: { displaySpeedLimit: { schema: { t: 'UInt8' } } } }),
-            watch: (i, instance, handlers) => {
-                handlers.displaySpeedLimit({ speedLimit: 40, unit: 'KMH', state: 'VALID' });
-                return { available: true };
-            },
-        };
-        for (const targets of [[target], [target, target], [Object.assign({}, target, { iface: 'test.CruiseControl' })]]) {
-            const live = new Live({ signals, targets });
-            await live.start();
-            assert.strictEqual(live.limit(Date.now()), null);
-            live.stop();
-        }
-    },
-    'sample limits stay in the demo when no compatible live signal exists'() {
+    'sample limits stay in the demo when the car sends none'() {
         const r = rig();
         r.show(0, 'P');
         assert.strictEqual(r.eng._limit(r.now()), null);

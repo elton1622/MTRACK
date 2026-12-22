@@ -13,14 +13,17 @@ it should, and never shows numbers it does not have.
   shows is always visible.
 - **BMW's parking-brake light** (the red (P) at the top right) is always left uncovered, in a window of its own. AUTO H
   beside it has a window too (*Appearance → BMW's AUTO H* can close that one, never the (P)'s).
-- **Speed limit sign** uses BMW's own display through a round window until a supported current km/h reading
-  arrives. Only a plain, valid limit can move to the left panel. Unknown formats, conditional signs, loss of the
-  provider and readings two seconds old return to the BMW window. The simulated demo values stay in the demo.
+- **Speed limit sign** uses BMW's own display through a round window until the car's own signal gives a plain, valid
+  limit in km/h; only that moves to the left panel. A limit with a supplementary sign, an uncertain or foreign sign, a
+  no-overtaking sign beside it, a value marked invalid, two signals that differ, a figure whose scale is not settled and
+  the loss of the provider all return to the BMW window. The signal is sent when it changes: it holds while its provider
+  is there (one the car repeats is over 3 s after it stops). When BMW asks for its speed warning, the sign flashes, as
+  BMW's does. The simulated demo values stay in the demo.
 - **Diagnostics → Car signals** subscribes to the signals accepted by the head unit's build after a 20-second
-  delay. The sign reader uses those same read-only subscriptions. When supported it refreshes the displayed limit
-  through its getter up to once per second. Saved history, cruise settings and predicted limits never supply a sign.
+  delay. The sign reader uses those same read-only subscriptions. Saved history, cruise settings, the navigation's and
+  predicted limits never supply a sign.
   A start that hangs or crashes while subscribing leaves these signals alone until Car signals is opened; ending in
-  good order does not. A limit the car only notifies, without a getter, is not drawn.
+  good order does not.
 - **With a door open, BMW's own door picture shows** (default): the car's drawing, its seat-belt overview and its
   message bar through two windows in the middle of the theme, as the car draws them. M Track draws nothing over them.
 - **The message bar is M Track's own notice, never a replacement.** BMW's Check Control pop-up always comes first: M
