@@ -27,8 +27,9 @@ npm run emu          # cluster at http://localhost:8090, centre screen at http:/
   strip with BMW's gear letter, the telltales above the theme, and the hood line ("Car view").
 - **Controls:** drive (a looping simulated diesel drive), parked, or manual sliders; the driving-mode buttons; the
   BC button (as the car's stalk and BC-page signals); a Check Control message (with its name, as the cluster's
-  `ccList` carries it); the driver's door open; night; a cold engine; a low front-right tyre (TPMS); M Track's own
-  centre-screen actions (demo, BMW display now, test pattern); faults (lose speed / rpm / drive mode / KombiIF,
+  `ccList` carries it); the driver's door open (the scenarios can
+  open any door, the tailgate and the bonnet, and take BMW's own picture away); night; a cold engine; a low front-right
+  tyre (TPMS); M Track's own centre-screen actions (demo, BMW display now, test pattern); faults (lose speed / rpm / drive mode / KombiIF,
   BMW holding the panel, a warning lock, a renderer restart, a quarantine, the kill file); whether the KOMBI plays
   renderer animations (the watchdog).
 - **Centre screen** (8077): the MGU App Kit's own emulator. It runs the built app with its GPU renderer: mouse =

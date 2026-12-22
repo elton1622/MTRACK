@@ -349,10 +349,13 @@ class Engine extends EventEmitter {
                 break;
             }
             case 'ccList': this._ccNames(v, false); break;
-            // the doors' switches: an open door shows in the message bar; above walking pace BMW's display takes over
+            // the doors' switches: M Track's picture of the car while one is open; above walking pace BMW's display takes over
             case 'CentralLockingSystemAndPanelStatus': {
                 const d = D.doors(v);
-                if (d) { this.doorState = d; t.set('doors', ['FL', 'FR', 'RL', 'RR'].filter((c) => d[c]).join(' ') || 'closed'); }
+                if (d) { this.doorState = d; t.set('doors', ['FL', 'FR', 'RL', 'RR', 'tail', 'hood'].filter((c) => d[c]).join(' ') || 'closed'); }
+                // every member that says it is open, by its own name: how the car calls its tailgate is not known yet
+                const open = D.openNames(v).join(', ');
+                if (d && open !== (this.openLogged || '')) { this.openLogged = open; this.log.info('open: ' + (open || 'nothing')); }
                 break;
             }
             default: break;
@@ -384,31 +387,41 @@ class Engine extends EventEmitter {
         return { m, red: !!(m && D.ccRed(m.color)) || named.some((id) => D.ccRed(names[id].color)) };
     }
     /**
+     * What stands open as D.doorMask() has it; the tailgate and the bonnet only while the car stands (their names in the
+     * car's value are not proven: they never take M Track off a moving car).
+     */
+    _open() {
+        const sp = this.tele.get('speed'), mask = D.doorMask(this.doorState);
+        return num(sp) && sp > T.doorMovingKmh ? mask & 15 : mask;
+    }
+    /**
      * What the message bar says: an open door (while it is open), else a Check Control message's own name for
      * TIMING.msgShowMs after M Track came back from giving way to it. The triangle: 2 (amber) or 3 (red, while a red
      * one is among them) while any Check Control message is active, else 1 (white) with a door open.
      */
     _message(now) {
-        const mask = D.doorMask(this.doorState);
+        const mask = this._open();
         const active = num(this.tele.get('ccCount')) && this.tele.get('ccCount') > 0;
         const cc = active ? this._ccActive() : null;
         let text = '';
-        if (mask) text = 'Door open';
+        if (mask) text = mask & 15 ? 'Door open' : mask & 16 ? 'Tailgate open' : 'Bonnet open';
         else if (active && num(this.ccNewAt) && now - this.ccNewAt >= 0 && now - this.ccNewAt < T.ccHoldMs + T.msgShowMs) text = cc.m ? cc.m.name : 'Check Control message';
-        // a door: BMW's own door picture through M Track's windows (setting doorView), or M Track's bar (the demo keeps its own middle)
-        const choice = this.get('doorView') || 'window';
-        const view = mask && !this.demo && (choice === 'window' || choice === 'notice') ? choice : 'bar';
+        // a door (setting doorView): M Track's own picture of the car, BMW's through M Track's windows, or M Track's bar
+        // alone (the demo keeps its own middle)
+        const choice = this.get('doorView') || 'car';
+        const view = mask && !this.demo && /^(car|window|notice)$/.test(choice) ? choice : 'bar';
         return { text, doors: mask, triangle: active ? (cc.red ? 3 : 2) : (mask ? 1 : 0), view };
     }
     /**
      * The speed limit M Track draws itself: { limit: km/h, off: in the dark part of the flash of BMW's speed warning }, or
-     * null: BMW's own sign shows through its window (none to draw, or not a plain one). The demo has samples of its own.
+     * null: BMW's own sign shows through its window (none to draw, or not a plain one), or { limit: 0, none: true } when
+     * the car says there is no sign at all: the window has nothing to show. The demo has samples of its own.
      */
     _limit(now) {
         if (this.get('carSign') === false) return null;
         if (this.demo) return { limit: [50, 90, 120][Math.floor(Math.max(0, now - this.demo.start) / 6000) % 3], off: false };
         const r = this.probe ? this.probe.limit(now) : null;
-        return r && r.limit ? { limit: r.limit, off: flashOff(r.warn, now) } : null;
+        return r && r.limit ? { limit: r.limit, off: flashOff(r.warn, now) } : r && r.none ? { limit: 0, none: true } : null;
     }
     /**
      * LIM ASSIST as M Track draws it itself: { state: 0 off | 1 standby | 2 active, assist, set: the speed it is set to
@@ -475,7 +488,7 @@ class Engine extends EventEmitter {
             && !(num(this.ccSubAt) && (now - this.ccSubAt > T.ccReadMs || now < this.ccSubAt));
         const sp = t.get('speed');
         // a door open above walking pace, or at any speed when the setting says so: BMW's whole display
-        const doorMoving = D.doorMask(this.doorState) > 0 && ((num(sp) && sp > T.doorMovingKmh) || this.get('doorView') === 'bmw');
+        const doorMoving = this._open() > 0 && ((num(sp) && sp > T.doorMovingKmh) || this.get('doorView') === 'bmw');
         const parked = this._parked();
         if (this.demo && (!parked || now - this.demo.start > T.demoMaxMs)) this.stopDemo(parked ? 'finished' : 'the car moved');
         if (this.test && !parked) { this.test = false; this.log.warn('test pattern stopped: the car moved'); }

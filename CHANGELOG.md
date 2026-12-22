@@ -1,5 +1,23 @@
 # Changelog
 
+## M Track 0.4.8 (2026-12-22)
+
+From three photos of the G21 with a door open.
+
+- **The car with its open doors stays until everything is closed.** BMW takes its own door picture away after a while
+  though the door is still open, and then its map showed through M Track's middle. M Track now draws the car itself: the
+  open doors in red with a bright edge, the bar "Door open." under it, the speed small above. No window onto BMW's
+  middle is open any more, so nothing of the display behind shows.
+- **No shadow on BMW's mileage, no pieces of lines beside it.** They were BMW's bottom row, cut by the lower window's
+  soft edge, and are covered now. The round window for BMW's speed-limit sign closes too while a door is open, and
+  when the car says that there is no sign.
+- The tailgate and the bonnet are drawn as well, if the car's central-locking signal names them. Their names on the G21
+  are not known yet: the app's log now writes the name of everything that opens (`open: ...`).
+- *Diagnostics → While a door is open* has the new choice *M Track's car, until closed*. It is the default, and an
+  installed M Track changes to it once. BMW's own picture stays available; its lower window now reaches the panel's
+  foot, so the mileage is whole there.
+- Above 5 km/h with a door open, BMW's whole display takes over, as before.
+
 ## M Track 0.4.7 (2026-12-22)
 
 - **LIM ASSIST shows on the G21, left of the tyre pressures, with the set speed under it.** The photos of the Limiter list

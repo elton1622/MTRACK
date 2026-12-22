@@ -48,6 +48,7 @@ const EFFECTS = [
     { name: 'centre', shader: 'centre', rect: CE.rect, zoom: 'centre', z: 20, atlas: 'num' },
     { name: 'shift', shader: 'shift', rect: C.SHIFT.rect, zoom: null, z: 20 },
     { name: 'lim', shader: 'symbol', rect: S.limRect(), zoom: null, z: 20, sheet: 'lim' },
+    { name: 'door', shader: 'picture', rect: P.doorCar, zoom: null, z: 20, sheet: 'door', format: 'rgba8' },
 ];
 EFFECTS.forEach((e) => { if (!e.place) e.place = G.placeRect(G.zoomOf(e.zoom), e.rect); });
 
@@ -138,7 +139,7 @@ const GROUP = {};
 STRIP_TEXTS.forEach((t) => { GROUP[t.name] = null; });
 GROUP.msg = null;            // the message bar is a panel place, in the bottom row
 GROUP.limit = null; GROUP.limSet = null;           // and so are M Track's own speed-limit sign and the limiter's set speed
-GROUP.doorSpeed = null; GROUP.doorUnit = null;     // the small speed above BMW's door picture
+GROUP.doorSpeed = null; GROUP.doorUnit = null;     // the small speed above the door picture
 TYRE_TEXTS.concat(ENGINE_TEXTS).forEach((t) => { GROUP[t.name] = 'left'; });
 GROUP.tyreBar = 'left'; GROUP.tyreDeg = 'left';
 BC_TEXTS.concat(SETUP_TEXTS).forEach((t) => { GROUP[t.name] = 'right'; });
@@ -222,6 +223,10 @@ function build(input) {
     // the recognized speed limit as a figure to show, when M Track knows it; signOn: not in the dark part of a warning's flash
     const sign = input.sign || {}, ownLimit = num(sign.limit) && sign.limit >= 5 && sign.limit <= 160 ? Math.round(sign.limit) : 0;
     const signOn = ownLimit && !sign.off;
+    // an open door (setting doorView): 2 BMW's own picture through its windows, 3 the same with M Track's bar under it,
+    // 4 M Track's own picture and bar. In all three M Track's gear, speed and mode make room, the speed stands small above
+    const im = input.message || {};
+    const doorView = im.doors ? { window: 2, notice: 3, car: 4 }[im.view] || 0 : 0, notice = doorView > 2;
 
     // background: black, BMW's gear letter open, the side blocks' hairlines and the tyre symbol
     const bw = C.CAR.badgeWindow;
@@ -252,8 +257,9 @@ function build(input) {
         // BMW's red (P) parking-brake light is a warning light: its window is always open
         u_parkWin: dwin(true, pw),
         // x: which of BMW's left-side drawings show through (1 the recognized sign, 2 LIM ASSIST, 3 both)
-        // BMW's own sign shows through its window unless M Track draws the limit itself, at the M cluster's place
-        u_fade: [(get('carSign') !== false && !ownLimit ? 1 : 0) + (lim ? 2 : 0), bw.fade, hw.fade, pw.fade],
+        // BMW's own sign shows through its window unless M Track draws the limit itself, at the M cluster's place, the car
+        // says there is none, or a door is open: with no sign there, a piece of BMW's bottom line would stand in it
+        u_fade: [(get('carSign') !== false && !ownLimit && !sign.none && !doorView ? 1 : 0) + (lim ? 2 : 0), bw.fade, hw.fade, pw.fade],
         u_lines: [TY.divider[0], TY.divider[1], TY.divider[2], tyres && !lim ? 0.82 : 0,
             r[0], r[1] - 52, r[2], 0.42, r[1] - 44, r[1], r[2], 0.85],
         u_ring: [TY.icon[0], TY.icon[1], TY.icon[2], tyres ? 0.75 : 0],
@@ -332,19 +338,14 @@ function build(input) {
     const TX = {};
     // the message bar, as the M cluster's: an open door, or a Check Control message's own name (plain letters, made
     // to fit), under the bar's line in the bottom row, where the mode stands otherwise; the triangle beside "0"
-    // or, with a door open, BMW's own door picture through its windows (CAR.doorWindow): M Track's gear, speed and
-    // mode make room, the speed stands small above it
-    const im = input.message || {};
-    // Both views keep the factory car. Style 3 replaces only its bottom notice, including the lettering.
-    const notice = im.view === 'notice' && !!im.doors;
-    const doorView = notice || (im.view === 'window' && !!im.doors);
     const msgText = doorView ? '' : plain(im.text || '').slice(0, 40);
     const msgW = F.width(F.lbl, msgText, P.message.cap, 0.4);
     TX.msg = { text: msgText, color: value, scale: msgW > P.message.room ? Math.max(0.6, Math.floor(P.message.room / msgW * 100) / 100) : 1 };
     const tri = doorView && !notice ? 0 : (im.triangle || 0);
-    const style = notice ? 3 : doorView ? 2 : msgText ? 1 : 0;
+    const style = doorView || (msgText ? 1 : 0);
     U.bg.u_msg = [style, notice || msgText ? (im.doors || 0) : 0, tri, signOn ? 1 : 0];
     show.centre = !doorView;
+    show.door = doorView === 4;
     const DS = P.doorSpeed, dsText = doorView ? Fm.speed(t.speed, get('speedCal')) : '';
     const dsW = F.width(F.num, dsText, DS.cap, 0), duW = F.width(F.lbl, 'km/h', DS.unitCap, 0.5);
     TX.doorSpeed = { text: dsText, color: value };
@@ -448,7 +449,8 @@ function build(input) {
     show.strip = strip;
     Object.keys(X_).forEach((k) => { X[k] = X_[k]; });
     Object.keys(X).forEach((k) => { if (TX[k]) TX[k].x = X[k]; });
-    return { uniforms: U, texts: TX, show, bright };
+    U.door = { u_rect: [P.doorCar.x, P.doorCar.y, P.doorCar.w, P.doorCar.h], u_bright: [bright] };
+    return { uniforms: U, texts: TX, show, bright, doors: show.door ? im.doors : 0 };
 }
 
 module.exports = { EFFECTS, TEXTS, TEXT, STRIP_TEXTS: STRIP_TEXTS.map((t) => t.name), build, motion, cells, gearGlyphs, textRect, palette, STACK };

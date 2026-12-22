@@ -191,8 +191,10 @@ let lastDoor;
 function doors() {
     if (Car.door === lastDoor) return;
     lastDoor = Car.door;
-    feed(IF.DOORS, 'CentralLockingSystemAndPanelStatus', { statusDoorSwitchDRD: Car.door ? 'TUERKONTAKT_OFFEN' : 'TUERKONTAKT_GESCHLOSSEN',
-        statusDoorSwitchPSD: 'TUERKONTAKT_GESCHLOSSEN', statusDoorSwitchDRDR: 'TUERKONTAKT_GESCHLOSSEN', statusDoorSwitchPSDR: 'TUERKONTAKT_GESCHLOSSEN' });
+    const on = String(Car.door || '').split(' '), st = (d) => (on.indexOf(d) >= 0 ? 'TUERKONTAKT_OFFEN' : 'TUERKONTAKT_GESCHLOSSEN');
+    // (the tailgate's name here is this emulator's: the car's is not known)
+    feed(IF.DOORS, 'CentralLockingSystemAndPanelStatus', { statusDoorSwitchDRD: st('FL'), statusDoorSwitchPSD: st('FR'), statusDoorSwitchDRDR: st('RL'), statusDoorSwitchPSDR: st('RR'),
+        statusTailgate: on.indexOf('tail') >= 0 ? 'HECKKLAPPE_OFFEN' : 'HECKKLAPPE_GESCHLOSSEN' });
 }
 // the recognized limit as the G21's interface list has it (displaySpeedLimit as a class: x 5 km/h), only when it changes;
 // 0: no provider for it, as a car without that signal. more: members to send otherwise (a supplementary sign, a warning)
@@ -319,7 +321,8 @@ function control(m) {
     else if (a === 'noSign') Car.sign = !m.value;       // BMW recognizes no speed limit: no sign under the panel
     else if (a === 'limit') speedLimit(m.value, m.more);
     else if (a === 'lim') limiter(m.value === null ? null : Number(m.value), m.assist, m.set);
-    else if (a === 'door') { Car.door = !!m.value; doors(); }
+    // what stands open: true the driver's door, or 'FL RR tail'; gone: BMW has taken its own picture away again
+    else if (a === 'door') { Car.door = m.value === true ? 'FL' : m.value || ''; Car.doorGone = !!m.gone; doors(); }
     else if (a === 'lose') {
         Car.lost[m.value] = !!m.on;
         // the signal back: notified again at once (as a provider that returns), whether or not the value changed
@@ -345,7 +348,7 @@ setInterval(() => {
     if (!streams.size) return;
     const snap = cr.snapshot();
     const msg = JSON.stringify({ t: 'scene', scene: snap, car: { scenario: Car.scenario, mode: Car.mode, at: Car.at, dayNight: Car.dayNight, lost: Car.lost, cold: Car.cold,
-        tyreLow: !!Car.tyreLow, sign: Car.sign !== false, limit: Car.limit || 90, lim: Car.lim, limAssist: Car.limAssist, door: !!Car.door, kill: fs.existsSync(killFile()), anims: cr.playAnims !== false, ccShown: Date.now() < (Car.ccPopupUntil || 0),
+        tyreLow: !!Car.tyreLow, sign: Car.sign !== false, limit: Car.limit || 90, lim: Car.lim, limAssist: Car.limAssist, door: Car.door || '', doorGone: !!Car.doorGone, kill: fs.existsSync(killFile()), anims: cr.playAnims !== false, ccShown: Date.now() < (Car.ccPopupUntil || 0),
         sim: raw() }, app: appStatus, logs: logs.slice(-40), centre: NO_CENTRE ? null : 'http://localhost:' + CENTRE_PORT });
     if (msg === lastPush) return;
     lastPush = msg;

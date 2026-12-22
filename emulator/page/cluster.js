@@ -322,10 +322,13 @@
             ctx.fillStyle = '#f4f4f4'; ctx.beginPath(); ctx.arc(536, 620, 34, 0, Math.PI * 2); ctx.fill();
             ctx.fillStyle = '#16181c'; ctx.font = '500 34px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(String((car && car.limit) || 90), 536, 632);
         }
-        // BMW's own door picture while a door is open, drawn by the KOMBI under the panel (a stand-in, not BMW's art; at
+        // the odometer in BMW's bottom row, where its message bar is while it shows one
+        const bmwDoor = car && car.door && !car.doorGone;
+        if (!bmwDoor) { ctx.fillStyle = '#f2f3f5'; ctx.font = '600 32px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('Total 23810 km', 945, 692); }
+        // BMW's own door picture while a door is open, until BMW takes it away again (doorGone), drawn by the KOMBI under the panel (a stand-in, not BMW's art; at
         // the places fitted on two photos of the G21): the car in 3D with the open door red (x 743-1155, y 293-502), the
         // message bar "Door open." with its small car (x 675-1218, y 588-695), the warning triangle (1258, 613)
-        if (car && car.door) {
+        if (bmwDoor) {
             ctx.fillStyle = '#04060b'; ctx.fillRect(700, 170, 520, 420);
             const poly = (pts, fill) => { ctx.fillStyle = fill; ctx.beginPath(); pts.forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); ctx.closePath(); ctx.fill(); };
             poly([[748, 392], [800, 352], [905, 318], [1040, 302], [1120, 340], [1152, 400], [1150, 452], [1100, 486], [900, 498], [790, 470], [750, 430]], '#74777d');

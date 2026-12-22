@@ -171,7 +171,8 @@ at x 188 and 685, y 987 of the photo, 1.16 panel px per photo px between them):
 ## BMW's door picture (0.3.5)
 
 With a door open the G21 shows, in the middle of its display, the car in 3D with the open door red, under it the rear
-seat-belt overview (when it has one) and its message bar. Two photos of that, fitted to the badge, the gear letter
+seat-belt overview (when it has one) and its message bar. This was M Track's view of an open door up to 0.4.7 and is
+still a choice (`doorView`: `window`, or `notice` with M Track's own bar). Two photos of that, fitted to the badge, the gear letter
 and the speed-limit sign (an affine fit per photo; the two agree to about 20 px):
 
 | BMW draws | Panel px |
@@ -183,12 +184,30 @@ and the speed-limit sign (an affine fit per photo; the two agree to about 20 px)
 | BMW's own speed readout, left of the middle | to about x 692 at y 330-380 |
 
 `CAR.doorWindow` is two windows in the background (alpha 0, 12 px soft edges): `top` x 716-1204, y 272-468, clear of
-BMW's speed readout; `bottom` x 694-1226, y 456-700, from the left bracket's "0" (its numeral ends at x 692) to the
+BMW's speed readout; `bottom` x 694-1226, y 456-720, from the left bracket's "0" (its numeral ends at x 692) to the
 right one's (from 1228). BMW's triangle lies under the right "0" and stays covered: half a triangle around a
 numeral would be worse than none. While the windows are open the centre layer (gear, setup bars, rule, speed) is
 hidden, as are km/h, the second speed, OFF, the mode and M Track's own message; the speed stands in its own two text
-layers above the picture (`PANELS.doorSpeed`: 40 px figures, baseline 240). The setting `doorView` chooses this,
-BMW's whole display, or M Track's own bar.
+layers above the picture (`PANELS.doorSpeed`: 40 px figures, baseline 240). The bottom window ended at y 700 until 0.4.7,
+and its soft edge ran through BMW's mileage (y 660-697).
+
+## M Track's own door picture (0.4.8)
+
+Photos of the G21 show that BMW takes its picture away after a while with the door still open. Its map, its mileage and
+pieces of its bottom line then stood in the two windows. No signal says when the picture goes, so by default
+(`doorView`: `car`) M Track draws the car itself and opens no window.
+
+- **The drawing** is made for this app in `tools/door_car.js` as vector shapes at four times the panel's size, in the
+  view BMW's picture has (from behind on the left, a little above): the closed car, and over it each part that can be
+  open, with the inside it uncovers. Nothing of BMW's artwork is in it, and the car carries no badge.
+- **The parts**: four doors, the tailgate, the bonnet, in red with a bright edge. The two far doors show above the roof.
+- **The file** `mt_door_art.js` holds the seven pictures at panel size (470 × 260 with transparency, packed: 193 KB);
+  `mt_door.js` lays the open ones over the car. The result goes to the cluster as one image, only when a door changes.
+- **Its place** (`PANELS.doorCar`): x 720-1190, y 270-530, one pixel of the drawing to one of the panel, where BMW's
+  own stands. The speed is above it, the bar with its triangle under it (`PANELS.doorNotice`).
+- **The bar's text**: "Door open.", "Tailgate open." or "Bonnet open."; with several open, the first of these.
+- The tailgate and the bonnet count only up to 5 km/h (`TIMING.doorMovingKmh`): their names on the car are matched by
+  words, and a wrong match must not take the cluster away on the road.
 
 ## M Track's own speed-limit sign (0.3.4)
 
@@ -199,7 +218,8 @@ of the tyre block: the wing's
 bottom edge is at y 575 at this size. A white disc in a red ring (0.77 to 0.98 r) from the background's shader, the
 figure a text layer in the label face (25 px capitals, 20 px for three figures).
 
-The KOMBI draws its own sign under the panel at BMW's place (`CAR.signWindow`) and a window cannot move it. So M
+With no sign recognized BMW draws its bottom line there, and a piece of it stood in the window; the window is closed when
+the car says so (`none`, 0.4.8), and while a door is open. The KOMBI draws its own sign under the panel at BMW's place (`CAR.signWindow`) and a window cannot move it. So M
 Track's sign needs the limit as a number, and shows only when it has one (`build({ sign })`; BMW's window is then
 closed). `mt_sign.js` reads it from the car's own signals as the G21 defines them (docs/RESEARCH.md) and says why when
 it does not; Diagnostics → Car signals shows that on its first line.

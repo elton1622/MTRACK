@@ -56,12 +56,14 @@ const CAR = {
      * BMW's own door picture, in the middle of its display (the G21's, fitted on two photos with a door open to the
      * badge, the gear letter and the speed-limit sign): the car in 3D with the open door red (x 743-1155,
      * y 293-502), under it the rear seat-belt overview when BMW shows it (x 698-1215, y 466-594) and the message
-     * bar "Door open." (x 675-1218, y 588-695). While a door is open M Track opens these two windows onto it
-     * (setting doorView) and takes its own gear and speed out of the way. `top` keeps clear of BMW's own speed
-     * readout, which ends near x 690 at y 330-380; `bottom` runs from "0" to "0". (BMW's triangle, at x 1258,
-     * y 613, is under the right bracket's "0" and stays covered.)
+     * bar "Door open." (x 675-1218, y 588-695). BMW takes the picture away after a while with the door still open:
+     * its map is there then, and its odometer (y 660-697) in place of the bar. That is why M Track draws a car of its
+     * own (PANELS.doorCar). With doorView at `window` or `notice` it opens these two windows onto BMW's instead and
+     * takes its own gear and speed out of the way. `top` keeps clear of BMW's own speed readout, which ends near
+     * x 690 at y 330-380; `bottom` runs from "0" to "0" and down to the panel's foot, so BMW's bottom row is not cut.
+     * (BMW's triangle, at x 1258, y 613, is under the right bracket's "0" and stays covered.)
      */
-    doorWindow: { top: { x: 716, y: 272, w: 488, h: 196 }, bottom: { x: 694, y: 456, w: 532, h: 244 }, fade: 12 },
+    doorWindow: { top: { x: 716, y: 272, w: 488, h: 196 }, bottom: { x: 694, y: 456, w: 532, h: 264 }, fade: 12 },
     /** BMW's seat-belt telltale, drawn over the panel */
     belt: [587, 663, 626, 700],
 };
@@ -193,13 +195,18 @@ const PANELS = {
     // right: the odometer over a hairline, the BC page's two title lines, two rows
     bc: { odo: { x: 1396, baseline: 294 }, rule: [1393, 1698, 312], title: { x: 1465, rows: [356, 396] }, labelX: 1465, valueX: 1520, rows: [450, 501],
         labelCap: 12, valueCap: 24, unitCap: 15, titleCap: 16 },
+    // the panel atlas (mt_sheets.panelSheet): its size, and its captions: their middle, the first one's baseline, the step
+    art: { w: 192, h: 400, caption: [96, 301, 40] },
     // the message bar, as the M cluster has it (panel px, not zoomed; measured on a photo of BMW's M cluster with a
     // door open, docs/DESIGN.md): a line between the brackets' "0"s at their lower half, each end turning down a
     // quarter circle (`r`) and fading; the warning triangle above the line's right end; under the line, in the bottom
     // row in place of the mode, the car with its open doors (`icon`, the panel art's 28 x 54 car) and the message
     message: { cx: 960, half: 248, y: 629, r: 13, baseline: 683, cap: 20, room: 340, icon: [756, 681], tri: [1187, 600], triK: 1.35 },
-    // The warning triangle sits above the curved right shoulder, inside the right "0".
-    doorNotice: { top: 588, cx: 960, half: 248, lip: 598, icon: [753, 652], baseline: 664, tri: [1186, 570], text: 'Door open.' },
+    // M Track's own car with what stands open in red (mt_door.js), at the place and size of BMW's; doorNotice is its bar
+    doorCar: { x: 720, y: 270, w: 470, h: 260 },
+    // The warning triangle sits above the curved right shoulder, inside the right "0". The captions: a door, the
+    // tailgate alone, the bonnet alone.
+    doorNotice: { top: 588, cx: 960, half: 248, lip: 598, icon: [753, 652], baseline: 664, tri: [1186, 570], texts: ['Door open.', 'Tailgate open.', 'Bonnet open.'] },
     // M Track's own speed-limit sign where the M cluster has it: on the left wing's bottom edge, centred under the tyre
     // block (its cross is at x 350 at this size), its centre just above the contour (panel px; the wing's bottom edge is
     // at y 575 at this size). `ring`: the red ring's inner and outer radius as parts of r
@@ -208,7 +215,7 @@ const PANELS = {
     // px). BMW's symbol at 1.15 times its size: a gauge (centre, radius, stroke), LIM beside it, ASSIST under both
     lim: { cx: 190, cy: 357, w: 72, h: 64, gauge: [22.2, 18.6, 16.1, 4.4], lim: [30.0, 34.6, 32.0], assist: [0.4, 55.4, 62.0], cap: 16.2,
         size: [62.5, 55.6], set: { cap: 22, baseline: 417 }, standby: [0.93, 0.94, 0.95], active: [0.27, 0.87, 0.30] },
-    // the speed while BMW's door picture has the middle: small, above it (as BMW's own readout is, beside it)
+    // the speed while the door picture has the middle: small, above it (as BMW's own readout is, beside it)
     doorSpeed: { x: 960, baseline: 240, cap: 40, unitCap: 17, gap: 12 },
     // right, the drive overview: four rows of an icon, a line of text and slanted level bars, inside the right wing
     // `inside`: how far a line's end stays inside the wing's contour (a longer string is drawn smaller)

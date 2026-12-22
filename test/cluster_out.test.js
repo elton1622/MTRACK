@@ -55,6 +55,32 @@ module.exports = {
         const n3 = out.apply(view(2100));
         assert.strictEqual(n3, 4, 'a new rpm is two uniforms on each bracket, its scale position and its pointer (' + n3 + ')');
     },
+    'the door picture: sent when what stands open changes, before its layer shows; again after a new connection'() {
+        const out = new ClusterOut({ log: quiet, now: () => 0, Client: MockClient }), Door = require(A + 'mt_door');
+        const get = () => undefined, sc = R.resolveScale(get, 'diesel');
+        const view = (doors) => V.build({ t: { speed: 0, rpm: 800, stage: 'P', gear: 0, mode: 'sport' }, sc, cold: null, rpm: 800, shift: { lit: 0, flash: false, on: true }, mode: 'sport', bc: { page: 'trip', index: 0, count: 4 },
+            demo: false, night: false, get, message: { text: doors ? 'Door open' : '', doors, triangle: doors ? 1 : 0, view: 'car' } });
+        for (let round = 0; round < 2; round++) {
+            out.start();
+            const c = MockClient.last;
+            c.texts = true; c.emit('ready');
+            const sheet = out.refs['sheet:door'], layer = out.refs.door;
+            assert.strictEqual(c.sent.filter((x) => x[0] === 'asset' && x[1] === sheet)[0][2].format, 'rgba8');
+            const px = () => c.sent.filter((x) => x[0] === 'pixels' && x[1] === sheet).map((x) => x[2]);
+            const seen = () => c.sent.filter((x) => x[0] === 'set' && x[1] === layer && 'visible' in x[2]).map((x) => x[2].visible);
+            const go = (doors) => { c.sent = []; out.apply(view(doors)); };
+            go(0); out.setShown(true);
+            assert.deepStrictEqual([px(), seen()], [[], [false]], 'closed: nothing sent, the layer hidden');
+            go(1);
+            assert.deepStrictEqual([px(), seen()], [[Door.W * Door.H * 4], [true]]);
+            assert.ok(c.sent.findIndex((x) => x[0] === 'pixels') < c.sent.findIndex((x) => x[0] === 'set' && x[1] === layer), 'the pixels first');
+            go(1); assert.deepStrictEqual([px(), seen()], [[], []], 'the same doors: nothing');
+            go(9); assert.deepStrictEqual([px().length, seen()], [1, []], 'another door too');
+            go(0); assert.deepStrictEqual([px(), seen()], [[], [false]], 'everything closed');
+            go(9); assert.deepStrictEqual([px(), seen()], [[], [true]], 'the picture is still there');
+            out.stop();
+        }
+    },
     'the frames between two views: the pointers alone, the same places as in the view, in one write'() {
         const out = new ClusterOut({ log: quiet, now: () => 0, Client: MockClient });
         out.start();

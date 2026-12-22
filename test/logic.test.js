@@ -117,12 +117,20 @@ module.exports = {
     },
     'doors and the Check Control messages\' names as the car sends them'() {
         const closed = { statusDoorSwitchDRD: 'TUERKONTAKT_GESCHLOSSEN', statusDoorSwitchPSD: 0, statusDoorSwitchDRDR: 'TUERKONTAKT_GESCHLOSSEN', statusDoorSwitchPSDR: 0 };
-        assert.deepStrictEqual(D.doors(closed), { FL: false, FR: false, RL: false, RR: false });
+        const none = { FL: false, FR: false, RL: false, RR: false, tail: false, hood: false };
+        assert.deepStrictEqual(D.doors(closed), none);
         assert.strictEqual(D.doorMask(D.doors(closed)), 0);
         const open = D.doors(Object.assign({}, closed, { statusDoorSwitchDRD: 'TUERKONTAKT_OFFEN', statusDoorSwitchPSDR: 1 }));
-        assert.deepStrictEqual(open, { FL: true, FR: false, RL: false, RR: true });
+        assert.deepStrictEqual(open, Object.assign({}, none, { FL: true, RR: true }));
         assert.strictEqual(D.doorMask(open), 1 + 8);
         assert.strictEqual(D.doorMask(D.doors({ statusDoorSwitchPSD: 'OFFEN', statusDoorSwitchDRDR: 'OPEN' })), 2 + 4);
+        // the tailgate and the bonnet, whatever the car calls them: only in words, and nothing of a lock, a button or a window
+        const flaps = (more) => D.doorMask(D.doors(Object.assign({}, closed, more)));
+        assert.strictEqual(flaps({ statusTailgate: 'HECKKLAPPE_OFFEN' }), 16);
+        assert.strictEqual(flaps({ statusSwitchBootLid: 'KONTAKT_OFFEN', statusEngineHood: 'OPEN' }), 16 + 32);
+        assert.strictEqual(flaps({ statusHeckklappe: 'KONTAKT_GESCHLOSSEN', statusMotorhaube: 'NICHT_OFFEN', statusTrunk: 1 }), 0);
+        assert.strictEqual(flaps({ statusLockTailgate: 'OFFEN', requestTrunkOpen: 'OPEN', statusRearWindowTailgate: 'OPEN', statusCentral: 'OFFEN' }), 0);
+        assert.deepStrictEqual(D.openNames(Object.assign({}, closed, { statusDoorSwitchPSD: 'TUERKONTAKT_OFFEN', statusX: 'KLAPPE_OFFEN', statusY: 3 })), ['statusDoorSwitchPSD', 'statusX']);
         assert.strictEqual(D.doors({ somethingElse: 1 }), null);          // no switch in it: nothing known, nothing shown
         assert.strictEqual(D.doors(null), null);
         assert.strictEqual(D.doorMask(null), 0);
@@ -201,8 +209,14 @@ module.exports = {
         // a class: x 5 km/h, as FASuS names them (_50 = 10, _90 = 18)
         const T = (c, more) => Object.assign({ presentWithdrawalLimitSpeed: 1, recognitionNoPassing: 0, nextClassLimitSpeed: 255, presentClassLimitSpeed: c, countryCodingTrafficSign: 0, unitOfMeasurementSpeedLimit: 0, displaySupplementalSign: 0, controlSLIWarning: 0 }, more || {});
         assert.deepStrictEqual([10, 18, 26].map((c) => recognition(T(c)).raw), [50, 90, 130]);
+        // no sign at all, said outright: M Track may close BMW's window; not for a sign it cannot draw
+        assert.strictEqual(recognition(T(255)).none, true);
+        assert.strictEqual(recognition(T(255, { recognitionNoPassing: 15, displaySupplementalSign: 15, presentWithdrawalLimitSpeed: 3 })).none, true);
+        [T(0), T(255, { recognitionNoPassing: 1 }), T(255, { displaySupplementalSign: 2 }), T(18, { displaySupplementalSign: 2 }), {}].forEach((v) => assert.strictEqual(recognition(v).none, false, JSON.stringify(v)));
         [{ presentClassLimitSpeed: 0 }, { presentClassLimitSpeed: 255 }, { presentClassLimitSpeed: 254 }, { presentClassLimitSpeed: 29 }, { presentWithdrawalLimitSpeed: 2 }, { presentWithdrawalLimitSpeed: 3 }, { unitOfMeasurementSpeedLimit: 1 },
             { countryCodingTrafficSign: 15 }, { displaySupplementalSign: 15 }, { displaySupplementalSign: 2 }, { recognitionNoPassing: 1 }].forEach((m) => assert.strictEqual(recognition(T(18, m)).raw, 0, JSON.stringify(m)));
+        assert.deepStrictEqual([255, 254, 0, 18].map((n) => display(D8(n)).none), [true, true, false, false]);
+        [{ invalidFlag: 1 }, { displaySpeedLimitSupplemental: 'REGEN' }, { displayNoPassingRestriction: 'UEBERHOLVERBOT_PKW' }].forEach((m) => assert.strictEqual(display(D8(255, m)).none, false, JSON.stringify(m)));
         // which figure settles how displaySpeedLimit counts
         assert.deepStrictEqual([5, 10, 25, 30, 8, 18, 26, 50, 90, 130, 33].map(scaleOf), [null, null, null, null, 'class', 'class', 'class', 'kmh', 'kmh', 'kmh', null]);
         const up = { display: true, recognition: true };
@@ -213,6 +227,13 @@ module.exports = {
         assert.deepStrictEqual([say(90), say(18)], [0, 0], 'a value that says otherwise: nothing drawn from it any more');
         s = new Sign({});
         assert.deepStrictEqual([say(30), say(50), say(30)], [0, 50, 30]);
+        // "no sign" is passed on while it holds, and not against a sign the camera reports
+        s = new Sign({}); say(255);
+        assert.deepStrictEqual([s.read(t + 100, up).none, s.read(t + 100, { display: false }).none], [true, undefined]);
+        for (let i = 0; i < 8; i++) { t += 1000; s.feed('recognition', T(18, { displaySupplementalSign: 2 }), t); }
+        assert.strictEqual(s.read(t + 10, up).none, undefined);
+        for (let i = 0; i < 8; i++) { t += 1000; s.feed('recognition', T(255), t); }
+        assert.deepStrictEqual([s.read(t + 10, up).none, s.read(t + 10, { recognition: true }).none], [true, true]);
         s = new Sign({ scale: 'class' });
         assert.strictEqual(say(10), 50, 'known from an earlier drive');
         assert.strictEqual(s.read(t + 3600000, up).limit, 50, 'sent only when it changes: holds while the provider is there');

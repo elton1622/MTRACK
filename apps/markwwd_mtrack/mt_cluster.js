@@ -27,6 +27,7 @@ const SH = require('./mt_shaders');
 const S = require('./mt_sheets');
 const V = require('./mt_view');
 const G = require('./mt_geom');
+const Door = require('./mt_door');
 
 let ClusterRender = null;
 try { ClusterRender = require('./cluster_render_client').ClusterRender; } catch (e) { /* tested without it */ }
@@ -81,6 +82,7 @@ class ClusterOut extends EventEmitter {
         this.connectAt = 0;
         this.sheetKey = '';      // the scale the bracket sheets hold (a new connection's sheets are empty)
         this.gaugeWord = null;      // the word on the fuel dial's sheet once the dials are sent
+        this.doors = 0;             // what stands open in the door picture last sent
         this.textAnims = {};
         this.textArmAt = 0;
     }
@@ -189,11 +191,11 @@ class ClusterOut extends EventEmitter {
         cr.pixels(art, null, panel.data);
         // sheets (filled by sheets())
         V.EFFECTS.forEach((e) => {
-            if (e.sheet) add('sheet:' + e.sheet, cr.asset({ target, format: 'r8', w: e.rect.w, h: e.rect.h * (e.shader === 'gauge' ? 2 : 1), sampling: 'bilinear' }));
+            if (e.sheet) add('sheet:' + e.sheet, cr.asset({ target, format: e.format || 'r8', w: e.rect.w, h: e.rect.h * (e.shader === 'gauge' ? 2 : 1), sampling: 'bilinear' }));
         });
         // the watchdog: one shared value every layer's u_alive follows; its own value 1
         this.alive = add('value:alive', cr.value({ target, type: 'float', v: 1 }));
-        const shaders = { background: SH.background(), bracket: SH.bracket(), centre: SH.centre(), shift: SH.shift(), gauge: SH.gauge(), symbol: SH.symbol() };
+        const shaders = { background: SH.background(), bracket: SH.bracket(), centre: SH.centre(), shift: SH.shift(), gauge: SH.gauge(), symbol: SH.symbol(), picture: SH.picture() };
         V.EFFECTS.forEach((e) => {
             // placed on the panel at e.place (the zoom); the shader keeps working in its design rect (u_rect)
             const r = e.rect, pl = e.place;
@@ -311,7 +313,12 @@ class ClusterOut extends EventEmitter {
         const en = Object.assign({}, this.enabled);
         en.shift = view.show.shift !== false;
         en.lim = view.show.lim === true;
-        en.centre = view.show.centre !== false;          // BMW's door picture has the middle
+        en.centre = view.show.centre !== false;          // the door picture has the middle
+        en.door = view.show.door === true;
+        if (en.door && view.doors !== this.doors) {
+            this.cr.pixels(this.refs['sheet:door'], null, Door.picture(view.doors));
+            this.doors = view.doors; n++;
+        }
         V.STRIP_TEXTS.forEach((k) => { en[k] = view.show.strip !== false; });
         let changed = false;
         Object.keys(en).forEach((k) => { if (this.enabled[k] !== en[k]) { this.enabled[k] = en[k]; changed = true; } });

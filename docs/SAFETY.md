@@ -30,8 +30,10 @@ it should, and never shows numbers it does not have.
   A crash while subscribing leaves these signals alone until Car signals is opened. An app that was cut off meanwhile
   (the head unit switched off, or it hung) rests them for one start and tries once more; cut off again, it leaves them
   alone until Car signals is opened. Ending in good order does neither.
-- **With a door open, BMW's own door picture shows** (default): the car's drawing, its seat-belt overview and its
-  message bar through two windows in the middle of the theme, as the car draws them. M Track draws nothing over them.
+- **With a door open, M Track shows it until everything is closed** (default): its own picture of the car with what is
+  open in red, and a bar that says so. It covers what BMW shows in the middle meanwhile, the rear seat-belt overview
+  included; the red seat-belt light keeps its window, and BMW's telltales and Check Control pop-ups come first as always.
+  *Diagnostics → While a door is open* can show BMW's own picture or BMW's whole display instead.
 - **The message bar is M Track's own notice, never a replacement.** BMW's Check Control pop-up always comes first: M
   Track gives way to it. The bar (an open door; afterwards the message's name; a triangle while a message is active)
   only says what the car's own signals say, and shows nothing when they are missing. The door switches are read only

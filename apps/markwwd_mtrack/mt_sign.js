@@ -44,29 +44,34 @@ function holder(v, member, depth) {
     for (let i = 0; i < keys.length; i++) { const h = holder(v[keys[i]], member, (depth || 0) + 1); if (h) return h; }
     return null;
 }
-const no = (why) => ({ raw: 0, warn: 0, why });
+const no = (why, none) => ({ raw: 0, warn: 0, why, none: none === true });
+/** No sign at all: no limit (254 or 255; 0 is a sign, the end of all limits) and neither of the signs that go with one. */
+const nothing = (limit, more, passing) => (limit === 254 || limit === 255) && (is(more, 'KEIN_ZUSATZZEICHEN', 0) || more === 15)
+    && (is(passing, 'KEIN_UEBERHOLVERBOT_ERKANNT', 0) || passing === 15);
 
-/** displaySpeedLimitAndNoPassingRestriction -> { raw: displaySpeedLimit as it came, 0 when none to draw, warn, why }. */
+/** displaySpeedLimitAndNoPassingRestriction -> { raw: displaySpeedLimit as it came, 0 when none to draw, warn, why, none: no sign at all }. */
 function display(value) {
     const v = holder(value, 'displaySpeedLimit');
     if (!v) return no('a value of another form');
     if (v.invalidFlag !== 0) return no('marked invalid (invalidFlag ' + v.invalidFlag + ')');
+    if (nothing(v.displaySpeedLimit, v.displaySpeedLimitSupplemental, v.displayNoPassingRestriction)) return no('no limit (' + v.displaySpeedLimit + ')', true);
     if (!is(v.displaySymbolStyle, 'ECE', 0)) return no('sign style ' + v.displaySymbolStyle);
     if (!is(v.displaySpeedLimitUnit, 'KM_H', 0)) return no('unit ' + v.displaySpeedLimitUnit);
     if (!is(v.displaySpeedLimitSupplemental, 'KEIN_ZUSATZZEICHEN', 0)) return no('with a supplementary sign (' + v.displaySpeedLimitSupplemental + ')');
     if (!is(v.displayNoPassingRestriction, 'KEIN_UEBERHOLVERBOT_ERKANNT', 0)) return no('with a no-overtaking sign (' + v.displayNoPassingRestriction + ')');
     const raw = v.displaySpeedLimit, w = v.displaySpeedLimitWarning;
     if (!num(raw) || raw <= 0 || raw > 160) return no('no limit (' + raw + ')');
-    return { raw, warn: is(w, 'SLI_WARNUNG_ANGEFORDERT', 1) ? 1 : is(w, 'SLI_WARNUNG_STUFE_2', 2) ? 2 : 0, why: '' };
+    return { raw, warn: is(w, 'SLI_WARNUNG_ANGEFORDERT', 1) ? 1 : is(w, 'SLI_WARNUNG_STUFE_2', 2) ? 2 : 0, why: '', none: false };
 }
 
 /** A limit's class in km/h: 1..28 (5..140); 0 is the end of all limits, 254 and 255 none. */
 const ofClass = (c) => (num(c) && c >= 1 && c <= 28 && c % 1 === 0 ? c * 5 : 0);
 
-/** TrafficSignRecognition -> { raw: km/h, 0 when none to draw, warn, why }. */
+/** TrafficSignRecognition -> { raw: km/h, 0 when none to draw, warn, why, none: no sign at all }. */
 function recognition(value) {
     const v = holder(value, 'presentClassLimitSpeed');
     if (!v) return no('a value of another form');
+    if (nothing(v.presentClassLimitSpeed, v.displaySupplementalSign, v.recognitionNoPassing)) return no('no limit (class ' + v.presentClassLimitSpeed + ')', true);
     if (!is(v.presentWithdrawalLimitSpeed, 'BESCHRAENKUNG', 1)) return no('no limit in force (' + v.presentWithdrawalLimitSpeed + ')');
     if (!is(v.countryCodingTrafficSign, 'ECE_WEISS', 0)) return no('sign style ' + v.countryCodingTrafficSign);
     if (!is(v.unitOfMeasurementSpeedLimit, 'KM_S_H', 0)) return no('unit ' + v.unitOfMeasurementSpeedLimit);
@@ -74,7 +79,7 @@ function recognition(value) {
     if (!is(v.recognitionNoPassing, 'KEIN_UEBERHOLVERBOT_ERKANNT', 0)) return no('with a no-overtaking sign (' + v.recognitionNoPassing + ')');
     const kmh = ofClass(v.presentClassLimitSpeed);
     if (!kmh) return no('no limit (class ' + v.presentClassLimitSpeed + ')');
-    return { raw: kmh, warn: v.controlSLIWarning === 1 || v.controlSLIWarning === 2 ? v.controlSLIWarning : 0, why: '' };
+    return { raw: kmh, warn: v.controlSLIWarning === 1 || v.controlSLIWarning === 2 ? v.controlSLIWarning : 0, why: '', none: false };
 }
 
 /**
@@ -208,9 +213,9 @@ class Sign {
     read(now, up) {
         const u = up || {}, d = this.src.display, r = this.src.recognition;
         const dHolds = this._holds('display', now, u.display), rHolds = this._holds('recognition', now, u.recognition);
-        const none = (why) => ({ limit: 0, warn: 0, why });
+        const none = (why, nil) => { const o = { limit: 0, warn: 0, why }; if (nil) o.none = true; return o; };
         if (dHolds) {
-            if (!d.v.raw) return none(d.v.why);
+            if (!d.v.raw) return none(d.v.why, d.v.none && !(rHolds && !r.v.none));
             const seen = rHolds && r.v.raw ? r.v.raw : 0;
             // the other signal can say how this one counts, where the figure alone cannot
             if (!this.scale && seen && d.v.raw <= 30 && (d.v.raw === seen) !== (d.v.raw * 5 === seen)) this.scale = d.v.raw === seen ? 'kmh' : 'class';
@@ -221,7 +226,7 @@ class Sign {
             if (seen && seen !== kmh) return none('two signals differ (' + kmh + ', ' + seen + ')');
             return { limit: kmh, warn: d.v.warn, why: 'from displaySpeedLimit ' + d.v.raw };
         }
-        if (rHolds) return r.v.raw ? { limit: r.v.raw, warn: r.v.warn, why: 'from presentClassLimitSpeed' } : none(r.v.why);
+        if (rHolds) return r.v.raw ? { limit: r.v.raw, warn: r.v.warn, why: 'from presentClassLimitSpeed' } : none(r.v.why, r.v.none);
         if (d.at === null && r.at === null) return none(u.display || u.recognition ? 'the car has sent no sign yet' : 'no source for it on this car so far');
         return none('the last sign is too old');
     }

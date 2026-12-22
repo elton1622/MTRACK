@@ -12,6 +12,7 @@ const C = require('./mt_config');
 const G = require('./mt_geom');
 const V = require('./mt_view');
 const S = require('./mt_sheets');
+const Door = require('./mt_door');
 
 const hex2 = (v) => { const n = Math.max(0, Math.min(255, Math.round(v * 255))); return (n < 16 ? '0' : '') + n.toString(16); };
 const hex = (c, k, a) => '#' + hex2(c[0] * (k || 1)) + hex2(c[1] * (k || 1)) + hex2(c[2] * (k || 1)) + (a !== undefined ? hex2(a) : '');
@@ -47,7 +48,53 @@ function doorWindow(cv, P, k, bottom) {
     cv.strokeRoundRect(a[0], a[1], t.w * k, (bottom - y) * k, 4, 1, '#ffffff30');
     cv.text('BMW\'s door picture', c[0], c[1], Math.max(9, 24 * k), '#8d929c', { align: 'center', literal: true });
 }
-// The head-unit preview can show the notice but cannot sample the factory car underneath.
+/**
+ * M Track's own door picture (style 4) in the miniature: the car of tools/door_car.js in a few flat shapes, as the page's
+ * GPU surface draws shapes only. Points in the picture's pixels (PANELS.doorCar); a shape is a colour and its quads.
+ */
+const CAR_FAR = {
+    FR: [[[241, 110], [243, 48], [292, 14], [310, 101]], [[292, 14], [323, 7], [321, 44], [310, 101]]],
+    RR: [[[300, 128], [314, 31], [384, 29], [394, 54]], [[300, 128], [394, 54], [351, 124], [330, 126]]],
+};
+const CAR_NEAR = {
+    hood: [[[121, 79], [219, 52], [183, 28], [84, 54]], [[84, 54], [183, 28], [151, 14], [63, 36]], [[63, 36], [71, 28], [127, 13], [151, 14]]],
+    FL: [[[97, 78], [110, 69], [115, 100], [88, 96]], [[88, 95], [115, 98], [116, 139], [94, 163]], [[82, 112], [88, 95], [94, 163], [79, 181]], [[74, 123], [82, 112], [79, 181], [74, 172]],
+        [[79, 80], [97, 78], [88, 95], [78, 92]]],
+    RL: [[[139, 100], [156, 83], [155, 188], [150, 185]], [[139, 100], [150, 185], [141, 153], [134, 132]], [[156, 83], [171, 72], [175, 120], [176, 169]], [[156, 83], [176, 169], [155, 188], [155, 186]]],
+    tail: [[[321, 93], [341, 58], [374, 38], [400, 68]], [[374, 38], [452, 15], [435, 30], [400, 68]]],
+};
+const CAR_BODY = [
+    ['#7d7a72', [[40, 78], [80, 58], [180, 46], [116, 77]]],                                                             // bonnet
+    ['#5c5a55', [[38, 84], [40, 78], [116, 76], [118, 151]], [[38, 84], [118, 151], [80, 143], [44, 125]]],              // front wing
+    ['#6b6862', [[116, 80], [258, 124], [222, 197], [118, 152]]],                                                        // doors
+    ['#a09d92', [[116, 80], [180, 46], [250, 31], [310, 96]], [[250, 31], [345, 55], [400, 80], [310, 96]], [[116, 80], [310, 96], [306, 131], [258, 125]],
+        [[310, 96], [400, 80], [345, 181], [306, 130]]],                                                                 // roof, pillars
+    ['#7d7a73', [[256, 124], [306, 130], [345, 181], [322, 216]], [[256, 124], [322, 216], [280, 221], [222, 197]], [[345, 181], [438, 160], [433, 190], [322, 218]]],   // rear side, bumper
+    ['#1c1c20', [[122, 82], [160, 61], [205, 64], [188, 104]], [[192, 105], [208, 65], [252, 78], [254, 122]], [[259, 84], [285, 95], [304, 129], [259, 123]],
+        [[322, 107], [400, 81], [433, 118], [344, 144]]],                                                                // glass
+];
+const CAR_BOOT = ['#59564f', [[344, 144], [433, 118], [428, 160], [353, 182]]], CAR_LAMP = ['#e0402c', [[308, 153], [342, 160], [346, 172], [316, 172]]];
+const CAR_IN = { hood: [[48, 76], [160, 47], [180, 47], [116, 77]], FL: [[118, 82], [190, 64], [181, 104], [168, 164]], RL: [[202, 67], [253, 82], [253, 126], [214, 183]], tail: [[322, 107], [400, 81], [430, 154], [352, 182]] };
+const CAR_IN2 = { FL: [[118, 82], [168, 164], [118, 148], [118, 120]], RL: [[202, 67], [214, 183], [168, 164], [181, 104]] };
+function doorPicture(cv, P, k, mask) {
+    const r = C.PANELS.doorCar, at = (q) => q.map((p) => P(r.x + p[0], r.y + p[1]));
+    const fill = (c, quads) => quads.forEach((q) => cv.quad(at(q), c));
+    const red = (quads) => fill('#ef3529', quads);
+    const isOpen = (n) => mask & Door.BIT[n];
+    Object.keys(CAR_FAR).forEach((n) => { if (isOpen(n)) red(CAR_FAR[n]); });
+    CAR_BODY.forEach((s) => fill(s[0], s.slice(1)));
+    if (!isOpen('tail')) fill(CAR_BOOT[0], [CAR_BOOT[1]]);
+    fill(CAR_LAMP[0], [CAR_LAMP[1]]);
+    Object.keys(CAR_IN).forEach((n) => { if (isOpen(n)) fill('#17171b', [CAR_IN[n]].concat(CAR_IN2[n] ? [CAR_IN2[n]] : [])); });
+    [[62, 122, 15, 24], [249, 197, 21, 30]].forEach((w) => {
+        const ring = (s) => { const o = []; for (let i = 0; i <= 12; i++) { const a = i * Math.PI / 6; o.push([w[0] + s * (w[2] * Math.cos(a) + 0.16 * w[3] * Math.sin(a)), w[1] + s * w[3] * Math.sin(a)]); } return o; };
+        const tyre = ring(1.12);
+        for (let i = 0; i < 6; i++) cv.quad(at([tyre[i], tyre[i + 1], tyre[11 - i], tyre[12 - i]]), '#1b1b1e');
+        cv.polyline(at(ring(0.86)), Math.max(1, 5 * k), '#d8d8d4');
+    });
+    Object.keys(CAR_NEAR).forEach((n) => { if (isOpen(n)) red(CAR_NEAR[n]); });
+}
+// The notice under the picture. (BMW's own car above it, style 3, cannot be shown here.)
 function doorNotice(cv, P, k, msg) {
     const n = C.PANELS.doorNotice, lip = P(n.cx - n.half, n.lip), ink = INK;
     cv.card(lip[0], lip[1], n.half * 2 * k, (720 - n.lip) * k, 18 * k,
@@ -59,7 +106,7 @@ function doorNotice(cv, P, k, msg) {
     }
     cv.polyline(edge, Math.max(1, 5 * k), ink);
     const label = P(n.cx, n.baseline);
-    cv.text(n.text, label[0], label[1], 35 * k, ink, { font: 'bold', literal: true, align: 'center' });
+    cv.text(n.texts[msg[1] % 16 ? 0 : msg[1] & 16 ? 1 : 2], label[0], label[1], 35 * k, ink, { font: 'bold', literal: true, align: 'center' });
     doorCar(cv, P, k, n.icon, msg[1], 5);
 }
 
@@ -208,9 +255,10 @@ function draw(cv, x0, y0, k, m) {
                 const PR = Pz('right'); cv.quad([PR(x, y + 4), PR(x + 8, y - 4), PR(x + SU.bar + 8, y - 4), PR(x + SU.bar, y + 4)], color);
             }
         });
-        // the message bar, the notice, or where BMW's own door picture is; the triangle by itself too
-        const msg = bgU.u_msg, style = msg[0], notice = style === 3;
-        if (style > 1) doorWindow(cv, P, k, notice ? C.PANELS.doorNotice.tri[1] - 24 : C.CAR.doorWindow.bottom.y + C.CAR.doorWindow.bottom.h);
+        // the message bar, or the notice with the door picture (BMW's: where it is); the triangle by itself too
+        const msg = bgU.u_msg, style = msg[0], notice = style > 2;
+        if (style === 4) doorPicture(cv, P, k, msg[1]);
+        else if (style > 1) doorWindow(cv, P, k, notice ? C.PANELS.doorNotice.tri[1] - 24 : C.CAR.doorWindow.bottom.y + C.CAR.doorWindow.bottom.h);
         if (notice) doorNotice(cv, P, k, msg);
         else if (style === 1) messageBar(cv, P, k, msg);
         if (msg[2]) triangle(cv, P, k, notice ? C.PANELS.doorNotice.tri : C.PANELS.message.tri, msg[2]);
