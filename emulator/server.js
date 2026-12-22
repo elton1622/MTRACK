@@ -75,6 +75,7 @@ const Car = {
     cold: false,
     limit: 90,               // the recognized limit the car sends (km/h); 0: no provider for it
     lim: 1, limAssist: true, // the limiter: 0 off, 1 standby, 2 active, null not said; with Speed Limit Assist
+    limSet: 80,              // the speed it is set to, km/h (0: BMW's display shows none)
 };
 function simNow() { return Car.at !== null ? Car.at : (Date.now() - Car.t0) / 1000; }
 
@@ -101,7 +102,7 @@ const feedServer = net.createServer((s) => {
     s.on('close', () => feedClients.delete(s));
     lastFast = {}; lastDoor = undefined;          // a new app hears speed, rpm and the doors at once
     if (Car.limit) speedLimit(Car.limit, Car.limitMore);      // ... and the recognized limit and the limiter, sent only when they change
-    limiter(Car.lim, Car.limAssist);
+    limiter(Car.lim, Car.limAssist, Car.limSet);
     sendSlow();
 });
 try { fs.unlinkSync(FEED_SOCK); } catch (e) { /* none */ }
@@ -186,12 +187,13 @@ function speedLimit(kmh, more) {
 // the limiter as the same list has it (TrafficSignDisplayControl.displayDriverAssistanceLongitudinal): state 0 off,
 // 1 standby, 2 active; null: not said (a car without it). BMW's own symbol follows it on the panel under M Track
 const LIM_FIELD = 'displayDriverAssistanceLongitudinal';
-function limiter(state, assist) {
-    Car.lim = state; Car.limAssist = assist !== false;
+function limiter(state, assist, set) {
+    Car.lim = state; Car.limAssist = assist !== false; Car.limSet = set === undefined ? 80 : set;
     if (!Car.limit) return;                      // their provider is away
     if (state === null) { feed(IF.SIGN, LIM_FIELD, { invalidFlag: 1, dispSLD: { dispSLDStatus: 'SLD_OFF' } }); return; }
     feed(IF.SIGN, LIM_FIELD, { invalidFlag: 0, activeFuncLongitudinal: state === 2 ? 'SLD_AKTIV' : 'KEINE_LAENGSDYNAMIKFUNKTION_AKTIV', dispSLD: { dispLIMStatus: 'LIM_WARNING_OFF', dispSLDStatus: ['SLD_OFF', 'SLD_STANDBY', 'SLD_ACTIVE'][state] },
-        valueRequestedSpeed: Car.limit || 90, StatusSLA: Car.limAssist && state ? 'SLA_AKTIV_MANUELL' : 'SLA_NICHT_AKTIV' });
+        valueRequestedSpeed: Car.limSet || 0, dispRequestedSpeed: { dispRequestedSpeedStatus: Car.limSet && state ? ['', 'DISP_OF_REQUESTED_SPEED_STANDBY', 'DISP_OF_REQUESTED_SPEED_ACTIVE'][state] : 'NO_DISP_OF_REQUESTED_SPEED', triggerVariableDisplayOfRequestedSpeed: false, unitOfRequestedSpeedValue: false },
+        StatusSLA: Car.limAssist && state ? 'SLA_AKTIV_MANUELL' : 'SLA_NICHT_AKTIV' });
 }
 setInterval(sendFast, 50);
 setInterval(sendSlow, 500);
@@ -301,8 +303,8 @@ function control(m) {
     else if (a === 'cold') Car.cold = !!m.value;
     else if (a === 'tyreLow') Car.tyreLow = !!m.value;
     else if (a === 'noSign') Car.sign = !m.value;       // BMW recognizes no speed limit: no sign under the panel
-    else if (a === 'limit') { speedLimit(m.value, m.more); limiter(Car.lim, Car.limAssist); }
-    else if (a === 'lim') limiter(m.value === null ? null : Number(m.value), m.assist);
+    else if (a === 'limit') { speedLimit(m.value, m.more); limiter(Car.lim, Car.limAssist, Car.limSet); }
+    else if (a === 'lim') limiter(m.value === null ? null : Number(m.value), m.assist, m.set);
     else if (a === 'door') { Car.door = !!m.value; doors(); }
     else if (a === 'lose') {
         Car.lost[m.value] = !!m.on;

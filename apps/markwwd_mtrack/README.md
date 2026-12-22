@@ -1,4 +1,4 @@
-# M Track (`markwwd_mtrack`) 0.4.2
+# M Track (`markwwd_mtrack`) 0.4.3
 
 <img src="icon.png" width="72" align="left" alt="M Track icon">
 
@@ -7,7 +7,7 @@ cluster's whole 1920 × 720 panel through **cluster-render**, with its settings 
 
 0.1.3, 0.1.4, 0.3.0 and 0.3.1 ran on a G21; 0.3.2 did not install there (BMW's app manager refused its added
 signals). 0.3.7 and later, which try each signal first, installed and show, the speed-limit sign included; the door
-picture, the messages and 0.4.2's LIM ASSIST are still to be seen on the car. Do the parked test in
+picture, the messages and LIM ASSIST with its set speed are still to be seen on the car. Do the parked test in
 [docs/VERIFICATION.md](../../docs/VERIFICATION.md) first.
 
 ## Requirements

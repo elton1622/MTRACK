@@ -10,7 +10,8 @@
  * input = { t (telemetry snapshot), sc (scale), cold (rpm or null), rpm (displayed rpm), shift ({lit, flash, on}),
  *           mode (slot or null), bc ({ page, index, count }), demo, night, get (settings), message (the engine's
  *           _message()), sign (null, or { limit: km/h, off }: M Track's own speed-limit sign),
- *           lim (null: not known, or { state: 0 off | 1 standby | 2 active, assist, off }: its own LIM ASSIST) }
+ *           lim (null: not known, or { state: 0 off | 1 standby | 2 active, assist, off, set: its set speed or 0 }: its own
+ *           LIM ASSIST) }
  *
  * The layout is BMW's M cluster's ("large bracket" view, docs/DESIGN.md): the rev brackets left and right of
  * the centre, the gear with the setup bars over a rule, the speed in km/h and mph under it, the tyre block and
@@ -122,6 +123,7 @@ const TEXTS = [
     T('unit', 'lbl', CE.unit.cap, CE.unit.baseline, CE.unit.x, 'left', 90, 0.5, 6),
     T('msg', 'lbl', P.message.cap, P.message.baseline, P.message.cx, 'center', P.message.room + 20, 0.4, 40),
     T('limit', 'lbl', P.limit.cap, P.limit.cy + P.limit.cap / 2, P.limit.cx, 'center', 2 * P.limit.r, 0, 3),
+    T('limSet', 'lbl', P.lim.set.cap, P.lim.set.baseline, P.lim.cx, 'center', P.lim.w, 0.5, 3),
     T('doorSpeed', 'num', P.doorSpeed.cap, P.doorSpeed.baseline, P.doorSpeed.x, 'left', 150, 0, 4),
     T('doorUnit', 'lbl', P.doorSpeed.unitCap, P.doorSpeed.baseline, P.doorSpeed.x, 'left', 80, 0.5, 4),
     T('speed2', 'num', CE.speed2.cap, CE.speed2.baseline, CE.speed2.x, 'center', 200, 0, 4),
@@ -135,7 +137,7 @@ const TEXTS = [
 const GROUP = {};
 STRIP_TEXTS.forEach((t) => { GROUP[t.name] = null; });
 GROUP.msg = null;            // the message bar is a panel place, in the bottom row
-GROUP.limit = null;          // and so is M Track's own speed-limit sign
+GROUP.limit = null; GROUP.limSet = null;           // and so are M Track's own speed-limit sign and the limiter's set speed
 GROUP.doorSpeed = null; GROUP.doorUnit = null;     // the small speed above BMW's door picture
 TYRE_TEXTS.concat(ENGINE_TEXTS).forEach((t) => { GROUP[t.name] = 'left'; });
 GROUP.tyreBar = 'left'; GROUP.tyreDeg = 'left';
@@ -295,15 +297,12 @@ function build(input) {
         u_c1: pal.warn, u_c2: [1.0, 0.40, 0.10], u_red: pal.red, u_unlit: pal.unlit, u_white: pal.lit,
     };
     show.shift = get('shiftLights') !== false;
-    // the dials: the pointer's place and direction on the left dial's frame (the right one is its mirror)
+    // the dials: the needle in the left dial's frame (the right one is its mirror)
     const Gc = C.GAUGE;
     const dial = (value) => {
-        if (value < 0) return { u_ptr: [-1000, -1000, 1, 0], u_norm: [0, 1] };
-        const p = G.gaugePoint(value, -1), d = G.gaugeDir(value, -1);
-        // Positive distance always points towards empty along this rising, inward-facing sweep.
-        const n = [-d[1], d[0]];
-        const r4 = (v) => Math.round(v * 1e4) / 1e4;
-        return { u_ptr: [r4(p[0]), r4(p[1]), r4(d[0]), r4(d[1])], u_norm: [r4(n[0]), r4(n[1])] };
+        if (value < 0) return { u_ptr: [-1000, -1000, 1, 0], u_edge: [0, 0, 1, 0], u_foot: [1, 0, 0, 0], u_span: [20, 80] };
+        const n = G.gaugeNeedle(value), r4 = (v) => Math.round(v * 1e4) / 1e4;
+        return { u_ptr: n.at.concat(n.dir).map(r4), u_edge: n.edge.map(r4), u_foot: n.foot.map(r4), u_span: n.span.map(r4) };
     };
     const dialCommon = { u_bright: [bright], u_strip: [strip ? 1 : 0], u_lit: pal.lit, u_warn: pal.warn, u_red: pal.red, u_cold: pal.cold, u_silver: pal.silver, u_num: pal.value };
     const tank = num(get('tankLitres')) && get('tankLitres') > 0 ? get('tankLitres') : 59;
@@ -347,6 +346,8 @@ function build(input) {
     X_.doorSpeed = Math.round(DS.x - (dsW + DS.gap + duW) / 2);
     X_.doorUnit = Math.round(X_.doorSpeed + dsW + DS.gap);
     TX.limit = { text: signOn ? String(ownLimit) : '', color: [0.07, 0.07, 0.08, 1], scale: ownLimit >= 100 ? P.limit.cap3 / P.limit.cap : 1, mid: true };
+    // the limiter's set speed under its symbol, in its colour
+    TX.limSet = { text: show.lim && num(own.set) && own.set > 0 ? String(own.set) : '', color: rgba(own && own.state === 2 ? P.lim.active : P.lim.standby, bright) };
     TX.mode = { text: get('modeTag') === false || msgText || doorView ? '' : (ms && ms.track ? 'TRACK' : M.LABEL[input.mode] || ''), color: value };
     TX.scaleUnit = { text: '1/min x1000', color: label };
     TX.demo = { text: input.demo ? 'DEMO' : '', color: accent };

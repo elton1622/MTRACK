@@ -133,13 +133,25 @@ const GAUGE = {
     // the needle's root and the fill's outer edge, empty to full in eighths: an even dark channel inside the line
     track: [[246.4, 632.6], [218.2, 630.8], [194.2, 619.1], [173.4, 597.1], [156.3, 572.1],
         [139.6, 541.0], [127.8, 507.9], [132.4, 480.3], [147.8, 460.0]],
-    emptyAngle: -21, fullAngle: -5.5,
-    // the needle: a slim bar, `w` px at its root and `tip` at its end, solid to `solid` of its length, then fading out
-    pointer: { len: 80, w: 7.4, tip: 5.4, solid: 0.42 },
+    // the needle, empty to full in eighths: a folded bar seen in the dial's perspective (seven photos: cold to half on the
+    // G21, full on the M cluster). Its foot is cut along the scale (`foot` px on it); from there it runs `fold` px to its
+    // fold, `bend` degrees steeper than the rest, which points at `angle`; `w` px wide at the fold, `tip` at its end, `len`
+    // long in all; `under` the darker underside that shows at the low end. It fades out from `solid` of its length.
+    needle: {
+        angle: [-18.5, -18.3, -17.3, -15.8, -13.2, -11.8, -10.5, -9.2, -8],
+        bend: [10, 10.3, 5.5, 0.8, 0, -1, -2.5, -4, -5],
+        foot: [7.8, 7.8, 7.6, 7.6, 8, 8.4, 8.8, 9.2, 9.6],
+        fold: [20, 23, 24.5, 25, 24, 24, 24.5, 25, 26],
+        w: [7.4, 7.5, 7.8, 7.9, 8, 8.5, 9, 9.4, 9.8],
+        tip: [3.6, 4.6, 5, 5, 5.2, 5.5, 5.9, 6.3, 6.6],
+        len: [66, 73, 77, 80, 84, 83, 79, 74, 70],
+        under: [2.9, 2.5, 1.2, 0, 0, 0, 0, 0, 0],
+        solid: 0.52, gap: 1.8,                    // (gap: the dark between its lower edge and the fill)
+    },
     // the fill between the needle and empty: `rim` its thin light edge line (which runs on along the empty end's return,
     // `edge`), `body` the fill's own level under it (the sheet keeps the two apart by level), fading out over `fill` px;
     // `sep` its two thin dark lines
-    fill: 78, rim: 3.7, body: 0.72, edge: [[258.2, 632.6], [305.5, 614.2]], sep: [0.125, 0.25],
+    fill: 78, rim: 3.7, body: 0.5, edge: [[258.2, 632.6], [305.5, 614.2]], sep: [0.125, 0.25],
     // the soft light inside the line between its coloured ends
     glow: { level: 0.38, deep: 44, from: 0.15, to: 0.78 },
     // the printed figures (centre x, y, half-width): the fuel dial's only, as BMW's temperature dial has none
@@ -195,7 +207,7 @@ const PANELS = {
     // M Track's own LIM ASSIST: between the left wing's edge and the tyre pressures, level with the block's cross (panel
     // px). BMW's symbol at 1.15 times its size: a gauge (centre, radius, stroke), LIM beside it, ASSIST under both
     lim: { cx: 190, cy: 357, w: 72, h: 64, gauge: [22.2, 18.6, 16.1, 4.4], lim: [30.0, 34.6, 32.0], assist: [0.4, 55.4, 62.0], cap: 16.2,
-        size: [62.5, 55.6], standby: [0.93, 0.94, 0.95], active: [0.27, 0.87, 0.30] },
+        size: [62.5, 55.6], set: { cap: 22, baseline: 417 }, standby: [0.93, 0.94, 0.95], active: [0.27, 0.87, 0.30] },
     // the speed while BMW's door picture has the middle: small, above it (as BMW's own readout is, beside it)
     doorSpeed: { x: 960, baseline: 240, cap: 40, unitCap: 17, gap: 12 },
     // right, the drive overview: four rows of an icon, a line of text and slanted level bars, inside the right wing

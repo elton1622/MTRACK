@@ -355,9 +355,9 @@ class Live {
         if (this.sign.scale !== this.scale) { this.scale = this.sign.scale; this.dirty = true; this._saveSoon(); if (this.log) this.log.info('displaySpeedLimit counts in ' + this.scale); }
         return r;
     }
-    /** The limiter's state now: { known, state: 0 off | 1 standby | 2 active, assist, warn, why } (mt_sign.js). */
+    /** The limiter's state now: { known, state: 0 off | 1 standby | 2 active, assist, warn, set, why } (mt_sign.js). */
     limiter(now) {
-        if (!this.running) return { known: false, state: 0, assist: false, warn: false, why: 'the car\'s signals are not read yet' };
+        if (!this.running) return { known: false, state: 0, assist: false, warn: false, set: 0, why: 'the car\'s signals are not read yet' };
         const up = !!this.limSub && this._there(this.limSub);
         if (!up && this.byIface[this.limSub]) this.lim.gone();
         return this.lim.read(now, up);

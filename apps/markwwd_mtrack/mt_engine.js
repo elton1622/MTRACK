@@ -378,14 +378,15 @@ class Engine extends EventEmitter {
         return r && r.limit ? { limit: r.limit, off: flashOff(r.warn, now) } : null;
     }
     /**
-     * LIM ASSIST as M Track draws it itself: { state: 0 off | 1 standby | 2 active, assist, off: in the dark part of the
-     * limiter's warning flash }, or null when the car does not say (or the setting leaves it out). The demo has samples.
+     * LIM ASSIST as M Track draws it itself: { state: 0 off | 1 standby | 2 active, assist, set: the speed it is set to
+     * or 0, off: in the dark part of the limiter's warning flash }, or null when the car does not say (or the setting
+     * leaves it out). The demo has samples.
      */
     _lim(now) {
         if (this.get('limSymbol') === false) return null;
-        if (this.demo) return { state: 1 + Math.floor(Math.max(0, now - this.demo.start) / 6000) % 2, assist: true, off: false };
+        if (this.demo) return { state: 1 + Math.floor(Math.max(0, now - this.demo.start) / 6000) % 2, assist: true, set: 80, off: false };
         const r = this.probe ? this.probe.limiter(now) : null;
-        return r && r.known ? { state: r.state, assist: r.assist, off: r.warn && flashOff(1, now) } : null;
+        return r && r.known ? { state: r.state, assist: r.assist, set: r.set, off: r.warn && flashOff(1, now) } : null;
     }
 
     _bcClick() {

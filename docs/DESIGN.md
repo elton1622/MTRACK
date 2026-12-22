@@ -218,11 +218,27 @@ mirror).
 | past its corners the line runs on inwards, thinner, fading out | `returns` |
 | the ends in colour, in the same stroke, a hair's gap before them: red at empty; blue at cold, red at hot | `ends`: the oil's meet the white at 70 and 130 °C, to a few degrees |
 | short ticks that do not touch the line, covered by the fill | `ticks` |
-| a slim orange-red needle from just inside the line, square at its root, fading toward its tip | `pointer`: 7.4 to 5.4 px, 80 px long |
+| a slim orange-red needle from just inside the line, in the dial's perspective, fading toward its tip | `needle`, see below |
 | under the needle a grey fill, fading inwards, with a light line along the scale and two dark separators | `fill`, `rim`, `sep` (at 1/8 and 1/4: they stay where they are at another level) |
 | a soft light inside the line between its ends | `glow` |
 | "0", a fraction one half and "1" in squarer, narrower figures; the pump with its arrow, `DIESEL` under it | `mt_sheets.figure`, `symbol`; the word follows the engine profile |
 | the temperature dial: no figures, a symbol, `COLD` while cold | the same with M Track's own oil can: M Track's dial shows the oil, BMW's the engine |
+
+**The needle (0.4.3).** Measured on seven photos, each mapped onto the panel: cold, low and warm on the G21's temperature
+dial; 3/8, just under a half and a half on its fuel dial; full on pictures of the M cluster. BMW's is no straight bar but
+a folded one, and its shape changes with the reading. `GAUGE.needle` holds it at every eighth, `mt_geom.gaugeNeedle`
+makes the corners, the shader draws the edges between them:
+
+| BMW's needle | `needle` |
+|---|---|
+| the foot lies on the scale and is cut along it | `foot`: 7.6 to 9.6 px along the line |
+| a steeper piece up to a slightly round fold, then a flatter one: by 10° at cold, straight at a half, the other way by 5° at full | `fold` (20 to 26 px in), `angle`, `bend` |
+| widest at the fold, narrowing to the tip | `w`, `tip` |
+| the piece before the fold more orange, the one after it redder | in the shader |
+| near empty its underside shows, darker | `under` |
+| a thin dark gap, then the fill | `gap` |
+
+Between the photographed readings the shape is interpolated; from a half to full only the end is from pictures.
 
 The dials draw from a 240 × 464 R8 sheet: the upper half the print, the lower half the fill, which the shader shows on
 the needle's empty side. What BMW writes under a warm engine's symbol has not been seen on the G21, so nothing stands
@@ -235,6 +251,12 @@ the pressures; 62 × 56 px, BMW's symbol at 1.15 times its size, redrawn in stro
 speedometer open at the lower right with its needle, LIM beside it, ASSIST under both. Its own layer, in one colour:
 white in standby, green while the limiter works, as BMW's manuals colour the assistants' symbols
 ([X7, 2023](https://www.manualslib.com/manual/3088272/Bmw-X7-2023.html?page=218)); ASSIST only with Speed Limit Assist.
+
+**The set speed (0.4.3)** stands under the symbol in its colour (`PANELS.lim.set`: capitals of 22 px; three figures end 17 px
+inside the wing), as long as the symbol does. It is `valueRequestedSpeed`, shown when BMW's own display
+shows a set speed (`dispRequestedSpeedStatus`), the cruise control or hill descent is not the one working
+(`activeFuncLongitudinal`), and the number is a whole one from 10 to 300. No unit stands beside it: the car counts in the
+unit it is set to.
 
 The state is `displayDriverAssistanceLongitudinal` (docs/RESEARCH.md), read by `mt_sign.Limiter`: `dispSLDStatus` for
 off, standby and active, `StatusSLA` for ASSIST, `dispLIMStatus` for the warning, which flashes it. While M Track knows

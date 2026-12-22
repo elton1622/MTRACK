@@ -111,7 +111,8 @@ function eachInside(r, back, visit) {
 // shader can tell the two apart, and fades toward the centre. Two thin dark lines cross it (GAUGE.sep).
 function gaugeSweep(sh, r, side) {
     const Gc = C.GAUGE, seps = Gc.sep.map((s) => ({ p: G.gaugePoint(s, -1), d: G.gaugeDir(s, -1) }));
-    const end = Gc.edge[1][0] - Gc.edge[0][0];
+    const e0 = Gc.edge[0], end = Math.hypot(Gc.edge[1][0] - e0[0], Gc.edge[1][1] - e0[1]);
+    const ex = (Gc.edge[1][0] - e0[0]) / end, ey = (Gc.edge[1][1] - e0[1]) / end;
     eachInside(r, 1, (x, y, d, s, past, across) => {
         const cover = clamp01(d + 0.5);
         if (!cover) return;
@@ -122,7 +123,10 @@ function gaugeSweep(sh, r, side) {
             if (along > 0) body *= 1 - 0.62 * clamp01(1.35 - Math.abs(ry * q.d[0] - rx * q.d[1]));
         });
         const fade = clamp01((y - 436) / 10) * clamp01((314 - x) / 20);
-        const rim = clamp01(Gc.rim + 0.5 - d) * (past === null ? 1 : 1 - Math.pow(clamp01((x + 0.5 - past) / end), 1.4));
+        // (on the return measured across it: the diagonals run almost along it)
+        const rx = x + 0.5 - e0[0], ry = y + 0.5 - e0[1], along = rx * ex + ry * ey;
+        const back = along > 0 ? clamp01(Gc.rim + 0.5 - (rx * ey - ry * ex)) * (1 - Math.pow(clamp01(along / end), 1.4)) : 0;
+        const rim = Math.max(past === null ? clamp01(Gc.rim + 0.5 - d) : 0, back);
         sh.plot((side < 0 ? x : C.PANEL.w - 1 - x) - r.x, r.h + y - r.y, cover * fade * Math.max(body, rim));
     });
 }

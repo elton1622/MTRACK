@@ -22,9 +22,11 @@
  * StatusSLA not off for ASSIST. No value of it has been seen on a car yet: what each means is taken from its names.
  *
  *   const l = new Limiter(); l.feed(value, now); l.gone();
- *   l.read(now, up) -> { known, state: 0 off | 1 standby | 2 active, assist, warn, why }
+ *   l.read(now, up) -> { known, state: 0 off | 1 standby | 2 active, assist, warn, set, why }; set: the speed it is set
+ *                      to, in the car's own unit, 0 when there is none to show
  */
 
+const SET = { min: 10, max: 300 };
 const CYCLE = { times: 5, minGapMs: 50, maxGapMs: 2000, staleMs: 3000 };
 
 const num = (v) => typeof v === 'number' && isFinite(v);
@@ -89,16 +91,31 @@ function bare(value) {
     return s === undefined ? String(value) : s;
 }
 
-/** displayDriverAssistanceLongitudinal -> { known, state, assist, warn, why }. */
+/**
+ * The speed the limiter is set to: valueRequestedSpeed (UInt16, taken as whole km/h, or mph in a car set to miles), or 0:
+ * while BMW's display shows no set speed (dispRequestedSpeedStatus), while it is the cruise control's or the hill
+ * descent's (activeFuncLongitudinal), and for a number no limiter can be set to (then it counts some other way).
+ */
+function setSpeed(v) {
+    const d = v.dispRequestedSpeed, st = d && typeof d === 'object' ? d.dispRequestedSpeedStatus : undefined, f = v.activeFuncLongitudinal;
+    if (st !== undefined && !is(st, 'DISP_OF_REQUESTED_SPEED_STANDBY', 1) && !is(st, 'DISP_OF_REQUESTED_SPEED_ACTIVE', 2)) return 0;
+    if (is(f, 'XCC_AKTIV', 1) || is(f, 'HDC_AKTIV', 2)) return 0;
+    const n = v.valueRequestedSpeed;
+    return num(n) && n >= SET.min && n <= SET.max && n === Math.round(n) ? n : 0;
+}
+
+/** displayDriverAssistanceLongitudinal -> { known, state, assist, warn, set, why }. */
 function limiter(value) {
-    const v = holder(value, 'dispSLD'), unknown = (why) => ({ known: false, state: 0, assist: false, warn: false, why });
+    const v = holder(value, 'dispSLD'), unknown = (why) => ({ known: false, state: 0, assist: false, warn: false, set: 0, why });
     if (!v || !v.dispSLD || typeof v.dispSLD !== 'object') return unknown('a value of another form');
     if (v.invalidFlag !== undefined && v.invalidFlag !== 0) return unknown('marked invalid (invalidFlag ' + v.invalidFlag + ')');
     const s = v.dispSLD.dispSLDStatus, sla = v.StatusSLA;
     const state = is(s, 'SLD_OFF', 0) ? 0 : is(s, 'SLD_STANDBY', 1) ? 1 : is(s, 'SLD_ACTIVE', 2) ? 2 : -1;
     if (state < 0) return unknown('dispSLDStatus ' + s);
     return { known: true, state, assist: is(sla, 'SLA_AKTIV_MANUELL', 1) || is(sla, 'SLA_AKTIV_AUTOMATISCH', 2),
-        warn: is(v.dispSLD.dispLIMStatus, 'LIM_WARNING', 1), why: 'dispSLDStatus ' + s + ', StatusSLA ' + sla };
+        warn: is(v.dispSLD.dispLIMStatus, 'LIM_WARNING', 1), set: setSpeed(v),
+        why: 'dispSLDStatus ' + s + ', StatusSLA ' + sla + ', valueRequestedSpeed ' + v.valueRequestedSpeed
+            + (v.dispRequestedSpeed ? ' (' + v.dispRequestedSpeed.dispRequestedSpeedStatus + ')' : '') };
 }
 
 /**
@@ -115,7 +132,7 @@ class Limiter {
         this.at = now; this.text = text; this.v = limiter(value);
     }
     read(now, up) {
-        const none = (why) => ({ known: false, state: 0, assist: false, warn: false, why });
+        const none = (why) => ({ known: false, state: 0, assist: false, warn: false, set: 0, why });
         if (up !== true) return none('no source for it on this car so far');
         if (this.at === null) return none('the car has sent no state yet');
         if (now < this.at || (this.repeats && now - this.at > CYCLE.staleMs)) return none('the last state is too old');

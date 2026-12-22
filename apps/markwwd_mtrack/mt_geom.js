@@ -147,22 +147,50 @@ function gaugeCurve(pts) {
 // The four equal intervals on the glass are different lengths in screen space.
 // Sample the measured anchors with a cubic so the pointer travels smoothly.
 const G = C.GAUGE;
-function gaugePoint(s, side) {
-    const k = G.track, last = k.length - 1;
+/** A list of values from empty to full (evenly spaced), at s (0..1): a smooth curve through them. */
+function gaugeAt(k, s) {
+    const last = k.length - 1;
     const t = Math.max(0, Math.min(1, s)) * last, i = Math.min(last - 1, Math.floor(t)), u = t - i;
     const a = k[Math.max(i - 1, 0)], b = k[i], c = k[i + 1], d = k[Math.min(i + 2, last)];
-    const value = (j) => {
-        const m = (c[j] - a[j]) / 2, n = (d[j] - b[j]) / 2;
-        const delta = c[j] - b[j];
-        return b[j] + u * (m + u * (3 * delta - 2 * m - n + u * (m + n - 2 * delta)));
-    };
-    return [mirrorX(value(0), side), value(1)];
+    const m = (c - a) / 2, n = (d - b) / 2, delta = c - b;
+    return b + u * (m + u * (3 * delta - 2 * m - n + u * (m + n - 2 * delta)));
 }
+const TRACK = [G.track.map((p) => p[0]), G.track.map((p) => p[1])];
+function gaugePoint(s, side) { return [mirrorX(gaugeAt(TRACK[0], s), side), gaugeAt(TRACK[1], s)]; }
 // Even near full the needle tilts slightly upwards. The two sides face one another.
-function gaugeAngle(s) { return G.emptyAngle + (G.fullAngle - G.emptyAngle) * Math.max(0, Math.min(1, s)); }
+function gaugeAngle(s) { return gaugeAt(G.needle.angle, s); }
 function gaugeDir(s, side) {
     const a = gaugeAngle(s) * RAD;
     return [(side > 0 ? -1 : 1) * Math.cos(a), Math.sin(a)];
+}
+
+/**
+ * The needle at s in the left dial's frame (C.GAUGE.needle): its corners from the foot over the fold to the tip along its
+ * upper edge (toward full) and its lower one, the fold's middle `at`, its direction `dir` from there on and the normal
+ * `norm` (toward empty), and what the shader takes: `edge` [how much the upper and the lower edge draw in per px from the
+ * fold outwards, the half width at the fold, how much each edge draws in per px toward the tip], `foot` [the scale's inward
+ * normal, the foot line's offset from the fold, the underside's width], `span` [foot to fold, foot to tip].
+ */
+function gaugeNeedle(s) {
+    const N = G.needle, v = {};
+    ['angle', 'bend', 'foot', 'fold', 'w', 'tip', 'len', 'under'].forEach((k) => { v[k] = gaugeAt(N[k], s); });
+    const p = gaugePoint(s, -1), q0 = gaugePoint(s - 0.01, -1), q1 = gaugePoint(s + 0.01, -1);
+    const l = Math.hypot(q1[0] - q0[0], q1[1] - q0[1]), t = [(q1[0] - q0[0]) / l, (q1[1] - q0[1]) / l];    // along the scale, toward full
+    const unit = (deg) => [Math.cos(deg * RAD), Math.sin(deg * RAD)];
+    const d = unit(v.angle), n = [-d[1], d[0]], o = unit(v.angle - v.bend);
+    const at = [p[0] + o[0] * v.fold, p[1] + o[1] * v.fold], rest = v.len - v.fold;
+    const off = (b, x, y) => [b[0] + d[0] * x + n[0] * y, b[1] + d[1] * x + n[1] * y];
+    const a0 = [p[0] + t[0] * v.foot / 2, p[1] + t[1] * v.foot / 2], b0 = [p[0] - t[0] * v.foot / 2, p[1] - t[1] * v.foot / 2];
+    const local = (c) => [(c[0] - at[0]) * d[0] + (c[1] - at[1]) * d[1], (c[0] - at[0]) * n[0] + (c[1] - at[1]) * n[1]];
+    const la = local(a0), lb = local(b0), h = v.w / 2;
+    const f = [-t[1], t[0]];                      // the scale's normal toward the dial's middle
+    return {
+        upper: [a0, off(at, 0, -h), off(at, rest, -v.tip / 2)], lower: [b0, off(at, 0, h), off(at, rest, v.tip / 2)],
+        at, dir: d, norm: n,
+        edge: [(la[1] + h) / -la[0], (lb[1] - h) / -lb[0], h, (h - v.tip / 2) / rest],
+        foot: [f[0], f[1], (at[0] - p[0]) * f[0] + (at[1] - p[1]) * f[1], Math.max(0, v.under)],
+        span: [v.fold, v.len],
+    };
 }
 
 /* ---- the theme's size on the panel (C.ZOOM) ---------------------------------------------------------------- */
@@ -230,5 +258,5 @@ module.exports = {
     RAD, hoodY, mirrorX,
     bracketOuterX, bracketWidth, bracketInnerX, bracketU, bracketS, bracketY, bracketLen, bracketFit, fitS, scaleMarks,
     wingEdgeX, wingDistance, zoomOf, toPanel, toDesign, placeRect,
-    gaugeCurve, gaugeAngle, gaugePoint, gaugeDir, shiftSegment, visibleRect,
+    gaugeCurve, gaugeAngle, gaugePoint, gaugeDir, gaugeNeedle, shiftSegment, visibleRect,
 };

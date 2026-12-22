@@ -152,14 +152,15 @@ function draw(cv, x0, y0, k, m) {
         const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
         gauge.ticks[kind].forEach((t, i) => stroke(t, gauge.ticks.w, i > 1 ? pal.red : pal.silver));
         if (v >= 0) {
-            const p = G.gaugePoint(v, side), d = G.gaugeDir(v, side), len = gauge.pointer.len * 0.75;
-            // the fill's light edge from the needle to empty, and the needle
+            // the fill's light edge from the needle to empty, and the needle: the piece up to its fold, then the rest
             const edge = [];
             for (let s = v; s > 0; s -= 0.04) edge.push(G.gaugePoint(s, -1));
             const colour = zone[3] ? pal.warn : side > 0 && v >= zone[1] ? (v >= zone[2] ? pal.red : pal.warn) : pal.silver;
             if (edge.length > 1) stroke(edge.concat([G.gaugePoint(0, -1), gauge.edge[0], mid(gauge.edge[0], gauge.edge[1])]), gauge.rim, colour, 0.75);
-            const a = P(p[0], p[1]), b = P(p[0] + d[0] * len, p[1] + d[1] * len);
-            cv.line(a[0], a[1], b[0], b[1], Math.max(2, gauge.pointer.w * k), hex([pal.red[0], pal.red[1] + 0.17, pal.red[2] + 0.07]));
+            const n = G.gaugeNeedle(v), part = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+            const u = n.upper, l = n.lower, colour_ = (g) => hex([pal.red[0], pal.red[1] + g, pal.red[2] + 0.07]);
+            cv.quad([u[1], part(u[1], u[2], 0.7), part(l[1], l[2], 0.7), l[1]].map(at), colour_(0.16));
+            cv.quad([u[0], u[1], l[1], l[0]].map(at), colour_(0.23));
         }
         L.white.forEach((pts) => stroke(pts, gauge.line.w, pal.value));
         stroke(gauge.notch.pts, gauge.notch.w, pal.value);
@@ -196,6 +197,8 @@ function draw(cv, x0, y0, k, m) {
                 const p = P(x + w[1][0] + w[1][2] / 2, y + w[1][1]);
                 cv.text(w[0], p[0], p[1], L.cap * k * 1.22, col, { align: 'center', font: 'bold', literal: true });
             });
+            const s = P(L.cx, L.set.baseline);
+            if (tx.limSet.text) cv.text(tx.limSet.text, s[0], s[1], L.set.cap * k * 1.42, col, { align: 'center', font: 'lbl', literal: true });
         }
         const levels = view.uniforms.bg.u_setup;
         if (levels[0] >= 0) levels.forEach((v, i) => {

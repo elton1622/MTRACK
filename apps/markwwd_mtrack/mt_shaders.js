@@ -443,18 +443,18 @@ void main() {
  */
 function gauge() {
     const stripY = G.toDesign(G.zoomOf('left'), 0, C.CAR.stripY)[1];   // BMW's bottom row, in the dials' design coordinates
-    const gc = C.GAUGE, N = gc.pointer, foot = gc.line.lower[gc.line.lower.length - 1], R = gc.returns.bottom;
+    const gc = C.GAUGE, N = gc.needle, foot = gc.line.lower[gc.line.lower.length - 1], R = gc.returns.bottom;
     const fall = (foot[1] - R[1]) / (R[0] - foot[0]);
     const vec = (a) => 'vec' + a.length + '(' + a.map(f).join(', ') + ')';
-    // Keep contrast behind the figures when the needle passes them (the fuel dial's; the oil dial has none).
-    const masks = gc.labels.fuel.map((v) => 'labelFade(p, ' + vec(v) + ')');
     const tick = (t) => 'tick(p, ' + vec(t[0].concat(t[1])) + ', lit)';
     const T = gc.ticks;
     return HEAD + OVER + `
 uniform float u_side;
 uniform float u_value;
 uniform vec4 u_ptr;
-uniform vec2 u_norm;
+uniform vec4 u_edge;
+uniform vec4 u_foot;
+uniform vec2 u_span;
 uniform vec4 u_zone;
 uniform float u_strip;
 uniform vec3 u_lit;
@@ -464,11 +464,6 @@ uniform vec3 u_cold;
 uniform vec3 u_silver;
 uniform vec3 u_num;
 uniform sampler2D u_sheet;
-float labelFade(vec2 p, vec3 labelBox) {
-    vec2 q = abs(p - labelBox.xy) - vec2(labelBox.z, ${f(gc.labelCap / 2)});
-    float corner = length(max(q + 4.0, vec2(0.0))) - 4.0;
-    return mix(0.62, 1.0, smoothstep(-4.0, 7.0, corner));
-}
 /* a free tick from t.xy to t.zw; the fill covers all but its outer end */
 float tick(vec2 p, vec4 t, float lit) {
     vec2 d = t.zw - t.xy;
@@ -497,11 +492,14 @@ void main() {
     }
 
     vec2 d = p - u_ptr.xy;
+    // the needle in its fold's frame: along it, and across toward empty; its edges run straight to either side of the fold,
+    // which is a little round
     float along = dot(d, u_ptr.zw);
-    float side = dot(d, u_norm);
-    float progress = clamp(along / ${f(N.len)}, 0.0, 1.0);
-    float thick = mix(${f(N.w / 2)}, ${f(N.tip / 2)}, progress);
-    float lit = u_value < 0.0 ? 0.0 : smoothstep(thick - 0.6, thick + 0.8, side) * smoothstep(0.0, 0.04, u_value);
+    float side = dot(d, vec2(-u_ptr.w, u_ptr.z));
+    float fold = sqrt(along * along + 9.0), out_ = 0.5 * (fold - along), in_ = 0.5 * (fold + along);
+    float upper = u_edge.x * out_ + u_edge.w * in_ - u_edge.z;
+    float lower = u_edge.y * out_ - u_edge.w * in_ + u_edge.z;
+    float lit = u_value < 0.0 ? 0.0 : smoothstep(-0.7, 0.7, side - lower - ${f(N.gap)}) * smoothstep(0.0, 0.04, u_value);
 
     // the free ticks: under the fill
     float marks = mix(max(${tick(T.fuel[0])}, ${tick(T.fuel[1])}), max(${tick(T.oil[0])}, ${tick(T.oil[1])}), oil);
@@ -514,13 +512,18 @@ void main() {
         if (u_zone.w > 0.5) fill = u_warn;
         if (oil > 0.5 && u_value >= u_zone.y) fill = u_value >= u_zone.z ? u_red : u_warn;
         // the fill's edge line (the sheet's level above the body's) is light, the body dimmer
-        float rim = smoothstep(${f(gc.body + 0.06)}, ${f(gc.body + 0.2)}, sweep);
-        acc = over(acc, mix(fill, mix(u_num, fill, 0.2) * 0.92, rim), mix(sweep * 0.9, sweep, rim) * lit);
-        // the needle: a slim orange-red bar, its root cut square, fading out toward its tip
-        float blade = clamp(along + 0.5, 0.0, 1.0) * (1.0 - smoothstep(${f(N.solid)}, 1.0, progress)) * clamp(thick + 0.5 - abs(side), 0.0, 1.0);
-        acc = over(acc, vec3(u_red.r, u_red.g + 0.17, u_red.b + 0.07), blade);
+        float rim = smoothstep(${f(gc.body + 0.02)}, ${f(gc.body + 0.3)}, sweep);
+        acc = over(acc, mix(fill, mix(u_num, fill, 0.2) * 0.92, rim), mix(sweep * ${f(0.65 / gc.body)}, sweep, rim) * lit);
+        // the needle: its foot cut along the scale, the piece up to the fold brighter and more orange than the rest, which
+        // fades out toward the tip; at the low end its underside shows, darker and gone sooner
+        float progress = clamp((along + u_span.x) / u_span.y, 0.0, 1.0);
+        float blade = clamp(side - upper + 0.5, 0.0, 1.0) * clamp(lower - side + 0.5, 0.0, 1.0) * clamp(dot(d, u_foot.xy) + u_foot.z + 0.5, 0.0, 1.0);
+        float under = u_foot.w * clamp(1.15 - out_ / u_span.x, 0.0, 1.0);
+        under = clamp(side - lower + under + 0.5, 0.0, 1.0) * step(0.05, under);
+        blade *= 1.0 - smoothstep(mix(${f(N.solid)}, 0.2, under), mix(1.0, 0.85, under), progress);
+        vec3 bar = mix(vec3(u_red.r, u_red.g + 0.23, u_red.b + 0.07), vec3(u_red.r * 0.95, u_red.g + 0.16, u_red.b + 0.07), smoothstep(-9.0, 9.0, along));
+        acc = over(acc, bar * mix(1.0, 0.6, under), blade);
     }
-    acc *= mix(${masks.join(' * ')}, 1.0, oil);
     // the soft light inside the scale is the sheet's level under the print's; the fill covers it
     float soft = (1.0 - low) * (1.0 - high) * step(480.0, p.y) * (1.0 - smoothstep(${f(gc.glow.level + 0.02)}, ${f(gc.glow.level + 0.2)}, ink));
     ink *= 1.0 - soft * (u_value < 0.0 ? 0.0 : max(lit, smoothstep(-16.0, 0.0, side)));

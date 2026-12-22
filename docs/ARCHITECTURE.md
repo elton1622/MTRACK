@@ -56,14 +56,14 @@ in brackets).
 | Layer | Kind | Rect | What |
 |---|---|---|---|
 | bg | effect + R8 panel art | whole panel | black (the black level), the wings, the side blocks' hairlines and tyre symbol, the range pump; **windows over BMW's gear letter, the car's badge, AUTO H, the (P) parking-brake light and the recognized speed-limit sign** (LIM ASSIST's as an option) |
-| fuel, oil | effect + R8 sheet | 240 × 232 in the lower corners (264 × 255) | the G21's own dials: one slim white line with coloured ends, the orange-red needle, the grey fill with its light edge (amber in reserve and when hot, red from critical), a soft light inside the line; figures, symbols, `DIESEL` and `COLD` (shown by the shader while cold) from the sheet |
+| fuel, oil | effect + R8 sheet | 240 × 232 in the lower corners (264 × 255) | the G21's own dials: one slim white line with coloured ends, the orange-red needle folded in the dial's perspective (`mt_geom.gaugeNeedle`), the grey fill with its light edge (amber in reserve and when hot, red from critical), a soft light inside the line; figures, symbols, `DIESEL` and `COLD` (shown by the shader while cold) from the sheet |
 | revL, revR | effect + R8 sheet | 300 × 540 each (330 × 594) | the mirrored rev brackets: per cross-section the outer contour, band width and scale position (a cubic per half, `mt_geom.bracketFit`), zones, trail, red pointer, contours, cold-limit hatching; ticks and numerals from the sheet |
 | centre | effect + num atlas | 448 × 256 (493 × 282) | the gear, its shifter letter and the km/h speed as distance-field glyph cells, the three setup bars, the rule |
 | shift | effect | 740 × 50 | 2 × 10 slanted shift lights, dark until lit |
 | lim | effect + R8 sheet | 72 × 64 | LIM ASSIST, left of the tyre pressures: the symbol in one colour (white in standby, green when active), its second line only with Speed Limit Assist; hidden while the car does not say its state |
-| 48 text layers | text (SDF fonts) | mode, DEMO, km/h, mph, OFF, tyre block, engine block, odometer, BC block, drive overview, bottom row | cluster-render lays the strings out; the unused block's layers hold empty strings |
+| 49 text layers | text (SDF fonts) | mode, DEMO, km/h, mph, OFF, the limiter's set speed, tyre block, engine block, odometer, BC block, drive overview, bottom row | cluster-render lays the strings out; the unused block's layers hold empty strings |
 
-56 layers (of 64 per client; 57 with the parked test pattern), 8 assets (2 font atlases, the 192 × 320 panel art,
+57 layers (of 64 per client; 58 with the parked test pattern), 8 assets (2 font atlases, the 192 × 320 panel art,
 5 sheets: about 1.35 MB of cluster-render's 16 MB pixel memory), 6 distinct shaders (under the 16-shader burst). The speed and gear are drawn by M Track's shader, not text
 layers, so the watchdog value can fade them. An rpm change costs two uniform messages per bracket (its scale
 position and its pointer's place, about 100 bytes each).

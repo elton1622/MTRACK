@@ -253,6 +253,15 @@ module.exports = {
             assert.deepStrictEqual(says(v), [false, 0, false, false]);
             assert.ok(limiter(v).why);
         });
+        // the speed it is set to: only what BMW's display shows as one, only the limiter's, only a number it can be set to
+        const DR = (s) => ({ dispRequestedSpeed: { dispRequestedSpeedStatus: s, triggerVariableDisplayOfRequestedSpeed: false, unitOfRequestedSpeedValue: false } });
+        const set = (more) => limiter(val(more)).set;
+        assert.deepStrictEqual([set(), set(DR('DISP_OF_REQUESTED_SPEED_STANDBY')), set(DR('DISP_OF_REQUESTED_SPEED_ACTIVE')), set(DR(1)), set(DR(2))], [80, 80, 80, 80, 80]);
+        assert.deepStrictEqual([set(DR('NO_DISP_OF_REQUESTED_SPEED')), set(DR(0)), set(DR('OTHER'))], [0, 0, 0]);
+        assert.deepStrictEqual([set({ activeFuncLongitudinal: 'SLD_AKTIV' }), set({ activeFuncLongitudinal: 'XCC_AKTIV' }), set({ activeFuncLongitudinal: 1 }), set({ activeFuncLongitudinal: 'HDC_AKTIV' })], [80, 0, 0, 0]);
+        [0, 9, 301, 800, 65535, 80.5, -80, '80', null, undefined, NaN].forEach((x) => assert.strictEqual(set({ valueRequestedSpeed: x }), 0, String(x)));
+        assert.strictEqual(limiter(val({ invalidFlag: 1 })).set, 0);
+        assert.ok(/valueRequestedSpeed 800 \(DISP_OF_REQUESTED_SPEED_ACTIVE\)/.test(limiter(val(Object.assign({ valueRequestedSpeed: 800 }, DR('DISP_OF_REQUESTED_SPEED_ACTIVE')))).why), 'Diagnostics shows the number as sent');
         // held while its provider is there, when it is sent only on a change
         let l = new Limiter();
         assert.strictEqual(l.read(0, true).known, false, 'nothing sent yet');

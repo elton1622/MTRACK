@@ -20,7 +20,8 @@ it should, and never shows numbers it does not have.
   is there (one the car repeats is over 3 s after it stops). When BMW asks for its speed warning, the sign flashes, as
   BMW's does. The simulated demo values stay in the demo.
 - **LIM ASSIST** is drawn only from the car's own limiter signal: a state it does not name, a value marked invalid and the
-  loss of the provider take it away. It says nothing about whether the limiter will act; BMW's own messages do.
+  loss of the provider take it away. The set speed under it goes with it; a number that is not plausible, that BMW's
+  display does not show or that is the cruise control's is left out. It says nothing about whether the limiter will act; BMW's own messages do.
 - **Diagnostics → Car signals** subscribes to the signals accepted by the head unit's build after a 20-second
   delay. The sign reader uses those same read-only subscriptions. Saved history, cruise settings, the navigation's and
   predicted limits never supply a sign.

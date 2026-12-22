@@ -1,5 +1,17 @@
 # Changelog
 
+## M Track 0.4.3 (2026-12-22)
+
+- **The dials' needles stand in the dial's perspective, like BMW's.** They were straight bars with a square foot and
+  looked flat. Measured on seven photos of BMW's needle from cold to full: the foot is cut along the scale line, the bar
+  is steeper up to a fold about a third of the way in and flatter after it, widest at the fold and narrower at the tip,
+  its underside darker near empty, with a thin dark gap to the fill. All of that changes with the reading, as on the car.
+- The fill's light edge keeps its width around the corner and stays light longer on its way in.
+- **The limiter's set speed under LIM ASSIST**, in the symbol's colour. It is `valueRequestedSpeed` of the same signal,
+  which has not been seen on the G21 yet: a number no limiter can be set to, a speed BMW's display does not show, or the
+  cruise control's or hill descent's leaves the symbol alone.
+- *Diagnostics → Car signals* names the set speed and the number as the car sent it.
+
 ## M Track 0.4.2 (2026-12-22)
 
 From photos of 0.4.1 and of BMW's own cluster on the G21.

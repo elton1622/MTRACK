@@ -28,9 +28,10 @@ from photos of the real cluster ([docs/DESIGN.md](docs/DESIGN.md)) and redrawn b
 - **The odometer** over a hairline, then the **M Track BC panel** (a two-line title and two values), paged with the
   car's own BC button.
 - The **fuel gauge** (lower left) and **engine oil temperature gauge** (lower right) follow the G21's own dials: one
-  slim white line with coloured ends, an orange-red needle and a grey fill. The oil scale runs from about 50 to 150 °C
+  slim white line with coloured ends, an orange-red needle in the dial's perspective and a grey fill. The oil scale runs from about 50 to 150 °C
   and says `COLD` below 70 °C. The fuel pump turns amber in reserve. A missing reading hides the needle.
-- **LIM ASSIST** left of the tyre pressures: white in standby, [green while it limits](screenshots/25-lim-assist.png).
+- **LIM ASSIST** left of the tyre pressures, the limiter's set speed under it: white in standby,
+  [green while it limits](screenshots/25-lim-assist.png).
 - **Range, clock and outside temperature** along the bottom, BMW's gear letter left uncovered there.
 - **Shift lights** across the top, dark until they light: amber to red from the outside in, all red at the shift
   point (flashing), the gear turns red.
@@ -50,8 +51,8 @@ M Track's own sign showed there on the road.
 
 ### LIM ASSIST
 
-M Track draws its own LIM ASSIST symbol beside the tyre pressures from the car's limiter signal. That signal has not been
-seen on the G21 yet: **Diagnostics → Car signals → Live values** shows what the car sends. Until it does, nothing is drawn
+M Track draws its own LIM ASSIST symbol beside the tyre pressures, with the speed the limiter is set to under it, from
+the car's limiter signal. That signal has not been seen on the G21 yet: **Diagnostics → Car signals → Live values** shows what the car sends. Until it does, nothing is drawn
 there; **Appearance → BMW's own LIM ASSIST** can open a window onto BMW's symbol
 [in the middle of the tyre block](screenshots/32-lim-assist-bmw.png) instead.
 
@@ -138,7 +139,7 @@ Update, remove and recovery are covered in [docs/INSTALL.md](docs/INSTALL.md).
 npm install && npx playwright install chromium   # Playwright, for screenshots only
 npm test                                         # 123 unit and integration tests (also on Node 8.16.2)
 npm run emu                                      # cluster http://localhost:8090, centre screen http://localhost:8077
-npm run shots                                    # 47 scenarios with expected decisions, screenshots/
+npm run shots                                    # 48 scenarios with expected decisions, screenshots/
 npm run build                                    # the Store's build, locally (inspection only: a placeholder SDK)
 ```
 

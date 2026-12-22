@@ -54,7 +54,8 @@ const SCENARIOS = [
     ['speed-limit-rain', [{ action: 'limit', value: 90, more: { displaySpeedLimitSupplemental: 'REGEN' } }, { action: 'at', value: 26.3 }, wait(2200)], { showing: true, limit: 0 }, '31-speed-limit-bmw.png', 'A limit with a supplementary sign (rain), or a car that sends none: BMW\'s own sign shows through its round window beside the left bracket'],
     ['speed-limit-gone', [{ action: 'limit', value: 90 }, wait(1200), { action: 'limit', value: 0 }, wait(1200)], { showing: true, limit: 0 }, null, 'The signal\'s provider goes away: BMW\'s own sign'],
     ['no-sign', [{ action: 'noSign', value: true }, { action: 'limit', value: 0 }, { action: 'at', value: 26.3 }, wait(2200)], { showing: true }, '24-no-sign.png', 'BMW recognizes no speed limit: the sign\'s window shows a short stroke of BMW\'s bottom line'],
-    ['lim-assist', [{ action: 'lim', value: 2 }, { action: 'at', value: 26.3 }, wait(2400)], { showing: true, lim: 2 }, '25-lim-assist.png', 'LIM ASSIST limiting the speed: M Track\'s own symbol left of the tyre pressures, green (white while it stands by, as in the other pictures)'],
+    ['lim-assist', [{ action: 'lim', value: 2 }, { action: 'at', value: 26.3 }, wait(2400)], { showing: true, lim: 2, limSet: 80 }, '25-lim-assist.png', 'LIM ASSIST limiting the speed: M Track\'s own symbol left of the tyre pressures, green (white while it stands by, as in the other pictures)'],
+    ['lim-no-speed', [{ action: 'lim', value: 1, set: 0 }, wait(1500)], { showing: true, lim: 1, limSet: 0 }, null, 'The limiter without a set speed: the symbol alone'],
     ['lim-off', [{ action: 'lim', value: 0 }, wait(1500)], { showing: true, lim: 0 }, null, 'The limiter off: no symbol'],
     ['lim-assist-bmw', [{ action: 'lim', value: null }, app({ do: 'set', key: 'carLim', value: true }), { action: 'at', value: 26.3 }, wait(2400)], { showing: true, lim: null }, '32-lim-assist-bmw.png', 'A car that does not say the limiter\'s state, with the setting "BMW\'s own LIM ASSIST" on: its window in the tyre block (BMW\'s dial face shows grey around the symbol), the block\'s car and cross gone'],
     ['door-open', [{ action: 'scenario', value: 'parked' }, wait(1200), { action: 'door', value: true }, wait(2000)], { showing: true }, '26-door-open.png', 'Parked, the driver\'s door open: BMW\'s own door picture (here a stand-in: the car with its red door, the bar "Door open.") shows through M Track\'s middle; M Track\'s gear and speed make room, the speed small above'],
@@ -122,8 +123,8 @@ async function main() {
         const app = await page.evaluate(() => window.__emu.app);
         const scene = await page.evaluate(() => window.__emu.scene && window.__emu.scene.panel);
         const exp = sc[2];
-        let ok = !!app && app.showing === exp.showing && (!exp.reason || app.reason === exp.reason) && (exp.limit === undefined || app.limit === exp.limit) && (exp.lim === undefined || app.lim === exp.lim);
-        if (!ok) fails.push(sc[0] + ': expected ' + JSON.stringify(exp) + ', app says ' + JSON.stringify(app && { showing: app.showing, reason: app.reason, text: app.text, limit: app.limit, lim: app.lim }));
+        let ok = !!app && app.showing === exp.showing && (!exp.reason || app.reason === exp.reason) && (exp.limit === undefined || app.limit === exp.limit) && (exp.lim === undefined || app.lim === exp.lim) && (exp.limSet === undefined || app.limSet === exp.limSet);
+        if (!ok) fails.push(sc[0] + ': expected ' + JSON.stringify(exp) + ', app says ' + JSON.stringify(app && { showing: app.showing, reason: app.reason, text: app.text, limit: app.limit, lim: app.lim, limSet: app.limSet }));
         if (sc[3]) await page.screenshot({ path: path.join(OUT, sc[3]) });
         report.push({ name: sc[0], ok, file: sc[3], note: sc[4], app: app ? app.text : '-', reason: app ? app.reason : '-', panel: scene ? scene.state : '-' });
         console.log((ok ? 'ok   ' : 'FAIL ') + sc[0] + ' - ' + (app ? app.text : 'no status') + ' (panel ' + (scene ? scene.state : '-') + ')');

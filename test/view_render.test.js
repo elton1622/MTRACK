@@ -139,12 +139,12 @@ module.exports = {
         assert.ok(v.texts.pFL.color[2] > 0.8, 'FL at its target: white');
         assert.strictEqual(v.uniforms.bg.u_ring[3] > 0, true);
         assert.strictEqual(build(T0, { leftBlock: 'engine' }).uniforms.bg.u_ring[3], 0);
-        // the pointer on the bracket at the rpm's cross-section, the dial's pointer at the arc
+        // the pointer on the bracket at the rpm's cross-section, the dial's needle at the tank's reading
         const y = v.uniforms.revL.u_ptr[0];
         assert.ok(Math.abs(Geo.bracketS(y) - 3900 / 6000) < 0.003, 'pointer at 3900 of 6000');
-        const fp = v.uniforms.fuel.u_ptr, arc = Geo.gaugePoint(38 / 59, -1);
-        assert.ok(Math.abs(fp[0] - arc[0]) < 0.01 && Math.abs(fp[1] - arc[1]) < 0.01);
-        const n = v.uniforms.fuel.u_norm, e = Geo.gaugePoint(0, -1);
+        const fp = v.uniforms.fuel.u_ptr, nd = Geo.gaugeNeedle(38 / 59).at;
+        assert.ok(Math.abs(fp[0] - nd[0]) < 0.01 && Math.abs(fp[1] - nd[1]) < 0.01);
+        const n = [-fp[3], fp[2]], e = Geo.gaugePoint(0, -1);
         assert.ok((e[0] - fp[0]) * n[0] + (e[1] - fp[1]) * n[1] > 0, 'the fill side is the empty side');
     },
     'view: the message bar as the M cluster\'s: the text in the mode\'s place under the line, the triangle in OFF\'s place'() {
@@ -473,6 +473,15 @@ module.exports = {
         assert.deepStrictEqual([on(1).show.lim, on(1).uniforms.lim.u_col.slice(0, 3)], [true, L.standby]);
         assert.deepStrictEqual([on(2).show.lim, on(2).uniforms.lim.u_col.slice(0, 3)], [true, L.active]);
         assert.strictEqual(on(2, { off: true }).show.lim, false, 'the dark part of the limiter\'s warning flash');
+        // the speed it is set to under it, in its colour, with it or not at all
+        const speed = (state, more) => on(state, more).texts.limSet;
+        assert.deepStrictEqual([speed(1, { set: 80 }).text, speed(1, { set: 80 }).color.slice(0, 3)], ['80', L.standby]);
+        assert.deepStrictEqual([speed(2, { set: 130 }).text, speed(2, { set: 130 }).color.slice(0, 3)], ['130', L.active]);
+        assert.deepStrictEqual([speed(1), speed(1, { set: 0 }), speed(0, { set: 80 }), speed(2, { set: 80, off: true }), build(T0).texts.limSet].map((x) => x.text), ['', '', '', '', '']);
+        const LT = V.TEXT.limSet, half = F.width(F.lbl, '130', LT.cap, 0.5) / 2, foot = L.cy + L.size[1] / 2;
+        assert.ok(LT.baseline - LT.cap > foot + 6 && LT.baseline - LT.cap < foot + 16, 'close under the symbol');
+        [LT.baseline - LT.cap, LT.baseline].forEach((y) => { const p = Geo.toDesign(Geo.zoomOf('left'), L.cx - half, y); assert.ok(Geo.wingDistance(p[0], p[1]) < -8, 'inside the wing'); });
+        assert.ok(L.cx + half < Geo.toPanel(Geo.zoomOf('left'), C.PANELS.tyres.cols[0] - F.width(F.lbl, '2.5', C.PANELS.tyres.cap, 0) / 2, 0)[0] - 12, 'clear of the tyre values');
         // without Speed Limit Assist only LIM: the cut runs between the two words
         assert.deepStrictEqual([on(1).uniforms.lim.u_part, on(1, { assist: false }).uniforms.lim.u_part], [[1], [0]]);
         const sh = S.limSheet().sheet, cut = on(1).uniforms.lim.u_col[3] * L.h, row = (y) => { let n = 0; for (let x = 0; x < sh.w; x++) n += sh.data[y * sh.w + x]; return n; };
@@ -487,7 +496,7 @@ module.exports = {
             assert.ok(Geo.wingDistance(p[0], p[1]) < -8, 'corner ' + c + ' ' + (-Geo.wingDistance(p[0], p[1])).toFixed(1) + ' px inside the wing');
         });
         [undefined, 'engine'].forEach((block) => {
-            const v = on(1, {}, { leftBlock: block });
+            const v = on(1, { set: 130 }, { leftBlock: block });
             V.TEXTS.forEach((t) => {
                 const x = v.texts[t.name];
                 if (!x || !x.text) return;
@@ -633,10 +642,42 @@ module.exports = {
             assert.ok(v < last, 'each diagonal must intersect the sweep once');
             last = v;
             // (the needle fades to nothing at its length: its last tenth has under a tenth of its light)
-            const x = p[0] + d[0] * C.GAUGE.pointer.len * 0.9, y = p[1] + d[1] * C.GAUGE.pointer.len * 0.9;
+            const tip = Geo.gaugeNeedle(s).upper[2], x = p[0] + (tip[0] - p[0]) * 0.9, y = p[1] + (tip[1] - p[1]) * 0.9;
             const r = S.gaugeRect(-1);
             assert.ok(x < r.x + r.w - 5 && y > r.y + 5 && y < C.CAR.stripY - 5);
         }
+    },
+    'dials: the needle is a folded bar in the dial\'s perspective, as measured on BMW\'s'() {
+        const deg = (a, b) => -Math.atan2(b[1] - a[1], b[0] - a[0]) / Geo.RAD, len = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
+        // its upper edge on BMW's dial (photos): [reading, degrees from the foot to the fold, from the fold to the tip, tolerance]
+        [[0, 30.8, 17.9, 4], [0.16, 30.6, 17.7, 4], [0.375, 18.8, 13.5, 3], [0.47, 13.5, 11.5, 3], [1, 5.1, 6.9, 3]].forEach((m) => {
+            const u = Geo.gaugeNeedle(m[0]).upper;
+            assert.ok(Math.abs(deg(u[0], u[1]) - m[1]) < m[3], 'to the fold at ' + m[0] + ': ' + deg(u[0], u[1]).toFixed(1) + ' for ' + m[1]);
+            assert.ok(Math.abs(deg(u[1], u[2]) - m[2]) < m[3], 'to the tip at ' + m[0] + ': ' + deg(u[1], u[2]).toFixed(1) + ' for ' + m[2]);
+        });
+        let last = null;
+        for (let i = 0; i <= 100; i++) {
+            const s = i / 100, n = Geo.gaugeNeedle(s), p = Geo.gaugePoint(s, -1), t = Geo.gaugePoint(Math.min(1, s + 0.01), -1), q = Geo.gaugePoint(Math.max(0, s - 0.01), -1);
+            // its foot lies along the scale, the upper corner toward full, its middle on the needle's path
+            const foot = [n.upper[0][0] - n.lower[0][0], n.upper[0][1] - n.lower[0][1]], path = [t[0] - q[0], t[1] - q[1]];
+            assert.ok((foot[0] * path[0] + foot[1] * path[1]) / Math.hypot(foot[0], foot[1]) / Math.hypot(path[0], path[1]) > 0.999, 'the foot along the scale at ' + s);
+            assert.ok(len([(n.upper[0][0] + n.lower[0][0]) / 2, (n.upper[0][1] + n.lower[0][1]) / 2], p) < 0.01);
+            // widest at the fold, narrower at the tip; the shader's edges run through the same corners
+            assert.ok(len(n.upper[1], n.lower[1]) > 7 && len(n.upper[2], n.lower[2]) < len(n.upper[1], n.lower[1]) * 0.75);
+            const at = (c) => [(c[0] - n.at[0]) * n.dir[0] + (c[1] - n.at[1]) * n.dir[1], (c[0] - n.at[0]) * n.norm[0] + (c[1] - n.at[1]) * n.norm[1]];
+            const up = (a) => (a < 0 ? n.edge[0] * -a : n.edge[3] * a) - n.edge[2], low = (a) => n.edge[2] + (a < 0 ? n.edge[1] * -a : -n.edge[3] * a);
+            n.upper.forEach((c, j) => { const l = at(c); assert.ok(Math.abs(up(l[0]) - l[1]) < 0.01, 'upper corner ' + j + ' at ' + s); });
+            n.lower.forEach((c, j) => { const l = at(c); assert.ok(Math.abs(low(l[0]) - l[1]) < 0.01, 'lower corner ' + j + ' at ' + s); });
+            [n.upper[0], n.lower[0]].forEach((c) => assert.ok(Math.abs((c[0] - n.at[0]) * n.foot[0] + (c[1] - n.at[1]) * n.foot[1] + n.foot[2]) < 0.01, 'the foot\'s line at ' + s));
+            assert.ok(n.edge.concat(n.foot, n.span).every(isFinite) && n.foot[3] >= 0);
+            // it moves smoothly: no corner jumps from one reading to the next
+            if (last) n.upper.concat(n.lower).forEach((c, j) => assert.ok(len(c, last[j]) < 6, 'corner ' + j + ' jumps ' + len(c, last[j]).toFixed(1) + ' at ' + s));
+            last = n.upper.concat(n.lower);
+        }
+        // the shader gets it, and a missing value none
+        const u = build(Object.assign({}, T0, { fuelL: 59 * 0.375 })).uniforms.fuel, n = Geo.gaugeNeedle(0.375);
+        [[u.u_ptr, n.at.concat(n.dir)], [u.u_edge, n.edge], [u.u_foot, n.foot], [u.u_span, n.span]].forEach((x) => x[0].forEach((v, j) => assert.ok(Math.abs(v - x[1][j]) < 1e-3)));
+        assert.strictEqual(build(Object.assign({}, T0, { fuelL: null })).uniforms.fuel.u_ptr[0], -1000);
     },
     'dials: tank calibration, reserve and engine oil stay separate from coolant'() {
         const input = (fuelL, oil) => build(Object.assign({}, T0, { fuelL, oil, coolant: 87 }), { tankLitres: 52 }).uniforms;

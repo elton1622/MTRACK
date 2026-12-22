@@ -236,7 +236,7 @@ class Page {
         const about = () => {
             const s = live.limit(live.now()), l = live.limiter(live.now());
             return ['# M Track\'s sign: ' + (s.limit ? s.limit + ' km/h, ' + s.why + (s.warn ? ', with BMW\'s speed warning' : '') : 'BMW\'s own instead - ' + s.why),
-                '# M Track\'s LIM ASSIST: ' + (l.known ? (l.assist ? 'LIM ASSIST ' : 'LIM ') + ['off', 'standby (white)', 'active (green)'][l.state] + ', from ' : 'not shown - ') + l.why].concat(live.providers(CH));
+                '# M Track\'s LIM ASSIST: ' + (l.known ? (l.assist ? 'LIM ASSIST ' : 'LIM ') + ['off', 'standby (white)', 'active (green)'][l.state] + (l.state ? l.set ? ', set to ' + l.set : ', no set speed' : '') + ', from ' : 'not shown - ') + l.why].concat(live.providers(CH));
         };
         if (o.mode === 'live') {
             const n = live.targets.length;

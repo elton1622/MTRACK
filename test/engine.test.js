@@ -458,7 +458,12 @@ module.exports = {
             assert.deepStrictEqual(shows(), [true, 1, false], 'standby, sent while subscribing');
             notify(value('SLD_ACTIVE')); assert.deepStrictEqual(shows(), [true, 1, false]);
             assert.deepStrictEqual(r.eng.previewModel().view.uniforms.lim.u_col.slice(0, 3), C.PANELS.lim.active);
-            assert.deepStrictEqual(r.eng.status().lim, { state: 2, assist: true, off: false });
+            assert.deepStrictEqual(r.eng.status().lim, { state: 2, assist: true, set: 80, off: false });
+            const speed = () => r.eng.previewModel().view.texts.limSet.text;
+            assert.strictEqual(speed(), '80');
+            notify(value('SLD_ACTIVE', undefined, { valueRequestedSpeed: 120 })); assert.strictEqual(speed(), '120', 'follows a change');
+            notify(value('SLD_ACTIVE', undefined, { valueRequestedSpeed: 1200 })); assert.deepStrictEqual([speed()].concat(shows()), ['', true, 1, false], 'the symbol alone');
+            notify(value('SLD_OFF')); assert.strictEqual(speed(), '');
             notify(value('SLD_ACTIVE', 'SLA_NICHT_AKTIV')); assert.deepStrictEqual(shows(), [true, 0, false], 'the plain limiter: LIM alone');
             notify(value('SLD_OFF', 'SLA_NICHT_AKTIV')); assert.deepStrictEqual(shows(), [false, 0, false], 'off: neither');
             notify(value('SLD_STANDBY', undefined, { invalidFlag: 1 })); assert.deepStrictEqual(shows(), BMW, 'invalid: not known');
