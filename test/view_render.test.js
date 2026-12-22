@@ -285,6 +285,8 @@ module.exports = {
         // the place: centred on the wing's bottom contour (within a few px), clear of the dial, the tyre figures, the bottom row
         const edge = Geo.placeRect(Geo.zoomOf('left'), { x: 0, y: C.WING.bottom, w: 1, h: 1 }).y;
         assert.ok(Math.abs(L.cy - edge) <= 6, 'on the wing\'s bottom edge (' + Math.round(edge) + ')');
+        const TY = C.PANELS.tyres, mid = Geo.toPanel(Geo.zoomOf('left'), (TY.divider[0] + TY.divider[1]) / 2, 0)[0];
+        assert.ok(Math.abs(L.cx - mid) <= 1, 'centred under the tyre block (' + mid.toFixed(1) + ')');
         const dial = V.EFFECTS.filter((e) => e.name === 'fuel')[0].place;
         assert.ok(L.cx - L.r > dial.x + dial.w + 4, 'right of the fuel dial');
         assert.ok(L.cx + L.r < SG.cx - SG.r, 'left of where BMW draws its own');

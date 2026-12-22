@@ -218,7 +218,8 @@ BMW's whole display, or M Track's own bar.
 
 On BMW's M cluster the recognized limit sits on the left wing's bottom edge, between the fuel dial and the bracket
 (a photo of the left side: the sign's centre on the wing's contour, about a third of the way from the dial's "0" to
-the bracket's "0", between the range and the clock below it). `PANELS.limit`: centre (341, 571), r 41: the wing's
+the bracket's "0", between the range and the clock below it). `PANELS.limit`: centre (350, 571), r 41, under the middle
+of the tyre block: the wing's
 bottom edge is at y 575 at this size. A white disc in a red ring (0.77 to 0.98 r) from the background's shader, the
 figure a text layer in the label face (25 px capitals, 20 px for three figures).
 

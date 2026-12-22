@@ -167,10 +167,10 @@ const PANELS = {
     message: { cx: 960, half: 248, y: 629, r: 13, baseline: 683, cap: 20, room: 340, icon: [756, 681], tri: [1187, 600], triK: 1.35 },
     // The warning triangle sits above the curved right shoulder, inside the right "0".
     doorNotice: { top: 588, cx: 960, half: 248, lip: 598, icon: [753, 652], baseline: 664, tri: [1186, 570], text: 'Door open.' },
-    // M Track's own speed-limit sign where the M cluster has it: on the left wing's bottom edge, its centre just above
-    // the contour (panel px; the wing's bottom edge is at y 575 at this size). `ring`: the red ring's inner and outer
-    // radius as parts of r
-    limit: { cx: 341, cy: 571, r: 41, ring: [0.77, 0.98], cap: 25, cap3: 20 },
+    // M Track's own speed-limit sign where the M cluster has it: on the left wing's bottom edge, centred under the tyre
+    // block (its cross is at x 350 at this size), its centre just above the contour (panel px; the wing's bottom edge is
+    // at y 575 at this size). `ring`: the red ring's inner and outer radius as parts of r
+    limit: { cx: 350, cy: 571, r: 41, ring: [0.77, 0.98], cap: 25, cap3: 20 },
     // the speed while BMW's door picture has the middle: small, above it (as BMW's own readout is, beside it)
     doorSpeed: { x: 960, baseline: 240, cap: 40, unitCap: 17, gap: 12 },
     // right, the drive overview: four rows of an icon, a line of text and slanted level bars, inside the right wing

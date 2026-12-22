@@ -1,5 +1,9 @@
 # Changelog
 
+## M Track 0.4.0 (2026-12-22)
+
+- M Track's own speed-limit sign sits centred under the tyre block: 9 px further right.
+
 ## M Track 0.3.9 (2026-12-22)
 
 From eleven photos of 0.3.8 on the G21: the Types list, whole, and the Live values.
