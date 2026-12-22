@@ -62,7 +62,17 @@ No source code was copied from cluster_themes, adam_mtrack, adam_shiftlights or 
 Names, access and types from the head unit's own interface list (`/etc/oap/someip/someip-interfaces.json`, 689
 interfaces), photographed in Diagnostics → Car signals in December 2026. Parked, none of these had sent a value (FASuS, which can be
 asked, did not answer either). **On the road the G21 does send its limit**: M Track's own sign showed 50 on December 22.
-No value of the limiter's signal has been seen yet.
+
+**What the G21 has (0.4.4's live values, photographed December 22).** On this car: `FASuS`,
+`TrafficSignRecognition` (the sign M Track draws: 90 as class 18, 50), `SignRecognitionFrontCamera` and `...Legacy`,
+`Guidance`, `GuidanceEventList`, `GuidanceRenderedContent` and `DisplayDataServer`. Never seen on it:
+**`TrafficSignDisplayControl`, the only one known to say the limiter's state**, `CCP`, `SettingsDriverAssistanceFunctions`,
+`MultimodalControlDriverAssistance`, `DisplayDataServer2`, `DisplayEfficiencyTrainer`, `MapApiLinksSD` and `...SDLow`.
+So LIM ASSIST has no source there. The likeliest one is
+`de.bmw.infotainment.displaydataserver.DisplayDataServer` · `functionalLibraryData`: another app reads the gear
+(`currentGear`), the speed and the revs from it, it comes 12 to 21 times a second, and its type names a speed limit or a sign
+(the build found it so). M Track up to 0.4.4 closed it for its rate, so its other members have not been seen. 0.4.5
+keeps it open and lists it in *Diagnostics → Car signals → Limiter*.
 
 | Interface · signal | Access | What it holds |
 |---|---|---|

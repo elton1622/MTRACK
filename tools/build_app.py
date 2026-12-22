@@ -9,6 +9,7 @@ car's signals this build asks for, so that BMW's app manager accepts the app:
   - Candidates are app.json "signalsToTry" (signals not yet seen to install on a car) and the car's own speed-limit
     and limiter signals (found in the unit's interface list by name, and by what is in their types): M Track's own
     speed-limit sign and LIM ASSIST are read from three of them (mt_sign.js), Diagnostics > Car signals lists them all.
+    A few more that may say whether the limiter is on are read for a car without BMW's own signal for it.
   - Each candidate is tried against BMW's own interface generator, the one the app manager runs at install (the
     kit's oapgen/gen.js loads it from the unit's firmware): the app's manifest with that candidate added must
     generate. What does is added to "signals"; what does not is left out and named in mt_probe_targets.js, so
@@ -50,19 +51,30 @@ FAMILY = re.compile(r'(?i:cruise|speed.?limiter|(^|[^f])set.?speed)|(^|[a-z_])(D
 # set speed too
 STRONG_032 = re.compile(r'speed.?limit|limit.?info|traffic.?sign|road.?sign|sign.?recogni|limiter|limit.?assist', re.I)
 FAMILY_032 = re.compile(r'cruise|speed.?limiter|(^|[a-z_])(DCC|ACC)([A-Z_]|$)|set.?speed', re.I)
+# what may say the limiter's state on a car without BMW's own signal for it (mt_members.js has the same)
+ABOUT = re.compile(r'limiter|cruise|tempomat|limit.?assist|(request|target|desired|wunsch|soll|(^|[^f])set)(ed)?_?(speed|geschwindigkeit)'
+                   r'|speed_?(target|setpoint|request)|longitudinal(?!.*(accel|beschl))|laengs(?!.*beschl)', re.I)
+ABOUT_WORD = re.compile(r'(^|[a-z0-9_])(SLD|SLA|LIM|FGR|GRA|XCC|ACC|DCC|HDC)(?=[A-Z][a-z]|[_\d]|$)|^(sld|sla|lim|fgr|xcc|acc|dcc|hdc)(?=[A-Z_\d]|$)')
+ABOUT_NOT = re.compile(r'NavGraph|Ncap|Tpeg|Gantry|Charging|SmartAccess|Account|Accel', re.I)
 NEVER = re.compile(r'NavGraph|Ncap|Tpeg|resourceHandle|Gantry|Charging|SmartAccess', re.I)
 # the interfaces most likely to hold what the cluster shows, first
 ORDER = ['TrafficSignDisplayControl', 'FASuS', 'CCP', 'TrafficSignRecognition', 'SignRecognitionFrontCamera',
          'SignRecognitionFrontCameraLegacy', 'SettingsDriverAssistanceFunctions']
 MAX_IFACES, MAX_PER_IFACE, MAX_MEMBERS, MAX_FAMILY = 12, 16, 60, 8
 MAX_INSIDE_IFACES, MAX_INSIDE = 8, 3        # found by what is in a signal's type: so many interfaces, so many signals of each
+MAX_ABOUT_IFACES, MAX_ABOUT = 8, 4          # about the limiter: so many interfaces more, so many signals of each
 
 
 def strong(name, as_032=False):
     return bool((STRONG_032 if as_032 else STRONG).search(name) or ABBR.search(name))
 
 
-def says_limit(ref, datatypes, memo, depth=0):
+def about(name):
+    """Whether a name is about the limiter or the cruise control."""
+    return bool((ABOUT.search(name) or ABOUT_WORD.search(name)) and not ABOUT_NOT.search(name))
+
+
+def says_limit(ref, datatypes, memo, depth=0, names=strong):
     """Whether a type has a member that names a speed limit or a sign (typedefs, arrays, extended structs followed)."""
     if not isinstance(ref, str) or depth > 8:
         return False
@@ -72,18 +84,19 @@ def says_limit(ref, datatypes, memo, depth=0):
     d = datatypes.get(ref)
     if isinstance(d, dict):
         parts = [m for m in (d.get('members') or []) if isinstance(m, dict)]
-        memo[ref] = any(strong(str(m.get('name', ''))) for m in parts) or any(
-            says_limit(r, datatypes, memo, depth + 1)
+        memo[ref] = any(names(str(m.get('name', ''))) for m in parts) or any(
+            says_limit(r, datatypes, memo, depth + 1, names)
             for r in [m.get('dataRef') for m in parts] + [d.get(k) for k in ('extends', 'dataRef', 'elementDataRef', 'valueDataRef')])
     return memo[ref]
 
 
-def inside(f, datatypes, memo):
+def inside(f, datatypes, memo, names=strong):
     """says_limit for a field (its dataRef) or an event (its outputs)."""
     if not isinstance(f, dict):
         return False
     outs = [m for m in (f.get('outputs') or []) if isinstance(m, dict)] if isinstance(f.get('outputs'), list) else []
-    return says_limit(f.get('dataRef'), datatypes, memo) or any(strong(str(m.get('name', ''))) or says_limit(m.get('dataRef'), datatypes, memo) for m in outs)
+    return says_limit(f.get('dataRef'), datatypes, memo, 0, names) or any(
+        names(str(m.get('name', ''))) or says_limit(m.get('dataRef'), datatypes, memo, 0, names) for m in outs)
 
 
 def members(part):
@@ -164,6 +177,44 @@ def pick(db, have=(), as_032=False):
         out.append(t)
         total += n
     return out
+
+
+def pick_about(db, have, targets):
+    """More of the car's signals, in the form of pick's: those that may say whether the limiter is on, by their names or by
+    what is in their types, for a car without BMW's own signal for it. Those of an interface in targets are added to it."""
+    interfaces = db.get('interfaces') if isinstance(db, dict) else None
+    if not isinstance(interfaces, dict):
+        return []
+    ids = db.get('instanceIDs') if isinstance(db.get('instanceIDs'), dict) else {}
+    datatypes = db.get('datatypes') if isinstance(db.get('datatypes'), dict) else {}
+    found, memo, picked = [], {}, dict((t['iface'], t) for t in targets)
+    for iface in sorted(interfaces):
+        names = sorted(ids[iface]) if isinstance(ids.get(iface), dict) else []
+        if iface in have or not isinstance(interfaces[iface], dict) or not names:
+            continue
+        whole, hits, there = about(iface.split('.')[-1]), [], picked.get(iface, {'fields': {}, 'events': []})
+        for part in ('fields', 'events'):
+            for name, f in sorted(members(interfaces[iface].get(part)).items()):
+                if NEVER.search(name) or name.startswith('setting') or not isinstance(f, dict) or name in there[part]:
+                    continue
+                by_name = whole or about(name)
+                if not by_name and not inside(f, datatypes, memo, about):
+                    continue
+                access = '' if part == 'events' else ('r' if usable(f.get('getter')) else '') + ('s' if f.get('notifier') else '')
+                if part == 'events' or access:
+                    hits.append((0 if by_name else 1, part, name, access))
+        hits = sorted(hits)[:MAX_ABOUT]
+        if iface in picked:
+            for _, part, name, access in hits[:max(0, MAX_PER_IFACE - len(there['fields']) - len(there['events']))]:
+                if part == 'fields':
+                    there['fields'][name] = access
+                else:
+                    there['events'].append(name)
+        elif hits:
+            first = '1' if '1' in names else names[0]
+            found.append((hits[0][0], iface, {'iface': iface, 'instance': first, 'others': [n for n in names if n != first][:6], 'about': True,
+                                              'fields': {h[2]: h[3] for h in hits if h[1] == 'fields'}, 'events': [h[2] for h in hits if h[1] == 'events']}))
+    return [t for _, _, t in sorted(found, key=lambda x: x[:2])[:MAX_ABOUT_IFACES]]
 
 
 def entry_of(t):
@@ -251,6 +302,7 @@ def settle(spec, db, catalog):
     extra = spec.get('signalsToTry')
     have = set(spec.get('signals', {})) | set(extra if isinstance(extra, dict) else ())
     targets, refused = pick(db, have), pick(db, have, as_032=True)
+    targets += pick_about(db, have, targets)            # after the sign's: they matter more if the time runs out
     rejected = []
     labels = [c[0] for c in cands] + [t['iface'] for t in targets]
     try:
@@ -291,7 +343,7 @@ def settle(spec, db, catalog):
                 cur, _ = nxt, kept.append(t)
                 continue
             # the interface as a whole does not generate: its members one at a time
-            part, out = {'iface': t['iface'], 'instance': t['instance'], 'others': t['others'], 'fields': {}, 'events': []}, []
+            part, out = dict(t, fields={}, events=[]), []
             singles = [('fields', n, a) for n, a in t['fields'].items()] + [('events', n, None) for n in t['events']]
             for kind, name, access in singles if len(singles) > 1 else []:
                 if trial.left() < 10:
@@ -363,7 +415,9 @@ def prepare(adir, catalog=None):
 def main(argv):
     if len(argv) == 2 and argv[0] == '--pick':
         with open(argv[1], encoding='utf-8') as f:
-            targets = pick(json.load(f))
+            db = json.load(f)
+        targets = pick(db)
+        targets += pick_about(db, (), targets)
         print(json.dumps({'targets': targets, 'signals': add_to({}, targets)['signals']}))
         return 0
     if len(argv) == 2 and argv[0] == '--prepare':

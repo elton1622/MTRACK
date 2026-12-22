@@ -219,6 +219,8 @@ class Page {
      *   history   each of those signals' changes since they were first read, with the time and the car's speed then
      *             (recorded in the background, mt_probe.Live: after a drive past a few signs it tells how the car
      *             says a limit)
+     *   limiter   everything that may say whether the limiter is on, for a car on which LIM ASSIST is not shown: the values,
+     *             what changed and when, and every such name in the head unit's interface list
      *   types     how the car says each of them: the members of every related signal and the names of its values,
      *             from the head unit's interface list (no drive needed)
      *   names     every related name in the head unit's own interface list, with its full interface name
@@ -246,6 +248,14 @@ class Page {
             const hl = live.history(CH);
             title = 'Car signals, history (each change, with the time and the car\'s speed)';
             lines = !live.targets.length ? none : off.concat(about(), hl.length ? hl : ['Nothing recorded yet. Drive past a few speed-limit signs, then photograph this list while parked.']);
+        } else if (o.mode === 'limiter') {
+            // read again while its first page is open; the later pages stay as they were then, to be photographed one by one
+            if (!o.lines || (o.page === 0 && Date.now() - o.at >= 1000)) {
+                o.at = Date.now();
+                o.lines = off.concat([about()[1], '# Switch the limiter on, set a speed and switch it off again: what changes is kept below. Then, parked, photograph every page of this list.'], live.limiterLines(CH), o.names);
+            }
+            title = 'Car signals, what may say the limiter\'s state';
+            lines = o.lines;
         } else {
             title = o.title;
             lines = o.lines;
@@ -260,7 +270,7 @@ class Page {
         });
         const by = y + h - 54;
         let bx = x + 22;
-        [['live', 'Live values', 150], ['history', 'History', 120], ['types', 'Types', 100], ['names', 'Names', 110]].forEach((m) => {
+        [['live', 'Live values', 150], ['history', 'History', 120], ['limiter', 'Limiter', 110], ['types', 'Types', 100], ['names', 'Names', 110]].forEach((m) => {
             this.button(cv, bx, by, m[2], 42, m[1], () => this.carSignals(m[0]), 'sig' + m[0], o.mode === m[0] ? 'primary' : '');
             bx += m[2] + 10;
         });
@@ -278,12 +288,16 @@ class Page {
         if (!this.ownLive) this.ownLive = new Probe.Live({ signals: this.ctx.signals, targets: Targets, log: this.ctx.log });
         return this.ownLive;
     }
-    /** Opens a list: 'live' (when the build found signals), 'history', 'types' or 'names'. */
+    /** Opens a list: 'live' (when the build found signals), 'history', 'limiter', 'types' or 'names'. */
     carSignals(mode) {
         const log = this.ctx.log, live = this.live();
         const m = mode || (live.targets.length ? 'live' : 'names');
-        if (m === 'live' || m === 'history') {
+        if (m === 'live' || m === 'history' || m === 'limiter') {
             this.overlay = { mode: m, page: 0 };
+            if (m === 'limiter') {
+                this.overlay.names = live.limiterNames(Probe.find(), 150);
+                if (log && !this.limiterLogged) { this.limiterLogged = true; this.overlay.names.forEach((l) => log.info('car signal ' + l)); }
+            }
             // read them now if they are not read yet (the background start is still ahead, or was left out)
             if (live.targets.length && !live.running) {
                 if (this.eng && this.eng.startProbe) this.eng.startProbe();

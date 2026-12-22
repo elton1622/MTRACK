@@ -148,8 +148,8 @@ const GAUGE = {
         under: [2.9, 2.5, 1.2, 0, 0, 0, 0, 0, 0],
         solid: 0.52, gap: 1.8,                    // (gap: the dark between its lower edge and the fill)
     },
-    // the fill between the needle and empty: `rim` its thin light edge line (which runs on along the empty end's return,
-    // `edge`), `body` the fill's own level under it (the sheet keeps the two apart by level), fading out over `fill` px;
+    // the fill between the needle and empty: `rim` its thin light edge line on the fuel dial (which runs on along the empty
+    // end's return, `edge`), `body` the fill's own level under it (the sheet keeps the two apart by level), fading out over `fill` px;
     // `sep` its two thin dark lines
     fill: 78, rim: 3.7, body: 0.5, edge: [[258.2, 632.6], [305.5, 614.2]], sep: [0.125, 0.25],
     // the soft light inside the line between its coloured ends

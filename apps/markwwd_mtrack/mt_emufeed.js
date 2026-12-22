@@ -18,8 +18,12 @@
 const net = require('net');
 const C = require('./mt_config');
 
-/** What a build on a G21 adds for the sign and LIM ASSIST (tools/build_app.py): the emulator feeds them (controls "limit", "lim"). */
-const TARGETS = [{ iface: 'de.bmw.dass.driverassistanceapplications.TrafficSignDisplayControl', instance: '1', fields: { displaySpeedLimitAndNoPassingRestriction: 's', displayDriverAssistanceLongitudinal: 's' }, events: [] }];
+/**
+ * What a build on a G21 adds for the sign and LIM ASSIST (tools/build_app.py): the emulator feeds them (controls "limit",
+ * "lim"), and the cluster's display data, which the car sends many times a second, for Diagnostics > Car signals.
+ */
+const TARGETS = [{ iface: 'de.bmw.dass.driverassistanceapplications.TrafficSignDisplayControl', instance: '1', fields: { displaySpeedLimitAndNoPassingRestriction: 's', displayDriverAssistanceLongitudinal: 's' }, events: [] },
+    { iface: 'de.bmw.infotainment.displaydataserver.DisplayDataServer', instance: '1', fields: { functionalLibraryData: 'rs' }, events: [] }];
 
 function create(path, log) {
     const handlers = {};      // iface -> [{ field: fn }]

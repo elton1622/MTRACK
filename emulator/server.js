@@ -60,6 +60,7 @@ const IF = {
     LIGHT: 'de.bmw.body.Light', CCM: 'de.bmw.infotainment.checkcontrol.CheckControlMaster', KI2: 'de.bmw.infotainment.KombiInterface_2',
     VEH: 'de.bmw.infotainment.vehicle.Vehicle', MD: 'de.bmw.infotainment.misc.MDrive', TPMS: 'de.bmw.infotainment.vehicle.TPMS',
     DOORS: 'de.bmw.body.DoorsWindowsRoofMirrors', SIGN: 'de.bmw.dass.driverassistanceapplications.TrafficSignDisplayControl',
+    DDS: 'de.bmw.infotainment.displaydataserver.DisplayDataServer',
 };
 const Car = {
     scenario: 'drive',       // drive (the diesel model loops) | parked | manual
@@ -127,6 +128,12 @@ function sendFast() {
     const r = Math.round(d.rpm / 0.25), v = Math.round(d.speed / 0.015625);
     if (!Car.lost.rpm && r !== lastFast.rpm) { lastFast.rpm = r; feed(IF.CDS, 'statusEngineSpeed2', { actualValueRPMEngineCrankshaft: r }); }
     if (!Car.lost.speed && v !== lastFast.speed) { lastFast.speed = v; feed(IF.V2, 'statusCarSpeed2', { speedVehicleCentreOfGravity: v }); }
+    // the cluster's display data: 20 a second, one big value. The gear, speed and revs by the names the car has for them;
+    // the members called sample... are made up (what the car has there is not known yet)
+    const sample = {};
+    for (let i = 1; i <= 30; i++) sample['sampleMember' + i] = i % 3 ? 'SAMPLE_OFF' : 0;
+    feed(IF.DDS, 'functionalLibraryData', Object.assign({ currentGear: d.gear > 0 ? 99 + d.gear : 3, speed: { kmH: Math.round(d.speed) }, rpm: Math.round(d.rpm),
+        sampleLimiterState: ['SAMPLE_OFF', 'SAMPLE_STANDBY', 'SAMPLE_ACTIVE'][Car.lim] || 'SAMPLE_NOT_SAID' }, sample));
 }
 /** A value the app reads through its getter only (no notification): the car is not known to notify TPMS. */
 function setOnly(iface, field, value) {
@@ -247,6 +254,7 @@ function startApp() {
         'de.example.fasus.FASuS': { fields: { statusNextSpeedLimitRecognition: field(dt('Next'), 'rs'), statusSLITextMessage: field('Utf8D', 'rs') } },
         'de.example.dass.TrafficSignRecognition': { events: [{ name: 'TrafficSignRecognition', eventId: 32769, eventgroups: [1], outputs: [{ name: 'presentClassLimitSpeed', dataRef: 'UInt8', defaultValue: 255 }, { name: 'recognitionNoPassing', dataRef: 'UInt8', defaultValue: 15 }] }] },
         'de.example.navigation.adasng.CCP': { events: [{ name: 'effectiveSpeedLimit', eventId: 32779, outputs: [{ name: 'speedLimit', dataRef: 'UInt32' }] }] },
+        [IF.DDS]: { fields: { functionalLibraryData: field(dt('DisplayData'), 'rs') } },
         'de.example.driverassistance.CruiseControl': { fields: { statusLimiterActive: field('Bool', 's'), statusSetSpeed: field('UInt16', 'rs') } },
     }, datatypes: {
         [dt('Speed')]: { type: 'struct', members: [{ name: 'speedVehicleCentreOfGravity', dataRef: 'UInt16' }] },
@@ -257,6 +265,8 @@ function startApp() {
         [dt('Next')]: { type: 'struct', members: [{ name: 'limit', dataRef: 'UInt8', defaultValue: 255 }, { name: 'distance', dataRef: 'UInt16' }] },
         [dt('SpeedLimitAndNoPassing')]: { type: 'struct', members: [{ name: 'sampleLimit', dataRef: dt('LimitValue') }, { name: 'sampleUnit', dataRef: dt('Unit') }, { name: 'sampleNoPassing', dataRef: dt('Country') }] },
         [dt('LimitValue')]: { type: 'typedef', dataRef: 'UInt8' },
+        [dt('DisplayData')]: { type: 'struct', members: [{ name: 'currentGear', dataRef: 'UInt8' }, { name: 'sampleLimiterState', dataRef: dt('LimiterState') }] },
+        [dt('LimiterState')]: { type: 'enum', items: { SAMPLE_OFF: 0, SAMPLE_STANDBY: 1, SAMPLE_ACTIVE: 2 } },
         [dt('Unit')]: { type: 'enum', items: { SAMPLE_KMH: 0, SAMPLE_MPH: 1 } },
     }, instanceIDs: { 'de.example.driverassistanceapplications.TrafficSignDisplayControl': { 1: 1 }, 'de.example.fasus.FASuS': { 1: 1 }, 'de.example.navigation.adasng.CCP': { Main_Instance: 7 },
         'de.example.dass.TrafficSignRecognition': { 1: 1 }, 'de.example.driverassistance.CruiseControl': { 1: 1 }, 'de.example.settings.SettingsDriverAssistanceFunctions': { 1: 1 } } }));

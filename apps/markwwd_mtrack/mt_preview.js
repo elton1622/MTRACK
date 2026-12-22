@@ -152,11 +152,10 @@ function draw(cv, x0, y0, k, m) {
         const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
         gauge.ticks[kind].forEach((t, i) => stroke(t, gauge.ticks.w, i > 1 ? pal.red : pal.silver));
         if (v >= 0) {
-            // the fill's light edge from the needle to empty, and the needle: the piece up to its fold, then the rest
+            // the fuel fill's light edge from the needle to empty, and the needle: the piece up to its fold, then the rest
             const edge = [];
-            for (let s = v; s > 0; s -= 0.04) edge.push(G.gaugePoint(s, -1));
-            const colour = zone[3] ? pal.warn : side > 0 && v >= zone[1] ? (v >= zone[2] ? pal.red : pal.warn) : pal.silver;
-            if (edge.length > 1) stroke(edge.concat([G.gaugePoint(0, -1), gauge.edge[0], mid(gauge.edge[0], gauge.edge[1])]), gauge.rim, colour, 0.75);
+            for (let s = v; side < 0 && s > 0; s -= 0.04) edge.push(G.gaugePoint(s, -1));
+            if (edge.length > 1) stroke(edge.concat([G.gaugePoint(0, -1), gauge.edge[0], mid(gauge.edge[0], gauge.edge[1])]), gauge.rim, zone[3] ? pal.warn : pal.silver, 0.75);
             const n = G.gaugeNeedle(v), part = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
             const u = n.upper, l = n.lower, colour_ = (g) => hex([pal.red[0], pal.red[1] + g, pal.red[2] + 0.07]);
             cv.quad([u[1], part(u[1], u[2], 0.7), part(l[1], l[2], 0.7), l[1]].map(at), colour_(0.16));

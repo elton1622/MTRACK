@@ -1,5 +1,20 @@
 # Changelog
 
+## M Track 0.4.5 (2026-12-22)
+
+- **The oil dial has no second line.** The light line along its fill, inside the scale, is gone: BMW's temperature dial has
+  none. The fuel dial keeps it, as BMW's has it.
+- **LIM ASSIST: why nothing shows on the G21, and the search for its signal.** M Track reads the limiter's state from
+  `TrafficSignDisplayControl`, and photos of 0.4.4 show that this car has no such signal. The cluster's own display data
+  (`DisplayDataServer`, with the gear, the speed and the revs) is there, but M Track closed it because it comes 12 to 21
+  times a second. It now stays open. LIM ASSIST itself still shows nothing on such a car until its signal is known.
+- ***Diagnostics → Car signals → Limiter***, a new list to photograph: every value with a name about the limiter or the cruise
+  control, the display data whole, what changed in it and when, and every such name in the head unit's interface list.
+- A big signal is recorded member by member: a state that changes now and then is kept with the time and the car's
+  speed, a measurement that changes all the time is left out.
+- The build also reads up to 8 more interfaces that may say the limiter's state, each tried first as before. If
+  one sends the same structure as BMW's own signal, LIM ASSIST is drawn from it.
+
 ## M Track 0.4.4 (2026-12-22)
 
 - **The revs move at 60 frames a second instead of 30, evenly and with less delay.** The limit was M Track's own loop:

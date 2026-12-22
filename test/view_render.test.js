@@ -707,14 +707,17 @@ module.exports = {
         const strip = Math.min(h, Math.ceil(Geo.toDesign(Geo.zoomOf('left'), 0, C.CAR.stripY)[1] - left.rect.y)) * w;
         [left, right].forEach((dial) => {
             assert.strictEqual(dial.sheet.h, 2 * h);
-            assert.ok(dial.sheet.data.slice(size, size + strip).some((v) => v > 200));
             assert.ok(!dial.sheet.data.slice(size + strip).some(Boolean));
             assert.ok(!dial.sheet.data.slice(strip, size).some(Boolean), 'no print in the bottom row');
         });
+        // the light line along the fill: the fuel dial's only (BMW's temperature dial has no second line beside its scale)
+        const top = (dial) => dial.sheet.data.slice(size, 2 * size).reduce((a, v) => Math.max(a, v), 0) / 255;
+        assert.ok(top(left) > 0.95 && top(right) > C.GAUGE.body - 0.02 && top(right) <= C.GAUGE.body + 0.005, 'fuel ' + top(left) + ', oil ' + top(right));
         const pump = [C.PANELS.strip.rangeX - 28, C.PANELS.strip.baseline - 23];
         assert.ok(SH.background().indexOf('vec2(' + pump[0].toFixed(5) + ', ' + pump[1].toFixed(5) + ')') > 0, 'the background draws the range\'s pump');
         for (let y = size; y < 2 * size; y += w) for (let x = 0; x < w; x++) {
-            assert.strictEqual(left.sheet.data[y + x], right.sheet.data[y + w - 1 - x]);
+            const a = left.sheet.data[y + x], b = right.sheet.data[y + w - 1 - x];
+            assert.ok(a === b || (a > b && b <= 128), 'the same fill, but for the line');
         }
     },
     'sheets: drawn inside their rects, nothing cut at the edges'() {

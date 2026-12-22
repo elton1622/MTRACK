@@ -381,7 +381,8 @@ module.exports = {
         slow.stop();
         const newest = () => JSON.parse(fs.readFileSync(file, 'utf8')).rows['de.x.TrafficSignDisplayControl.displaySpeedLimit'].slice(-1)[0].text;
         assert.strictEqual(newest(), '{"speedLimit":19}');
-        await new Promise((ok) => setTimeout(ok, 60));
+        for (let i = 0; i < 500 && slow.saving; i++) await new Promise((ok) => setTimeout(ok, 10));
+        assert.strictEqual(slow.saving, 0, 'the older save has ended');
         assert.strictEqual(newest(), '{"speedLimit":19}', 'the older save does not replace it');
         assert.ok(!fs.existsSync(file + '.new') && !fs.existsSync(file + '.last'), 'nothing left beside it');
         // kept across a restart
@@ -394,6 +395,67 @@ module.exports = {
         // a long value wraps, three lines at most
         assert.ok(P.wrap('x'.repeat(400), 150, '      ').length === 3 && P.show(undefined) === '(nothing yet)');
     },
+    async 'a car without BMW\'s limiter signal: the display data stays open, its changes are recorded, the Limiter list shows them'() {
+        const P = require(A + 'mt_probe'), fs = require('fs'), os = require('os'), path = require('path');
+        const file = path.join(os.tmpdir(), 'mt-lim-' + process.pid + '.json'), subs = {}, DDS = 'de.x.DisplayDataServer', TSD = 'de.x.TrafficSignDisplayControl';
+        const targets = [{ iface: TSD, instance: '1', others: [], fields: { displayDriverAssistanceLongitudinal: 's' }, events: [] },
+            { iface: DDS, instance: '1', others: [], fields: { functionalLibraryData: 'rs' }, events: [] },
+            { iface: 'de.x.Pedal', instance: '1', others: [], about: true, fields: { statusCruise: 's' }, events: [] }];
+        const signals = { watch: (iface, i, h) => { subs[iface] = { available: iface !== TSD, h, shutdown() { this.over = true; } }; return Promise.resolve(subs[iface]); } };
+        const data = (i, more) => Object.assign({ currentGear: 104, speed: { kmH: 50 + i / 10 }, rpm: 1500 + i, assist: { speedLimiterState: 1 }, coding: 'x'.repeat(50) }, new Array(40).fill(0).reduce((a, x, k) => { a['member' + k] = k; return a; }, {}), more);
+        let t = 0;
+        const make = () => new P.Live({ signals, targets, log: null, file, lookMs: 0, speed: () => 50, clock: () => 't' + t });
+        let live = make();
+        await live.start();
+        live.lookAt = Date.now() - 2000;
+        for (let i = 0; i < 60; i++) { t = i; subs[DDS].h.functionalLibraryData(data(i, { assist: { speedLimiterState: i < 30 ? 1 : 2 } })); }
+        live._look();
+        assert.ok(!subs[DDS].over && !live.rows[1].error, 'the display data is not closed at 30 a second');
+        const seen = live.limiterLines(150);
+        assert.deepStrictEqual([seen[0], seen[1]], ['DisplayDataServer.functionalLibraryData  x60  assist.speedLimiterState=2', '> DisplayDataServer.functionalLibraryData, all of it (x60)']);
+        assert.ok(seen.some((l) => /currentGear=104  speed\.kmH=55\.9  rpm=1559/.test(l)) && seen.some((l) => /member39=39/.test(l)), 'whole');
+        assert.deepStrictEqual(seen.slice(-2), ['> What changed in DisplayDataServer.functionalLibraryData', '  t30   50 km/h  assist.speedLimiterState: 1 -> 2']);
+        assert.ok(seen.every((l) => l.length <= 156));
+        assert.ok(!live.limiter(live.now()).known, 'a name alone is not taken for the state');
+        // kept across a restart, and the first value after it is no change
+        live.stop();
+        live = make();
+        await live.start();
+        subs[DDS].h.functionalLibraryData(data(0));
+        assert.deepStrictEqual(live.history(150), ['> DisplayDataServer.functionalLibraryData', '  t30   50 km/h  assist.speedLimiterState: 1 -> 2']);
+        // the limiter's own structure in another signal is read as BMW's own
+        const says = (st) => ({ part: { invalidFlag: 0, dispSLD: { dispSLDStatus: st }, StatusSLA: 'SLA_AKTIV_MANUELL', valueRequestedSpeed: 80 } });
+        subs[DDS].h.functionalLibraryData(data(1, says('SLD_ACTIVE')));
+        let l = live.limiter(live.now());
+        assert.deepStrictEqual([l.known, l.state, l.assist, l.set], [true, 2, true, 80]);
+        subs[DDS].h.functionalLibraryData(data(2, says('SLD_STANDBY')));
+        assert.strictEqual(live.limiter(live.now()).state, 1);
+        subs[DDS].h.functionalLibraryData(data(3));
+        assert.strictEqual(live.limiter(live.now()).known, false, 'gone from it: not known');
+        subs[DDS].h.functionalLibraryData(data(4, says('SLD_ACTIVE')));
+        assert.strictEqual(live.limiter(live.now()).state, 2);
+        subs[TSD].available = true;
+        subs[TSD].h.displayDriverAssistanceLongitudinal(says('SLD_STANDBY').part);
+        assert.strictEqual(live.limiter(live.now()).state, 1, 'BMW\'s own signal, there after all, is taken instead');
+        // where BMW's own signal is there, nothing else is taken
+        live.stop();
+        live = make();
+        await live.start();
+        subs[TSD].available = true;
+        subs[TSD].h.displayDriverAssistanceLongitudinal(says('SLD_OFF').part);
+        subs[DDS].h.functionalLibraryData(data(1, says('SLD_ACTIVE')));
+        l = live.limiter(live.now());
+        assert.deepStrictEqual([l.known, l.state], [true, 0]);
+        live.stop();
+        fs.unlinkSync(file);
+        // the names in the head unit's list, the ones this car sends first
+        fs.writeFileSync(file, JSON.stringify({ interfaces: { 'de.x.A': { fields: { statusCruise: { dataRef: 'State', notifier: { id: 1 } }, settingDCC: { dataRef: 'State', setter: {} }, statusColor: { dataRef: 'State' } } },
+            [DDS]: { fields: { functionalLibraryData: { dataRef: 'Data', getter: { id: 1 }, notifier: { id: 2 } } } } }, datatypes: { Data: { type: 'struct', members: [{ name: 'limiterState', dataRef: 'State' }] }, State: { type: 'enum', items: { OFF: 0, ON: 1 } } } }));
+        assert.deepStrictEqual(live.limiterNames(P.find(file), 150), ['> Every name about the limiter or the cruise control in this head unit\'s list (2 signals)',
+            '  de.x.DisplayDataServer.functionalLibraryData (rs)  - on this car  limiterState: Enum{OFF=0, ON=1}', '  de.x.A.statusCruise (s)  Enum{OFF=0, ON=1}']);
+        fs.unlinkSync(file);
+        assert.ok(/^! /.test(live.limiterNames(P.find(file), 150)[0]));
+    },
     'the build finds the car\'s speed-limit signals on the head unit: read-only, optional, never the bulk or the setters'() {
         const cp = require('child_process'), fs = require('fs'), os = require('os'), path = require('path');
         if (cp.spawnSync('python3', ['--version']).error) return;       // no Python here (the car's test run): the PC covers it
@@ -401,26 +463,30 @@ module.exports = {
         fs.writeFileSync(f, JSON.stringify({ interfaces: {
             'de.bmw.infotainment.vehicle.Vehicle2': { fields: { statusCarSpeed2: { getter: 1, notifier: 1 } } },
             'de.bmw.dass.driverassistanceapplications.TrafficSignDisplayControl': { fields: { displaySpeedLimit: { getter: 1, notifier: 1 }, displayColor: { getter: 1 }, controlIt: { setter: 1 } } },
-            'de.bmw.infotainment.fasus.FASuS': { fields: { statusNextSpeedLimitRecognition: { getter: 1, notifier: 1 }, statusSLITextMessage: { notifier: 1 }, statusParkAssist: { getter: 1 }, statusDCCLimiter: { getter: 1 } } },
+            'de.bmw.infotainment.fasus.FASuS': { fields: { statusNextSpeedLimitRecognition: { getter: 1, notifier: 1 }, statusSLITextMessage: { notifier: 1 }, statusParkAssist: { getter: 1 }, statusDCCLimiter: { getter: 1 }, statusLIM: { getter: 1 } } },
             'de.bmw.infotainment.navigation.adasng.CCP': { events: [{ name: 'effectiveSpeedLimit' }, { name: 'curvature' }] },
             'de.bmw.infotainment.navigation.ADAS': { fields: { speedLimitProfileNavGraph2: { getter: 1, setter: 1 } } },
             'de.bmw.infotainment.x.NoInstance': { fields: { statusSpeedLimitX: { getter: 1 } } },
             'de.bmw.dass.settingsdriverassistancefunctions.SettingsDriverAssistanceFunctions': { fields: { settingSpeedLimitAssist: { getter: { reliable: true }, notifier: { id: 5 }, setter: {} }, displayStatusSpeedLimitAssist: { getter: { id: 0 }, notifier: { id: 6 } } } },
             // what 0.3.8 took for ACC on the G21, and a signal whose name says nothing but its type does
             'de.bmw.x.SpeedAcceleration': { fields: { LateralAccelerationCenterOfGravity: { notifier: { id: 1 } }, isVisibleMenuUserAccounts: { getter: { id: 2 } }, statusActualValuePowerACCompressor: { notifier: { id: 3 } }, wlanAccessPointSettings: { notifier: { id: 4 } } } },
+            // what may say the limiter's state on a car without BMW's own signal for it: by name, by type, never a setting
+            'de.bmw.x.PedalModule': { fields: { statusTempomat: { getter: { id: 1 }, notifier: { id: 2 } }, settingCruise: { getter: { id: 3 } }, statusBrake: { getter: { id: 4 } } }, events: [{ name: 'wheelKeys', outputs: [{ name: 'keyLIM', dataRef: 'UInt8' }] }] },
+            'de.bmw.x.Pedal2': { fields: { statusAll: { dataRef: 'T.All', notifier: { id: 1 } } } },
             'de.bmw.x.Kombi9': { fields: { statusAnzeige: { dataRef: 'T.Wrap', notifier: { id: 1 } }, statusFarbe: { dataRef: 'UInt8', notifier: { id: 2 } } } },
-        }, datatypes: { 'T.Wrap': { type: 'struct', members: [{ name: 'inner', dataRef: 'T.Tempo' }] }, 'T.Tempo': { type: 'typedef', dataRef: 'T.Tempo2' }, 'T.Tempo2': { type: 'struct', members: [{ name: 'tempoLimit', dataRef: 'UInt8' }] } }, instanceIDs: { 'de.bmw.x.SpeedAcceleration': { 1: 1 }, 'de.bmw.x.Kombi9': { 1: 1, 2: 2 }, 'de.bmw.dass.driverassistanceapplications.TrafficSignDisplayControl': { 1: 1 }, 'de.bmw.infotainment.fasus.FASuS': { 1: 1 },
+        }, datatypes: { 'T.All': { type: 'struct', members: [{ name: 'dispSLDStatus', dataRef: 'UInt8' }] }, 'T.Wrap': { type: 'struct', members: [{ name: 'inner', dataRef: 'T.Tempo' }] }, 'T.Tempo': { type: 'typedef', dataRef: 'T.Tempo2' }, 'T.Tempo2': { type: 'struct', members: [{ name: 'tempoLimit', dataRef: 'UInt8' }] } }, instanceIDs: { 'de.bmw.x.PedalModule': { 1: 1 }, 'de.bmw.x.Pedal2': { 1: 1 }, 'de.bmw.x.SpeedAcceleration': { 1: 1 }, 'de.bmw.x.Kombi9': { 1: 1, 2: 2 }, 'de.bmw.dass.driverassistanceapplications.TrafficSignDisplayControl': { 1: 1 }, 'de.bmw.infotainment.fasus.FASuS': { 1: 1 },
             'de.bmw.infotainment.navigation.adasng.CCP': { Main_Instance: 7 }, 'de.bmw.infotainment.navigation.ADAS': { 1: 1 },
             'de.bmw.dass.settingsdriverassistancefunctions.SettingsDriverAssistanceFunctions': { 1: 1 } } }));
         const r = cp.spawnSync('python3', [path.join(__dirname, '..', 'tools', 'build_app.py'), '--pick', f], { encoding: 'utf8' });
         fs.unlinkSync(f);
         assert.strictEqual(r.status, 0, r.stderr);
         const out = JSON.parse(r.stdout);
-        assert.deepStrictEqual(out.targets.map((t) => t.iface.split('.').pop()), ['TrafficSignDisplayControl', 'FASuS', 'CCP', 'SettingsDriverAssistanceFunctions', 'Kombi9']);
+        assert.deepStrictEqual(out.targets.map((t) => t.iface.split('.').pop()), ['TrafficSignDisplayControl', 'FASuS', 'CCP', 'SettingsDriverAssistanceFunctions', 'Kombi9', 'PedalModule', 'Pedal2']);
+        assert.deepStrictEqual(out.targets.slice(5).map((t) => [t.about, t.fields, t.events]), [[true, { statusTempomat: 'rs' }, ['wheelKeys']], [true, { statusAll: 's' }, []]]);
         assert.deepStrictEqual([out.targets[4].fields, out.targets[4].others], [{ statusAnzeige: 's' }, ['2']], 'by what is in its type');
         assert.deepStrictEqual(out.targets[3].fields, { displayStatusSpeedLimitAssist: 's' }, 'no setting; a getter without an id is never asked for');
         assert.deepStrictEqual(out.targets[0].fields, { displayColor: 'r', displaySpeedLimit: 'rs' });       // the setter-only field left out
-        assert.deepStrictEqual(out.targets[1].fields, { statusDCCLimiter: 'r', statusNextSpeedLimitRecognition: 'rs', statusSLITextMessage: 's' });
+        assert.deepStrictEqual(out.targets[1].fields, { statusDCCLimiter: 'r', statusLIM: 'r', statusNextSpeedLimitRecognition: 'rs', statusSLITextMessage: 's' }, 'one more about the limiter in an interface already read');
         assert.deepStrictEqual([out.targets[2].instance, out.targets[2].events], ['Main_Instance', ['effectiveSpeedLimit']]);
         Object.keys(out.signals).forEach((i) => {
             const e = out.signals[i];
