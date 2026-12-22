@@ -42,8 +42,8 @@ from photos of the real cluster ([docs/DESIGN.md](docs/DESIGN.md)) and redrawn b
 
 With **Appearance → Speed limit sign** on, supported km/h signs appear [on the lower edge of the left panel](screenshots/30-speed-limit.png),
 above the range and clock. The screenshot uses a simulated 40 km/h signal. BMW's original sign stays in its own
-position until M Track receives a compatible current reading. The G21 signal format still needs confirmation
-under **Diagnostics → Car signals → Types** while parked.
+position until M Track receives a compatible current reading. On the G21 that is still to come: its signal is
+`displaySpeedLimitAndNoPassingRestriction`, whose members **Diagnostics → Car signals → Types** lists.
 
 ### Door notice
 

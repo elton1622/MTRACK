@@ -19,17 +19,20 @@ try { Targets = require('./mt_probe_targets'); if (!Array.isArray(Targets)) Targ
 const short = (name) => String(name).replace(/^de\.bmw\./, '');
 /**
  * How the build on the head unit settled the car's signals (tools/build_app.py), for a photo: how its trial against
- * BMW's interface generator went, what it added, and each signal left out with the generator's own reason.
+ * BMW's interface generator went and what it added (head), and each signal left out with the generator's own reason
+ * (left: after the list, so the first photo shows what matters).
  */
 function buildLines(t, width) {
     const out = ['# Build: ' + (t.trial || 'not built on a head unit, so nothing was tried or added')];
     const n = t.reduce((a, x) => a + Object.keys(x.fields || {}).length + (x.events || []).length, 0);
     const added = (Array.isArray(t.added) ? t.added.map(short) : []).concat(n ? [n + ' speed-limit signals in ' + t.length + ' interfaces'] : []);
     if (t.trial) out.push('# Added: ' + (added.length ? added.join(', ') : 'nothing'));
+    const left = [];
     (Array.isArray(t.rejected) ? t.rejected : []).forEach((r) => {
-        Probe.wrap('! left out: ' + short(r.what) + ' - ' + r.why, width, '      ').forEach((l) => out.push(l));
+        const why = String(r.why).replace(/^(Error: )?\w+::\w+\(\) Failed due to (Error: )?/, '');
+        Probe.wrap('! left out: ' + short(r.what) + ' - ' + why, width, '      ').forEach((l) => left.push(l));
     });
-    return out;
+    return { head: out, left };
 }
 
 const W = 1600, H = 520;
@@ -241,7 +244,8 @@ class Page {
             title = o.title;
             lines = o.lines;
         }
-        lines = buildLines(Targets, CH).concat(lines);
+        const build = buildLines(Targets, CH);
+        lines = build.head.concat(lines, build.left);
         const per = Math.max(4, Math.floor((h - 122) / 20)), pages = Math.max(1, Math.ceil(lines.length / per));
         if (o.page >= pages) o.page = 0;
         cv.text(title + '   \u00b7   page ' + (o.page + 1) + ' of ' + pages, x + 22, y + 32, 18, '#ffffff', { font: 'bold', literal: true });

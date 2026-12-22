@@ -62,8 +62,15 @@ def members(part):
     return {e.get('name'): e for e in (part or []) if isinstance(e, dict) and isinstance(e.get('name'), str)}
 
 
-def pick(db, have=()):
-    """The car's speed-limit signals to look at: [{iface, instance, fields: {name: 'r'|'s'|'rs'}, events: [name]}]."""
+def usable(x):
+    """Whether a getter is there to use: the list also has getters without an id, or id 0 (the driver-assistance
+    settings on the G21), and BMW's generator refuses an app that asks to read one ("Requested read ... but no getter available")."""
+    return bool(x) and (not isinstance(x, dict) or bool(x.get('id')))
+
+
+def pick(db, have=(), as_032=False):
+    """The car's speed-limit signals to look at: [{iface, instance, fields: {name: 'r'|'s'|'rs'}, events: [name]}].
+    as_032: what 0.3.2 asked for, for the trial's own check (settle): settings and unusable getters too."""
     interfaces = db.get('interfaces') if isinstance(db, dict) else None
     if not isinstance(interfaces, dict):
         return []
@@ -77,12 +84,12 @@ def pick(db, have=()):
         whole = strong(last)
         fields, events = {}, []
         for name, f in sorted(members(unit.get('fields')).items()):
-            if NEVER.search(name) or not isinstance(f, dict):
+            if NEVER.search(name) or not isinstance(f, dict) or (name.startswith('setting') and not as_032):
                 continue
             fam = bool(FAMILY.search(name))
             if not (whole or strong(name) or (fam and family < MAX_FAMILY)):
                 continue
-            access = ('r' if f.get('getter') else '') + ('s' if f.get('notifier') else '')
+            access = ('r' if (f.get('getter') if as_032 else usable(f.get('getter'))) else '') + ('s' if f.get('notifier') else '')
             if not access or len(fields) + len(events) >= MAX_PER_IFACE:
                 continue
             fields[name] = access
@@ -193,7 +200,8 @@ def settle(spec, db, catalog):
     "signalsToTry" candidates added)."""
     base, cands = candidates(spec)
     extra = spec.get('signalsToTry')
-    targets = pick(db, have=set(spec.get('signals', {})) | set(extra if isinstance(extra, dict) else ()))
+    have = set(spec.get('signals', {})) | set(extra if isinstance(extra, dict) else ())
+    targets, refused = pick(db, have), pick(db, have, as_032=True)
     rejected = []
     labels = [c[0] for c in cands] + [t['iface'] for t in targets]
     try:
@@ -205,10 +213,10 @@ def settle(spec, db, catalog):
         if not good:
             # what earlier versions installed with must generate: if it does not here, the trial is not the app manager's
             return base, [], [{'what': l, 'why': 'not tried'} for l in labels], 'no trial on this unit (%s)' % why, []
-        # 0.3.2 added exactly these targets, untried, and the app manager refused the update. So a trial that takes
-        # them all is not telling what the app manager will do: then nothing is added on its word.
-        if targets:
-            good, why = trial.ok(add_to(copy.deepcopy(base), targets))
+        # 0.3.2 added exactly these, untried, and the app manager refused the update. So a trial that takes them all
+        # is not telling what the app manager will do: then nothing is added on its word.
+        if refused:
+            good, why = trial.ok(add_to(copy.deepcopy(base), refused))
             if good:
                 return base, [], [{'what': l, 'why': 'not tried'} for l in labels], \
                     'the trial takes what the app manager refused in 0.3.2: not trusted, nothing added', []

@@ -1,5 +1,26 @@
 # Changelog
 
+## M Track 0.3.8 (2026-12-22)
+
+From seven photos of the G21's *Diagnostics → Car signals → Types*. 0.3.7 installed there: the build's trial ran on the
+head unit (31 runs, 104 s) and BMW's interface generator took the door switches, the messages' names and 23
+speed-limit signals.
+
+- **Types shows the types.** The head unit's list names a signal's type by reference, and the page printed the
+  reference. It is resolved now, down to the members and the names of their values. BMW's own sign comes first:
+  `TrafficSignDisplayControl.displaySpeedLimitAndNoPassingRestriction`, with every value name, on the first page.
+- **The lists start with what matters.** Live values and History are in the same order, and long values are no longer
+  cut short. What the build left out comes after the list, a line each.
+- **Why 0.3.2 did not install, and a shorter build.** The list has getters without an id (the driver-assistance
+  settings); BMW's generator refuses an app that asks to read one, and the build asked. It no longer does, and leaves
+  those settings out altogether: about 13 runs on the G21 instead of 31. The trial still proves itself first on what
+  0.3.2 asked for.
+- The door switches and the Check Control messages' names are part of the app's signals now, not candidates: the G21
+  installed with them.
+
+The speed limit sign cannot show on the G21 yet: 0.3.6 reads a field `displaySpeedLimit`, which this car does not have.
+Its own field is the one above; its members decide how to read it.
+
 ## M Track 0.3.7 (2026-12-21)
 
 A review of 0.3.3 to 0.3.6. Every item was reproduced first and has a test now.

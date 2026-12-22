@@ -158,8 +158,9 @@ module.exports = {
         assert.strictEqual(none.ok, false);
         assert.ok(/cannot be read/.test(none.error) && none.hits.length === 0);
     },
-    'the car-signal types: every related signal\'s members and value names, from the unit\'s list or the app\'s own config'() {
+    'the car-signal types: resolved from the unit\'s list as it is (by reference), BMW\'s sign first, settings left out'() {
         const P = require(A + 'mt_probe'), fs = require('fs'), os = require('os'), path = require('path');
+        // the app's own interface config's form
         const limit = { t: 'Struct', e: [{ n: 'speedLimit', t: 'UInt8' }, { n: 'unit', t: 'Enum', e: { KMH: 0, MPH: 1 } }, { n: 'next', t: 'ArrayD', e: { t: 'Struct', e: [{ n: 'value', t: 'UInt16' }] } }] };
         assert.strictEqual(P.typeText(limit), '{ speedLimit: UInt8, unit: Enum{KMH=0, MPH=1}, next: [{ value: UInt16 }] }');
         assert.strictEqual(P.typeText({ t: 'Map', k: { t: 'UInt32' }, v: { t: 'Union', e: [{ n: 'a', t: 'Bool' }, { n: 'b', t: 'Utf8D' }] } }), 'Map<UInt32, one of { a: Bool | b: Utf8D }>');
@@ -167,25 +168,37 @@ module.exports = {
         for (let i = 0; i < 60; i++) many['SIGN_' + i * 5] = i;
         assert.ok(/SIGN_235=47, \.\.\. 60 in all\}$/.test(P.typeText({ t: 'Enum', e: many })));
         assert.strictEqual(P.typeText({ kind: 'weird', of: [1, 2] }), '{"kind":"weird","of":[1,2]}', 'another form: as it is');
+        // the unit's list, as photographed on the G21 (names; the types' contents are made up)
+        const T = 'de.bmw.dass.driverassistanceapplications.driverassistanceapplicationstypes.DriverAssistanceApplicationsTypes.';
+        const TSD = 'de.bmw.dass.driverassistanceapplications.TrafficSignDisplayControl', SET = 'de.bmw.dass.settingsdriverassistancefunctions.SettingsDriverAssistanceFunctions';
         const f = path.join(os.tmpdir(), 'mt-types-' + process.pid + '.json');
         fs.writeFileSync(f, JSON.stringify({ interfaces: {
-            'de.x.TrafficSignDisplayControl': { fields: { displaySpeedLimit: { getter: { id: 1 }, notifier: { id: 2 }, schema: limit }, displayColor: { getter: { id: 3 } } },
-                events: [{ name: 'signChanged', id: 9, schema: { t: 'Enum', e: { NONE: 0, SL_50: 10 } } }], methods: [{ name: 'setSomething' }] },
-            'de.x.Other': { fields: { statusCruiseControl: { getter: 1, datatype: 'CruiseState' }, statusDesign: { getter: 1 } } },
+            [SET]: { fields: { settingDCC: { dataRef: T + 'Act', getter: { reliable: true }, notifier: { id: 2 }, setter: {} }, displayStatusSpeedLimitAssist: { dataRef: T + 'Unit', notifier: { id: 3 } } } },
+            [TSD]: { fields: { displayColorLabel: { dataRef: T + 'Missing', notifier: { id: 4 } }, displayForesight: { dataRef: T + 'List', notifier: { id: 5 } },
+                displaySpeedLimitAndNoPassingRestriction: { dataRef: T + 'Sign', notifier: { id: 6 } } }, methods: [{ name: 'setSomething' }] },
+            'de.bmw.dass.TrafficSignRecognition': { events: [{ name: 'TrafficSignRecognition', eventId: 32769, eventgroups: [1], outputs: [{ dataRef: 'UInt8', defaultValue: 255, name: 'presentClassLimitSpeed' }] }] },
+            'de.bmw.infotainment.navigation.ADAS': { fields: { speedLimitProfileNavGraph2: { dataRef: 'UInt8', getter: { id: 1 }, setter: {} } } },
+        }, datatypes: {
+            [T + 'Base']: { type: 'struct', members: [{ name: 'qualifier', dataRef: T + 'Unit' }] },
+            [T + 'Sign']: { type: 'struct', extends: T + 'Base', members: [{ name: 'limit', dataRef: T + 'Value', defaultValue: 255 }, { name: 'names', dataRef: T + 'Many' }, { name: 'self', dataRef: T + 'Sign' }] },
+            [T + 'Value']: { type: 'typedef', dataRef: T + 'Value2' }, [T + 'Value2']: { type: 'typedef', baseType: 'UInt8' },
+            [T + 'Unit']: { type: 'enum', items: { KMH: 0, MPH: 1 } }, [T + 'Many']: { type: 'enum', items: many },
+            [T + 'List']: { type: 'array', elementDataRef: T + 'Base' }, [T + 'Act']: { type: 'struct', members: [] },
         }, instanceIDs: {} }));
         const res = P.find(f);
         fs.unlinkSync(f);
-        const own = (iface) => { if (!/TrafficSign/.test(iface)) throw new Error('no config'); return { fields: { displayColor: { schema: { t: 'Bool' }, getter: { id: 3 } } }, events: {} }; };
-        assert.deepStrictEqual(P.types(res, 200, own), [
-            '> de.x.TrafficSignDisplayControl',
-            '    displaySpeedLimit (rs): { speedLimit: UInt8, unit: Enum{KMH=0, MPH=1}, next: [{ value: UInt16 }] }',
-            '    displayColor (r): Bool',                                   // not in the list: from the app's own config
-            '    signChanged [event]: Enum{NONE=0, SL_50=10}',
-            '  de.x.Other',
-            '    statusCruiseControl (r): {"datatype":"CruiseState"}',      // a form not known: as the list has it
-        ]);
-        assert.strictEqual(P.types(res, 200, null)[2], '    displayColor (r): (no type in the list)');
-        assert.ok(P.types(res, 60, own).every((l) => l.length <= 60), 'made to the page\'s width');
+        assert.deepStrictEqual(res.hits.filter((h) => h.name === 'settingDCC').map((h) => h.access), ['sw'], 'a getter without an id is none');
+        const lines = P.types(res, 150, null);
+        assert.deepStrictEqual(lines.slice(0, 4), ['> ' + TSD, '    displaySpeedLimitAndNoPassingRestriction (s):', '        qualifier: Enum{KMH=0, MPH=1}', '        limit: UInt8 (none: 255)']);
+        assert.ok(/^ {8}names: Enum\{SIGN_0=0/.test(lines[4]) && lines.some((l) => /SIGN_295=59\}$/.test(l)), 'every value of BMW\'s sign named, however many');
+        assert.deepStrictEqual(lines.slice(lines.indexOf('        self: Sign ...')), ['        self: Sign ...', '    displayColorLabel (s): Missing', '    displayForesight (s): [{ qualifier: Enum{KMH=0, MPH=1} }]',
+            '> de.bmw.dass.TrafficSignRecognition', '    TrafficSignRecognition [event]:', '        presentClassLimitSpeed: UInt8 (none: 255)', '> ' + SET, '    displayStatusSpeedLimitAssist (s): Enum{KMH=0, MPH=1}']);
+        // the app's own config first, where this build reads the signal
+        const own = (iface) => { if (iface !== TSD) throw new Error('no config'); return { fields: { displaySpeedLimitAndNoPassingRestriction: { schema: limit }, displayColorLabel: { schema: { t: 'Bool' } } }, events: {} }; };
+        assert.deepStrictEqual(P.types(res, 150, own).slice(1, 6), ['    displaySpeedLimitAndNoPassingRestriction (s):', '        speedLimit: UInt8', '        unit: Enum{KMH=0, MPH=1}', '        next: [{ value: UInt16 }]', '    displayColorLabel (s): Bool']);
+        assert.ok(P.types(res, 60, null).every((l) => l.length <= 60 || l[0] === '>'), 'made to the page\'s width (an interface\'s name whole)');
+        // lines break between words
+        assert.deepStrictEqual(P.wrap('one two three four', 10, '  '), ['one two', '  three', '  four']);
     },
     async 'the car\'s speed-limit signals: the newest value, each change kept with time and speed, an interface that fails said so'() {
         const P = require(A + 'mt_probe');
@@ -266,13 +279,16 @@ module.exports = {
             'de.bmw.infotainment.navigation.adasng.CCP': { events: [{ name: 'effectiveSpeedLimit' }, { name: 'curvature' }] },
             'de.bmw.infotainment.navigation.ADAS': { fields: { speedLimitProfileNavGraph2: { getter: 1, setter: 1 } } },
             'de.bmw.infotainment.x.NoInstance': { fields: { statusSpeedLimitX: { getter: 1 } } },
+            'de.bmw.dass.settingsdriverassistancefunctions.SettingsDriverAssistanceFunctions': { fields: { settingSpeedLimitAssist: { getter: { reliable: true }, notifier: { id: 5 }, setter: {} }, displayStatusSpeedLimitAssist: { getter: { id: 0 }, notifier: { id: 6 } } } },
         }, instanceIDs: { 'de.bmw.dass.driverassistanceapplications.TrafficSignDisplayControl': { 1: 1 }, 'de.bmw.infotainment.fasus.FASuS': { 1: 1 },
-            'de.bmw.infotainment.navigation.adasng.CCP': { Main_Instance: 7 }, 'de.bmw.infotainment.navigation.ADAS': { 1: 1 } } }));
+            'de.bmw.infotainment.navigation.adasng.CCP': { Main_Instance: 7 }, 'de.bmw.infotainment.navigation.ADAS': { 1: 1 },
+            'de.bmw.dass.settingsdriverassistancefunctions.SettingsDriverAssistanceFunctions': { 1: 1 } } }));
         const r = cp.spawnSync('python3', [path.join(__dirname, '..', 'tools', 'build_app.py'), '--pick', f], { encoding: 'utf8' });
         fs.unlinkSync(f);
         assert.strictEqual(r.status, 0, r.stderr);
         const out = JSON.parse(r.stdout);
-        assert.deepStrictEqual(out.targets.map((t) => t.iface.split('.').pop()), ['TrafficSignDisplayControl', 'FASuS', 'CCP']);
+        assert.deepStrictEqual(out.targets.map((t) => t.iface.split('.').pop()), ['TrafficSignDisplayControl', 'FASuS', 'CCP', 'SettingsDriverAssistanceFunctions']);
+        assert.deepStrictEqual(out.targets[3].fields, { displayStatusSpeedLimitAssist: 's' }, 'no setting; a getter without an id is never asked for');
         assert.deepStrictEqual(out.targets[0].fields, { displayColor: 'r', displaySpeedLimit: 'rs' });       // the setter-only field left out
         assert.deepStrictEqual(out.targets[1].fields, { statusDCCLimiter: 'r', statusNextSpeedLimitRecognition: 'rs', statusSLITextMessage: 's' });
         assert.deepStrictEqual([out.targets[2].instance, out.targets[2].events], ['Main_Instance', ['effectiveSpeedLimit']]);
@@ -283,11 +299,15 @@ module.exports = {
             assert.ok(!e._methods, 'no methods');
         });
     },
-    'the build adds a signal only when BMW\'s interface generator took it in a trial that can be trusted; else the app asks for what 0.3.1 did'() {
+    'the build adds a signal only when BMW\'s interface generator took it in a trial that can be trusted; else only for what a car installed with'() {
         const cp = require('child_process'), fs = require('fs'), os = require('os'), path = require('path');
         if (cp.spawnSync('python3', ['--version']).error) return;       // no Python here (the car's test run): the PC covers it
         const app = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'apps', 'markwwd_mtrack', 'app.json'), 'utf8'));
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mt-prep-'));
+        // two signals as if no car had installed with them yet
+        app.signalsToTry = { 'de.bmw.infotainment.KombiInterface_2': { ccList: 'rs' }, 'de.bmw.body.DoorsWindowsRoofMirrors': app.signals['de.bmw.body.DoorsWindowsRoofMirrors'] };
+        delete app.signals['de.bmw.infotainment.KombiInterface_2'].ccList;
+        delete app.signals['de.bmw.body.DoorsWindowsRoofMirrors'];
         // the unit's interface list: everything the app names, and the car's speed-limit interfaces
         const db = { interfaces: {}, instanceIDs: {} };
         [app.signals, app.signalsToTry].forEach((part) => Object.keys(part).forEach((i) => {
@@ -347,6 +367,22 @@ module.exports = {
                 assert.ok((i ? /^no trial on this unit/ : /not trusted, nothing added/).test(a.targets.trial), a.targets.trial);
                 assert.strictEqual(a.targets.rejected.length, 5, 'each candidate named as not tried');
             });
+            // the G21 (0.3.7's photos): its settings list getters without an id, and BMW's generator refuses an app that asks
+            // to read one. 0.3.2 did; the trial refuses that as it should, and everything asked for now is taken
+            const SET = 'de.bmw.dass.settingsdriverassistancefunctions.SettingsDriverAssistanceFunctions';
+            db.interfaces[SET] = { fields: { settingSpeedLimitAssist: { getter: { reliable: true }, notifier: { id: 7 }, setter: {} }, settingDCC: { getter: { id: 0 }, notifier: { id: 8 }, setter: {} }, displayStatusSpeedLimitAssist: { notifier: { id: 9 } } } };
+            db.instanceIDs[SET] = { 1: 1 };
+            fs.writeFileSync(cat, JSON.stringify(db));
+            fs.writeFileSync(gen, 'const fs = require("fs"); const a = process.argv.slice(2), db = JSON.parse(fs.readFileSync(a[0], "utf8")), m = JSON.parse(fs.readFileSync(a[1], "utf8"));\n'
+                + 'Object.keys(m.proxies).filter((i) => db.interfaces[i]).forEach((i) => { const at = m.proxies[i].attributes || {}, f = (db.interfaces[i] || {}).fields || {}; Object.keys(at).forEach((k) => { const g = (f[k] || {}).getter;\n'
+                + ' if (/r/.test(at[k]) && !(g && (typeof g !== "object" || g.id))) { console.error("Error: IFConfigGenerator::generate() Failed due to Error: Requested read for " + k + " but no getter available"); process.exit(1); } }); });\n'
+                + 'fs.mkdirSync(a[3]); console.log("generated");\n');
+            const g21 = run({});
+            assert.deepStrictEqual(g21.targets.rejected, [], g21.targets.trial + ': ' + JSON.stringify(g21.targets.rejected));
+            assert.deepStrictEqual(g21.targets.map((t) => t.iface), [TSD, FAS, CCP, SET]);
+            assert.strictEqual(g21.signals[SET].displayStatusSpeedLimitAssist, 's');
+            assert.ok(Object.keys(g21.signals[SET]).every((k) => !/^setting/.test(k)));
+            assert.ok(/^tried on this unit: 9 runs/.test(g21.targets.trial), 'no run spent on what cannot be taken: ' + g21.targets.trial);
             // without the unit's interface list (a PC): nothing is touched
             const pc = cp.spawnSync('python3', [path.join(__dirname, '..', 'tools', 'build_app.py'), '--prepare', dir],
                 { encoding: 'utf8', env: Object.assign({}, process.env, { MTRACK_PROBE_CATALOG: path.join(dir, 'none.json') }) });

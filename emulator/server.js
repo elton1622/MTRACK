@@ -211,18 +211,30 @@ function ensureSdk() {
 function startApp() {
     ensureSdk();
     fs.mkdirSync(DATA, { recursive: true });
-    // a sample of a head unit's interface list, for Diagnostics > Car signals (names and types made up for the emulator)
+    // a sample of a head unit's interface list, for Diagnostics > Car signals: the list's own form (types by reference,
+    // a getter without an id for a setting), the names as the G21 has them, every type's content made up for the emulator
     const catalog = path.join(DATA, 'sample-interfaces.json');
+    const g = { id: 1 }, n = { id: 32769 }, dt = (x) => 'de.example.Types.' + x, field = (ref, rs) => Object.assign({ dataRef: ref }, rs.indexOf('r') >= 0 ? { getter: g } : {}, rs.indexOf('s') >= 0 ? { notifier: n } : {});
     fs.writeFileSync(catalog, JSON.stringify({ interfaces: {
-        'de.bmw.infotainment.vehicle.Vehicle2': { fields: { statusCarSpeed2: { getter: 1, notifier: 1 }, statusVehiclePartType: { getter: 1 } } },
-        'de.example.driverassistanceapplications.TrafficSignDisplayControl': { fields: {
-            displaySpeedLimit: { getter: { id: 1 }, notifier: { id: 32769 }, schema: { t: 'Struct', e: [{ n: 'speedLimit', t: 'UInt8' }, { n: 'unit', t: 'Enum', e: { KMH: 0, MPH: 1 } }, { n: 'state', t: 'Enum', e: { NO_SIGN: 0, VALID: 1, CONDITIONAL: 2 } }] } },
-            displayForesight: { getter: 1, notifier: 1, schema: { t: 'ArrayD', e: { t: 'Struct', e: [{ n: 'speedLimit', t: 'UInt8' }, { n: 'distance', t: 'UInt16' }] } } }, displayColor: { getter: 1, schema: { t: 'Bool' } } } },
-        'de.example.fasus.FASuS': { fields: { statusNextSpeedLimitRecognition: { getter: 1, notifier: 1 }, statusRoadSignConfigStatus: { getter: 1, notifier: 1 }, statusSLITextMessage: { getter: 1, notifier: 1 } } },
-        'de.example.navigation.adasng.CCP': { events: [{ name: 'effectiveSpeedLimit' }, { name: 'speedLimitUnit' }, { name: 'variableSpeedLimitSign' }] },
-        'de.example.driverassistance.CruiseControl': { fields: { statusLimiterActive: { notifier: 1 }, statusSetSpeed: { getter: 1, notifier: 1 }, statusDistance: { getter: 1 } } },
-    }, instanceIDs: { 'de.example.driverassistanceapplications.TrafficSignDisplayControl': { 1: 1 }, 'de.example.fasus.FASuS': { 1: 1 },
-        'de.example.navigation.adasng.CCP': { Main_Instance: 7 }, 'de.example.driverassistance.CruiseControl': { 1: 1 } } }));
+        'de.bmw.infotainment.vehicle.Vehicle2': { fields: { statusCarSpeed2: field(dt('Speed'), 'rs'), statusVehiclePartType: field('UInt8', 'r') } },
+        'de.example.settings.SettingsDriverAssistanceFunctions': { fields: { settingSpeedLimitAssist: { dataRef: dt('Activity'), getter: { id: 0 }, notifier: n, setter: {} }, displayStatusSpeedLimitAssist: field(dt('Country'), 's') } },
+        'de.example.driverassistanceapplications.TrafficSignDisplayControl': { fields: { displayForesight: field(dt('Foresight'), 's'), displaySpeedLimitAndNoPassingRestriction: field(dt('SpeedLimitAndNoPassing'), 's') } },
+        'de.example.fasus.FASuS': { fields: { statusNextSpeedLimitRecognition: field(dt('Next'), 'rs'), statusSLITextMessage: field('Utf8D', 'rs') } },
+        'de.example.dass.TrafficSignRecognition': { events: [{ name: 'TrafficSignRecognition', eventId: 32769, eventgroups: [1], outputs: [{ name: 'presentClassLimitSpeed', dataRef: 'UInt8', defaultValue: 255 }, { name: 'recognitionNoPassing', dataRef: 'UInt8', defaultValue: 15 }] }] },
+        'de.example.navigation.adasng.CCP': { events: [{ name: 'effectiveSpeedLimit', eventId: 32779, outputs: [{ name: 'speedLimit', dataRef: 'UInt32' }] }] },
+        'de.example.driverassistance.CruiseControl': { fields: { statusLimiterActive: field('Bool', 's'), statusSetSpeed: field('UInt16', 'rs') } },
+    }, datatypes: {
+        [dt('Speed')]: { type: 'struct', members: [{ name: 'speedVehicleCentreOfGravity', dataRef: 'UInt16' }] },
+        [dt('Activity')]: { type: 'struct', members: [{ name: 'activity', dataRef: dt('Country') }] },
+        [dt('Country')]: { type: 'enum', items: { SAMPLE_NOT_AVAILABLE: 0, SAMPLE_AVAILABLE: 1 } },
+        [dt('Foresight')]: { type: 'struct', members: [{ name: 'signs', dataRef: dt('SignList') }] },
+        [dt('SignList')]: { type: 'array', elementDataRef: dt('Next') },
+        [dt('Next')]: { type: 'struct', members: [{ name: 'limit', dataRef: 'UInt8', defaultValue: 255 }, { name: 'distance', dataRef: 'UInt16' }] },
+        [dt('SpeedLimitAndNoPassing')]: { type: 'struct', members: [{ name: 'sampleLimit', dataRef: dt('LimitValue') }, { name: 'sampleUnit', dataRef: dt('Unit') }, { name: 'sampleNoPassing', dataRef: dt('Country') }] },
+        [dt('LimitValue')]: { type: 'typedef', dataRef: 'UInt8' },
+        [dt('Unit')]: { type: 'enum', items: { SAMPLE_KMH: 0, SAMPLE_MPH: 1 } },
+    }, instanceIDs: { 'de.example.driverassistanceapplications.TrafficSignDisplayControl': { 1: 1 }, 'de.example.fasus.FASuS': { 1: 1 }, 'de.example.navigation.adasng.CCP': { Main_Instance: 7 },
+        'de.example.dass.TrafficSignRecognition': { 1: 1 }, 'de.example.driverassistance.CruiseControl': { 1: 1 }, 'de.example.settings.SettingsDriverAssistanceFunctions': { 1: 1 } } }));
     const env = Object.assign({}, process.env, { MTRACK_CR_SOCKET: CR_SOCK, MTRACK_EMU_FEED: FEED_SOCK, MTRACK_SOMEIP_CATALOG: catalog });
     if (NO_CENTRE) {
         const b = spawn('python3', [path.join(ROOT, 'kit', 'tools', 'build.py'), APP_ID], { cwd: ROOT });

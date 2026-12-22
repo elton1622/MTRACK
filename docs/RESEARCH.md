@@ -57,6 +57,25 @@ No source code was copied from cluster_themes, adam_mtrack, adam_shiftlights or 
 | Check Control | `checkcontrol.CheckControlMaster` · `basicList`; `KombiInterface_2` · `newCCMessage` | list of active messages; a new message | M Track |
 | Day / night | `vehicle.Vehicle` · `statusDayNightChangeOver` · `dayNightChangeOver` | `TAG` day, `NACHT` night | Shift Lights |
 
+### The recognized speed limit on the G21
+
+Names and access from the head unit's own interface list (`/etc/oap/someip/someip-interfaces.json`, 689 interfaces),
+photographed in Diagnostics → Car signals in December 2026. The members and value names are still to be read (0.3.8).
+
+| Interface · signal | Access | Note |
+|---|---|---|
+| `de.bmw.dass.driverassistanceapplications.TrafficSignDisplayControl` · `displaySpeedLimitAndNoPassingRestriction` | notified only | what BMW's display shows, by its name: the first candidate |
+| the same · `displayForesight`, `displayDriverAssistanceLongitudinal`, `displayColorLabel` | notified only | the next limit; the limiter and cruise control, perhaps LIM ASSIST; a label |
+| `de.bmw.dass.TrafficSignRecognition` · `TrafficSignRecognition` | event | `presentClassLimitSpeed`, `nextClassLimitSpeed` (UInt8, 255 none), `presentWithdrawalLimitSpeed` (3 none), `recognitionNoPassing` (15 none), ... |
+| `de.bmw.infotainment.navigation.externalize.adasng.CCP` · `effectiveSpeedLimit`, `speedLimitUnit`, `variableSpeedLimitSign` | events | the navigation's limit (`speedLimit`, UInt32), its unit |
+| `de.bmw.infotainment.fasus.FASuS` · `statusNextSpeedLimitRecognition`, `statusRoadSignConfigStatus`, `statusSLITextMessage` | read, notified | |
+| `de.bmw.environmentalmodel.SignRecognitionFrontCamera`, `...Legacy` | events | the camera's raw signs (`trafficSignType`, `trafficSignID`, ...) |
+
+The list's form (as the kit's `sigdoc.py` reads it): a field has a `dataRef` into `datatypes` (`struct` with `members`
+and `extends`, `enum` with `items`, `typedef`, `array` with `elementDataRef`), an event has `outputs`. A `getter`
+counts only with an `id`: the settings in `SettingsDriverAssistanceFunctions` list a getter BMW's generator
+does not accept ("Requested read for settingDCC but no getter available").
+
 ## The M cluster's layout
 
 The layout M Track follows (BMW's M cluster, "large bracket" view) was traced from public product photos of the

@@ -25,6 +25,8 @@ const WEAK_WORD = /(^|[a-z_])(Sign(?!al)|DCC|ACC)([A-Z_s]|$)|^sign(?!al)/;   // 
 const strongName = (n) => STRONG.test(n) || STRONG_ABBR.test(n);
 const MAX = 400;
 
+/** Whether a getter is there to use: the list also has getters without an id (or id 0), which BMW's generator refuses. */
+const usable = (x) => !!x && (typeof x !== 'object' || !!x.id);
 function namesOf(x) {
     if (!x) return [];
     if (Array.isArray(x)) return x.map((e) => (e && typeof e === 'object' ? e.name : e)).filter((n) => typeof n === 'string');
@@ -38,6 +40,7 @@ function find(file) {
     const have = db && db.interfaces;
     if (!have || typeof have !== 'object') { out.error = 'the interface list has another shape'; return out; }
     out.ok = true;
+    out.datatypes = db.datatypes && typeof db.datatypes === 'object' ? db.datatypes : {};
     const ids = db.instanceIDs && typeof db.instanceIDs === 'object' ? db.instanceIDs : {};
     Object.keys(have).sort().forEach((iface) => {
         out.interfaces++;
@@ -48,7 +51,7 @@ function find(file) {
                 if (!strong && !WEAK.test(name) && !WEAK_WORD.test(name)) return;
                 const all = unit[part[0]];
                 const f = all && !Array.isArray(all) ? all[name] : (all || []).filter((e) => e && e.name === name)[0] || null;
-                const access = f && typeof f === 'object' ? (f.getter ? 'r' : '') + (f.notifier || f.event ? 's' : '') + (f.setter ? 'w' : '') : '';
+                const access = f && typeof f === 'object' ? (usable(f.getter) ? 'r' : '') + (f.notifier || f.event ? 's' : '') + (f.setter ? 'w' : '') : '';
                 const instances = ids[iface] && typeof ids[iface] === 'object' ? Object.keys(ids[iface]) : [];
                 if (out.hits.length < MAX) out.hits.push({ iface, name, kind: part[1], access, strong, instances, def: f && typeof f === 'object' ? f : null });
             });
@@ -64,14 +67,15 @@ function lines(res) {
         (h.kind === 'field' ? (h.access ? '  (' + h.access + ')' : '') : '  [' + h.kind + ']'));
 }
 
-/** Text cut into lines of at most width characters, the later ones indented. */
+/** Text cut into lines of at most width characters, after a space where there is one near the end; the later ones indented. */
 function wrap(text, width, indent) {
     const out = [];
     let rest = String(text), first = true;
     while (rest.length) {
-        const room = width - (first ? 0 : indent.length);
-        out.push((first ? '' : indent) + rest.slice(0, room));
-        rest = rest.slice(room);
+        const room = width - (first ? 0 : indent.length), space = rest.length > room ? rest.lastIndexOf(' ', room) : -1;
+        const at = space > room * 0.6 ? space + 1 : room;
+        out.push((first ? '' : indent) + rest.slice(0, at).replace(/ $/, ''));
+        rest = rest.slice(at);
         first = false;
     }
     return out;
@@ -96,57 +100,103 @@ function grouped(res, width) {
  * arrays, maps and unions (the definitions' own form: { t: 'Struct', e: [{ n, t, ... }] }, { t: 'Enum', e: { NAME: 0 } },
  * { t: 'ArrayD', e }, { t: 'Map', k, v }, { t: 'UInt8' } ...). Anything in another form is given as it is, cut.
  */
-function typeText(s, depth) {
-    const d = depth || 0;
+function typeText(s, depth, maxNames) {
+    const d = depth || 0, max = maxNames || 48;
     if (s === null || s === undefined) return '?';
     if (typeof s !== 'object') return String(s);
     if (d > 7) return '...';
     const t = typeof s.t === 'string' ? s.t : '', e = s.e;
-    const named = (m) => (m && typeof m === 'object' ? (m.n || m.name || '?') + ': ' + typeText(m, d + 1) : String(m));
+    const named = (m) => memberText(m, d + 1, max);
     if (t === 'Struct' && Array.isArray(e)) return '{ ' + e.map(named).join(', ') + ' }';
     if (t === 'Union' && Array.isArray(e)) return 'one of { ' + e.map(named).join(' | ') + ' }';
     if (t === 'Enum' && e && typeof e === 'object') {
         const names = Object.keys(e);
-        return 'Enum{' + names.slice(0, 48).map((k) => k + '=' + e[k]).join(', ') + (names.length > 48 ? ', ... ' + names.length + ' in all' : '') + '}';
+        return 'Enum{' + names.slice(0, max).map((k) => k + '=' + e[k]).join(', ') + (names.length > max ? ', ... ' + names.length + ' in all' : '') + '}';
     }
-    if (/^Array/.test(t) && e && typeof e === 'object') return '[' + typeText(e, d + 1) + ']';
-    if (t === 'Map') return 'Map<' + typeText(s.k, d + 1) + ', ' + typeText(s.v, d + 1) + '>';
-    if (t && Object.keys(s).every((k) => k === 't' || k === 'n' || k === 'name')) return t;
+    if (/^Array/.test(t) && e && typeof e === 'object') return '[' + typeText(e, d + 1, max) + ']';
+    if (t === 'Map') return 'Map<' + typeText(s.k, d + 1, max) + ', ' + typeText(s.v, d + 1, max) + '>';
+    if (t && Object.keys(s).every((k) => k === 't' || k === 'n' || k === 'name' || k === 'none')) return t;
     let raw;
-    try { raw = JSON.stringify(s); } catch (x) { raw = String(s); }
-    return raw.length > 400 ? raw.slice(0, 400) + ' ...' : raw;
+    try { raw = JSON.stringify(s.raw || s); } catch (x) { raw = String(s); }
+    return (s.raw ? t + ' ' : '') + (raw.length > 400 ? raw.slice(0, 400) + ' ...' : raw);
 }
-/** The type in a member's definition: its schema where it has one, else the definition less its ids. */
-function schemaOf(def) {
+/** A struct's member: its name and type, and what it reads while it says nothing (the list's default). */
+function memberText(m, depth, max) {
+    if (!m || typeof m !== 'object') return String(m);
+    return (m.n || m.name || '?') + ': ' + typeText(m, depth, max) + (m.none !== undefined ? ' (none: ' + (typeof m.none === 'object' ? JSON.stringify(m.none) : m.none) + ')' : '');
+}
+/**
+ * A type of the head unit's interface list in the same form (the kit's sigdoc.py reads the list so): `ref` names a
+ * basic type or an entry of the list's `datatypes`, { type: 'struct', members: [{ name, dataRef }], extends },
+ * { type: 'enum', items: { NAME: 0 } }, { type: 'typedef', dataRef | baseType }, { type: 'array', elementDataRef }.
+ */
+function listType(ref, datatypes, above) {
+    const d = datatypes && typeof ref === 'string' && Object.prototype.hasOwnProperty.call(datatypes, ref) ? datatypes[ref] : null;
+    const last = String(ref).split('.').pop(), up = above || [];
+    if (!d || typeof d !== 'object') return { t: last };
+    if (up.indexOf(ref) >= 0 || up.length > 9) return { t: last + ' ...' };      // a type that holds itself
+    const next = up.concat([ref]), sub = (r) => listType(r, datatypes, next);
+    if (d.type === 'struct' || d.type === 'union') {
+        let members = [], x = d;
+        for (let n = 0; x && n < 10; n++) { members = (x.members || []).concat(members); x = x.extends ? datatypes[x.extends] : null; }
+        return { t: d.type === 'union' ? 'Union' : 'Struct', e: members.map((m) => outputType(m, datatypes, next)) };
+    }
+    if (d.type === 'enum' && d.items && typeof d.items === 'object') return { t: 'Enum', e: d.items };
+    if (d.type === 'typedef') return sub(d.dataRef !== undefined ? d.dataRef : d.baseType);
+    if (d.type === 'array') return { t: 'ArrayD', e: sub(d.elementDataRef) };
+    if (d.type === 'map') return { t: 'Map', k: sub(d.keyDataRef), v: sub(d.valueDataRef) };
+    return { t: last, raw: d };
+}
+/** A struct's member, or one of an event's outputs: its name, its type, and the value it has while there is none. */
+function outputType(m, datatypes, above) {
+    const o = Object.assign({ n: m && m.name }, listType(m && m.dataRef, datatypes, above));
+    if (m && m.defaultValue !== undefined) o.none = m.defaultValue;
+    return o;
+}
+/**
+ * The type in a member's definition: its schema (the app's own interface config), its reference or an event's
+ * outputs (the head unit's list), else the definition less its ids.
+ */
+function schemaOf(def, datatypes) {
     if (!def || typeof def !== 'object') return null;
     if (def.schema && typeof def.schema === 'object') return def.schema;
     if (typeof def.t === 'string') return def;
+    if (typeof def.dataRef === 'string') return listType(def.dataRef, datatypes);
+    if (Array.isArray(def.outputs)) return { t: 'Struct', e: def.outputs.map((m) => outputType(m, datatypes)) };
     const rest = {};
     Object.keys(def).forEach((k) => { if (!/^(getter|setter|notifier|event|id|groups|name)$/.test(k)) rest[k] = def[k]; });
     return Object.keys(rest).length ? rest : null;
 }
+// The signals most likely to say what BMW's display shows, first; what only shares a word (settings, map data, charging).
+const RANK = ['displaySpeedLimitAndNoPassingRestriction', 'TrafficSignDisplayControl', 'FASuS', 'CCP', 'TrafficSignRecognition', 'SignRecognitionFrontCamera', 'SignRecognitionFrontCameraLegacy'];
+const ASIDE = /^setting|NavGraph|Ncap|Tpeg|resourceHandle|Gantry|Charging|SmartAccess|signboard/i;
+const rankOf = (iface, name) => { const k = RANK.indexOf(name), i = RANK.indexOf(iface.split('.').pop()); return k >= 0 ? k : i >= 0 ? i : RANK.length; };
 /**
- * How the car says each related signal: every hit's type (the names of its members and of its enums' values), by
- * interface, the outright names first. From the head unit's interface list; where that gives no type, from the app's
- * own interface config (`loadConfig`, the kit's: only for signals this build reads). A photo of it tells how a speed
- * limit is given, without a drive.
+ * How the car says each related signal: every hit's type (the names of its members and of its enums' values), the
+ * likeliest first, a struct's members a line each. From the app's own interface config where this build reads the
+ * signal (`loadConfig`, the kit's), else from the head unit's interface list. A photo of it tells how a speed limit
+ * is given, without a drive.
  */
 function types(res, width, loadConfig) {
-    const by = {}, order = [], out = [];
-    res.hits.forEach((h) => { if (h.kind !== 'method') { if (!by[h.iface]) { by[h.iface] = []; order.push(h.iface); } by[h.iface].push(h); } });
-    order.forEach((iface) => {
-        let own;
-        const ownSchema = (h) => {
-            if (own === undefined) { own = null; try { if (loadConfig) own = loadConfig(iface); } catch (e) { own = null; } }
-            const part = own && own[h.kind === 'event' ? 'events' : 'fields'];
-            return part && part[h.name] && typeof part[h.name] === 'object' ? schemaOf(part[h.name]) : null;
-        };
-        out.push((by[iface].some((h) => h.strong) ? '> ' : '  ') + iface);
-        by[iface].forEach((h) => {
-            const sch = schemaOf(h.def) || ownSchema(h);
-            const head = '    ' + h.name + (h.kind === 'field' ? (h.access ? ' (' + h.access + ')' : '') : ' [event]') + ': ';
-            wrap(head + (sch ? typeText(sch) : '(no type in the list)'), width, '        ').slice(0, 8).forEach((l) => out.push(l));
-        });
+    const out = [], own = {};
+    const ownSchema = (h) => {
+        if (own[h.iface] === undefined) { own[h.iface] = null; try { if (loadConfig) own[h.iface] = loadConfig(h.iface); } catch (e) { /* not read by this build */ } }
+        const part = own[h.iface] && own[h.iface][h.kind === 'event' ? 'events' : 'fields'];
+        return part && part[h.name] && typeof part[h.name] === 'object' ? schemaOf(part[h.name], res.datatypes) : null;
+    };
+    const hits = res.hits.filter((h) => h.kind !== 'method' && !ASIDE.test(h.name)).map((h, i) => ({ h, i, r: rankOf(h.iface, h.name) }));
+    hits.sort((a, b) => a.r - b.r || a.i - b.i);
+    let iface = null;
+    hits.forEach((x) => {
+        const h = x.h, key = x.r <= 1;                       // BMW's own display of the sign: every name of its values
+        if (h.iface !== iface) { iface = h.iface; out.push((h.strong ? '> ' : '  ') + iface); }
+        const sch = ownSchema(h) || schemaOf(h.def, res.datatypes), max = key ? 400 : 24;
+        const head = '    ' + h.name + (h.kind === 'field' ? (h.access ? ' (' + h.access + ')' : '') : ' [event]') + ': ';
+        const put = (text, indent) => wrap(text, width, indent).slice(0, key ? 30 : 6).forEach((l) => out.push(l));
+        if (!sch) { out.push(head + '(no type in the list)'); return; }
+        if (sch.t !== 'Struct' || !Array.isArray(sch.e) || !sch.e.length) { put(head + typeText(sch, 0, max), '        '); return; }
+        out.push(head.slice(0, -1));
+        sch.e.forEach((m) => put('        ' + memberText(m, 1, max), '            '));
     });
     return out;
 }
@@ -181,8 +231,8 @@ function displayField(signals, targets) {
         schema = schemaOf(cfg.fields[name]);
     } catch (e) { /* the head unit's catalog may have the definition instead */ }
     if (!schema) {
-        const h = find().hits.find((x) => x.iface === t.iface && x.name === name && x.kind === 'field');
-        schema = h && schemaOf(h.def);
+        const res = find(), h = res.hits.find((x) => x.iface === t.iface && x.name === name && x.kind === 'field');
+        schema = h && schemaOf(h.def, res.datatypes);
     }
     const decode = signDecoder(schema);
     // Without a getter a limit that holds still cannot be read again: it would be two seconds old at once, and the
@@ -243,7 +293,7 @@ class Live {
     }
     _settle() { this.rows.forEach((r) => { if (r.pending) { r.pending = false; this._note(r, r.value); } }); }
     _note(r, v) {
-        const text = show(v).slice(0, 240);
+        const text = show(v).slice(0, 700);
         if (text === r.last) return;
         r.last = text;
         const sp = this.speed();
@@ -351,12 +401,16 @@ class Live {
         if (this.saveTimer) { clearTimeout(this.saveTimer); this.saveTimer = null; }
         this.save();
     }
-    /** One signal a line (two where its value is long): interface.member, how many came, the newest value. */
+    /** The rows as the lists show them: the likeliest signals first (RANK). */
+    _ranked() {
+        return this.rows.map((r, i) => ({ r, i, k: rankOf(r.iface, r.name) })).sort((a, b) => a.k - b.k || a.i - b.i).map((x) => x.r);
+    }
+    /** One signal a line (more where its value is long): interface.member, how many came, the newest value. */
     lines(width) {
         const out = [];
-        this.rows.forEach((r) => {
+        this._ranked().forEach((r) => {
             const head = r.iface.split('.').slice(-1)[0] + '.' + r.name + (r.kind === 'event' ? ' [event]' : '') + '  x' + r.n + '  ';
-            wrap(head + (r.error ? '(' + r.error + ')' : show(r.value)), width, '      ').slice(0, 3).forEach((l) => out.push(l));
+            wrap(head + (r.error ? '(' + r.error + ')' : show(r.value)), width, '      ').slice(0, r.name === RANK[0] ? 8 : 3).forEach((l) => out.push(l));
         });
         return out;
     }
@@ -364,11 +418,11 @@ class Live {
     history(width) {
         this._settle();
         const out = [];
-        this.rows.forEach((r) => {
+        this._ranked().forEach((r) => {
             if (!r.hist.length) return;
             out.push('> ' + r.iface.split('.').slice(-1)[0] + '.' + r.name + (r.kind === 'event' ? ' [event]' : ''));
             r.hist.forEach((h) => {
-                wrap('  ' + h.at + '  ' + (h.sp === null ? '  -' : (h.sp < 10 ? '  ' : h.sp < 100 ? ' ' : '') + h.sp) + ' km/h  ' + h.text, width, '                      ').slice(0, 2).forEach((l) => out.push(l));
+                wrap('  ' + h.at + '  ' + (h.sp === null ? '  -' : (h.sp < 10 ? '  ' : h.sp < 100 ? ' ' : '') + h.sp) + ' km/h  ' + h.text, width, '                      ').slice(0, r.name === RANK[0] ? 6 : 2).forEach((l) => out.push(l));
             });
         });
         return out;

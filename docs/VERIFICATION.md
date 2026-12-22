@@ -1,7 +1,7 @@
 # What is verified, and the parked car test
 
 M Track 0.1.0 and 0.1.2 ran on the car: the centre screen worked, the cluster did not show (the causes, fixed in 0.1.1 and
-0.1.3, are in CHANGELOG.md). 0.1.3 and 0.1.4 show on the G21 (December 20). 0.3.0 and 0.3.1 ran on the G21 (December 20 and 21). 0.3.2 did not install on the G21 (December 21): BMW's app manager refused the speed-limit signals its build added, and the Store kept 0.3.1. **0.3.3 (each signal tried against BMW's interface generator at build; an open door and Check Control messages in a message bar) 0.3.4 (that bar and M Track's own speed-limit sign as BMW's M cluster has them; the car's speed-limit signals recorded) 0.3.5 (BMW's own door picture through windows; the signals' types listed), 0.3.6 (the door notice; the sign from the car's own limit) and 0.3.7 (fixes) have not run on a car yet.** Everything below marked *emulator* was tested on a computer with the
+0.1.3, are in CHANGELOG.md). 0.1.3 and 0.1.4 show on the G21 (December 20). 0.3.0 and 0.3.1 ran on the G21 (December 20 and 21). 0.3.2 did not install on the G21 (December 21): BMW's app manager refused the speed-limit signals its build added, and the Store kept 0.3.1. **0.3.3 (each signal tried against BMW's interface generator at build; an open door and Check Control messages in a message bar) 0.3.4 (that bar and M Track's own speed-limit sign as BMW's M cluster has them; the car's speed-limit signals recorded) 0.3.5 (BMW's own door picture through windows; the signals' types listed), 0.3.6 (the door notice; the sign from the car's own limit) and 0.3.7 (fixes) were not tried one by one.** 0.3.7 installed on the G21 and shows (December 22): the build's trial ran there and took the door switches, the messages' names and 23 speed-limit signals. **The door picture, the messages and 0.3.8 (the signals' types resolved) are still to be seen on the car.** Everything below marked *emulator* was tested on a computer with the
 app built exactly as the Store builds it, running on Node 8.16.2 (the head unit's version) in the MGU App Kit's
 stub head unit, against a stand-in for cluster-render and simulated signals. Everything marked *car* still needs
 the parked test below.
@@ -75,17 +75,18 @@ the cluster with a phone. Write down what Diagnostics says at each step.
 Only after all of this works parked, try a short drive in SPORT on an empty road, with a passenger watching
 the cluster. Never change settings while driving.
 
-## After installing 0.3.3 to 0.3.7
+## After installing 0.3.8
 
-- **Diagnostics → Car signals**, first page: photograph the green `Build:` and `Added:` lines and every amber
-  `left out:` line. They say whether BMW's interface generator could be run on this head unit and what it refused.
+- **Diagnostics → Car signals**: photograph the green `Build:` and `Added:` lines at the top, and any amber `left out:`
+  line after the list. They say whether BMW's interface generator could be run on this head unit and what it refused.
 - **A door, parked** (M Track showing, engine running or ignition on, in P): open the driver's door. BMW's own door
   picture (the car with the red door, the bar "Door open.") should show in the middle of M Track, whole, with M
   Track's speed small above it; Diagnostics' `doors` row reads `FL`. Photograph the cluster: is the car or the bar
   cut anywhere, does anything else of BMW's show at the windows' edges? Try a rear door. If nothing shows, photograph
   Diagnostics (the `doors` row and the Car signals page).
-- **The speed limit's type (0.3.5), parked:** *Diagnostics → Car signals → Types*, and photograph the first pages
-  (the lines marked `>` first). They say how the car gives a limit; no drive is needed.
+- **The speed limit's type (0.3.8), parked:** *Diagnostics → Car signals → Types*, and photograph the first page:
+  the members of `displaySpeedLimitAndNoPassingRestriction`. Then *Live values*, first page, with the limit BMW's
+  display shows at that moment. The two say how the car gives a limit; no drive is needed.
 - **The speed limit (0.3.4).** Drive as usual past a few speed-limit signs. Afterwards, parked: *Diagnostics → Car
   signals → History*, and photograph every page. Each line is a change of one of the car's signals, with the time and
   the car's speed. If you remember which limits BMW's display showed, say so with the photo.
