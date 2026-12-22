@@ -75,7 +75,7 @@ the cluster with a phone. Write down what Diagnostics says at each step.
 Only after all of this works parked, try a short drive in SPORT on an empty road, with a passenger watching
 the cluster. Never change settings while driving.
 
-## After installing 0.4.0
+## After installing 0.4.1
 
 - **Diagnostics → Car signals**: photograph the green `Build:` and `Added:` lines at the top, and any amber `left out:`
   line after the list. They say whether BMW's interface generator could be run on this head unit and what it refused.

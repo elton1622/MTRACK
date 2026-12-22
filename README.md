@@ -43,8 +43,8 @@ from photos of the real cluster ([docs/DESIGN.md](docs/DESIGN.md)) and redrawn b
 ![M Track's own speed-limit sign, under the tyre block](screenshots/30-speed-limit.png)
 
 With **Appearance → Speed limit sign** on, supported km/h signs appear on the lower edge of the left panel, centred
-under the tyre pressures. The screenshot uses a simulated 40 km/h signal, in the G21's own format. BMW's original sign
-stays in its own position for anything but a plain limit, and until the car sends one. Whether the G21 sends it to the
+under the tyre pressures. The screenshots use a simulated signal, in the G21's own format. BMW's original sign stays
+[in its own position](screenshots/31-speed-limit-bmw.png) for anything but a plain limit, and until the car sends one. Whether the G21 sends it to the
 head unit at all is still to be seen: **Diagnostics → Car signals → History**, after a drive, says so.
 
 ### Door notice

@@ -446,7 +446,7 @@ module.exports = {
         r.eng.stopDemo();
         assert.strictEqual(r.eng.previewModel().view.uniforms.bg.u_msg[3], 0);
     },
-    async 'the car\'s speed-limit signals are read in the background, after the theme; a start that died subscribing them leaves them alone'() {
+    async 'the car\'s speed-limit signals are read in the background, after the theme; a start that crashed subscribing them leaves them alone, one cut off is tried again once'() {
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mt-pr-'));
         const mark = path.join(dir, C.FILES.probeMark);
         const handlers = {};
@@ -478,8 +478,9 @@ module.exports = {
             a.stop();
             const kept = JSON.parse(fs.readFileSync(path.join(dir, C.FILES.history), 'utf8'));
             assert.deepStrictEqual(Object.keys(kept.rows).sort(), ['de.x.TrafficSignDisplayControl.displaySpeedLimit', 'de.x.TrafficSignDisplayControl.signChanged']);
-            // a start that finds the mark (the last one ended while subscribing): left alone until the list is opened
-            fs.writeFileSync(mark, '1');
+            // a start that finds the mark of a crash (the last one ended on an error while subscribing): left alone until
+            // the list is opened
+            fs.writeFileSync(mark, 'error');
             const b = make();
             b.start();
             await sleep(80);
@@ -491,15 +492,31 @@ module.exports = {
             const c = make();
             c.start();
             c.startProbe(); c.stop(true);
-            assert.ok(fs.existsSync(mark), 'ended on an error while subscribing: the mark stays');
+            assert.strictEqual(fs.readFileSync(mark, 'utf8'), 'error', 'ended on an error while subscribing: the mark stays, and says so');
             fs.unlinkSync(mark);
+            // cut off while subscribing, with no word (the head unit switched off): one start's rest, then again; cut off
+            // twice in a row: left alone until the list is opened
+            const cutOff = (e) => { clearTimeout(e.probeTimer); e.probeTimer = null; e.probeMarked = false; e.stop(); };   // (as a process killed: nothing tidied)
+            const start = async (settles) => { const e = make(); e.start(); await sleep(settles ? 90 : 45); return e; };
+            C.TIMING.probeSettleMs = 60;
+            let e = await start(); assert.strictEqual(e.probe.running, true); cutOff(e);
+            assert.ok(fs.existsSync(mark));
+            e = await start(); assert.strictEqual(e.probe.running, false); assert.ok(/The next start reads them again/.test(e.probeOff)); cutOff(e);
+            e = await start(true); assert.strictEqual(e.probe.running, true, 'the start after reads them again'); await sleep(60);
+            assert.ok(!fs.existsSync(mark), 'and went on running: all forgotten'); e.stop();
+            fs.writeFileSync(mark, '1797919217557');              // the mark as it was before 0.4.1
+            e = await start(); assert.strictEqual(e.probe.running, false); cutOff(e);
+            e = await start(); assert.strictEqual(e.probe.running, true); cutOff(e);
+            for (let k = 0; k < 3; k++) { e = await start(); assert.strictEqual(e.probe.running, false, 'cut off twice: start ' + k); assert.ok(!/next start/.test(e.probeOff)); cutOff(e); }
+            fs.unlinkSync(mark);
+            C.TIMING.probeSettleMs = 30;
             const d = make();
             d.start();
             d.startProbe();
             assert.ok(fs.existsSync(mark));
             d.stop();
             assert.ok(!fs.existsSync(mark), 'ended in good order while subscribing (the car switched off): no mark');
-            fs.writeFileSync(mark, '1');
+            fs.writeFileSync(mark, 'cut 2');
             b.start();
             b.startProbe();                                   // Diagnostics > Car signals opened
             assert.strictEqual(b.probe.running, true);

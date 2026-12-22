@@ -129,6 +129,7 @@ class Engine extends EventEmitter {
         if (this.probe) this.probe.stop();
         // ended in good order while the speed-limit signals were being subscribed: nothing went wrong with them
         if (!crashed) this._probeUnmark();
+        else if (this.probeMarked) this._probeWrite('error');
         if (this.out) this.out.stop();
         this.out = null;
     }
@@ -137,8 +138,11 @@ class Engine extends EventEmitter {
     /**
      * The signals the build added on this head unit are read in the background, a while after the start, and their
      * changes recorded (mt_probe.Live). M Track's own speed-limit sign is read from two of them (mt_sign.js).
-     * A mark is left in the data folder while subscribing. A start that finds the mark (the app hung or crashed
-     * while subscribing them; ending in good order takes it away) leaves them alone until Car signals is opened by hand.
+     * A mark is left in the data folder while subscribing. What a start that finds one does:
+     *   'error'      the app crashed while subscribing: the signals are left alone until Car signals is opened
+     *   'cut 1'      the app was cut off (the head unit switched off, most likely; or it hung): left alone this time
+     *   'rested 1'   that start has been: they are subscribed again
+     *   'cut 2'      cut off again: left alone until Car signals is opened
      */
     _probeSetup() {
         const targets = this.probeTargets || Targets;
@@ -146,13 +150,20 @@ class Engine extends EventEmitter {
         this.probeMark = path.join(this.dataDir, C.FILES.probeMark);
         this.probeOff = '';
         this.probeMarked = false;
+        this.probeCuts = 0;
         if (!targets.length || !this.source || typeof this.source.watch !== 'function') return;
-        let marked = false;
-        try { marked = fs.existsSync(this.probeMark); } catch (e) { marked = true; }
-        if (marked) {
-            this.probeOff = 'Not read since the start: the app ended last time while these were being subscribed. Opening this list reads them.';
-            this.log.warn('car signals: not subscribed at this start (the last start ended while subscribing them)');
-            return;
+        let mark = '';
+        try { mark = fs.readFileSync(this.probeMark, 'utf8').trim(); } catch (e) { mark = e && e.code === 'ENOENT' ? '' : 'error'; }
+        if (mark) {
+            const m = /^(cut|rested) (\d+)$/.exec(mark) || (/^\d+$/.test(mark) ? [mark, 'cut', '1'] : null);     // (a number: before 0.4.1)
+            this.probeCuts = m ? Number(m[2]) : 2;
+            const again = this.probeCuts < 2;
+            if (!again || m[1] === 'cut') {
+                this.probeOff = 'Not read since the start: the app ended last time while these were being subscribed. ' + (again ? 'The next start reads them again; opening' : 'Opening') + ' this list reads them.';
+                this.log.warn('car signals: not subscribed at this start (the last one ended while subscribing them: ' + mark + ')');
+                if (again) this._probeWrite('rested ' + this.probeCuts);
+                return;
+            }
         }
         this.probeTimer = setTimeout(this.guard.guard('car signals', () => { this.probeTimer = null; this.startProbe(); }), T.probeDelayMs);
         if (this.probeTimer.unref) this.probeTimer.unref();
@@ -162,7 +173,7 @@ class Engine extends EventEmitter {
         if (!this.probe || this.probe.running || this.stopped || !this.probe.targets.length) return;
         if (this.probeTimer) { clearTimeout(this.probeTimer); this.probeTimer = null; }
         this.probeMarked = true;
-        try { fs.writeFileSync(this.probeMark, String(this.now())); } catch (e) { /* no mark: read anyway */ }
+        this._probeWrite('cut ' + (this.probeCuts + 1));
         this.probeOff = '';
         const done = () => {
             if (this.stopped) return;
@@ -172,9 +183,11 @@ class Engine extends EventEmitter {
         this.probe.start().then(done, (e) => { this.log.warn('car signals: ' + e); done(); });
     }
     /** Takes away the mark this start left (never one it found). */
+    _probeWrite(text) { try { fs.writeFileSync(this.probeMark, text); } catch (e) { /* no mark: read anyway */ } }
     _probeUnmark() {
         if (!this.probeMarked) return;
         this.probeMarked = false;
+        this.probeCuts = 0;
         try { fs.unlinkSync(this.probeMark); } catch (e) { /* gone */ }
     }
 

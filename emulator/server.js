@@ -98,6 +98,7 @@ const feedServer = net.createServer((s) => {
     s.on('error', () => {});
     s.on('close', () => feedClients.delete(s));
     lastFast = {}; lastDoor = undefined;          // a new app hears speed, rpm and the doors at once
+    if (Car.limit) speedLimit(Car.limit, Car.limitMore);      // ... and the recognized limit, sent only when it changes
     sendSlow();
 });
 try { fs.unlinkSync(FEED_SOCK); } catch (e) { /* none */ }
@@ -173,7 +174,7 @@ function doors() {
 // the recognized limit as the G21's interface list has it (displaySpeedLimit as a class: x 5 km/h), only when it changes;
 // 0: no provider for it, as a car without that signal. more: members to send otherwise (a supplementary sign, a warning)
 function speedLimit(kmh, more) {
-    Car.limit = kmh || 0;
+    Car.limit = kmh || 0; Car.limitMore = more;
     if (!Car.limit) { feedClients.forEach((s) => { try { s.write(JSON.stringify({ iface: IF.SIGN, available: false }) + '\n'); } catch (e) { /* gone */ } }); return; }
     feed(IF.SIGN, 'displaySpeedLimitAndNoPassingRestriction', Object.assign({ invalidFlag: 0, displaySymbolStyle: 'ECE', displayNoPassingRestriction: 'KEIN_UEBERHOLVERBOT_ERKANNT',
         displayRemainingDistanceNoPassingRestriction: 0, displaySpeedLimitSupplemental: 'KEIN_ZUSATZZEICHEN', displaySpeedLimitUnit: 'KM_H', displaySpeedLimit: Car.limit / 5,

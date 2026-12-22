@@ -32,7 +32,7 @@ const reset = [{ action: 'fault', value: 'stock', on: false }, { action: 'fault'
     app({ do: 'set', key: 'bcMode', value: 'mtrack' }), app({ do: 'set', key: 'enabled', value: true }), app({ do: 'set', key: 'shiftFlash', value: true }),
     { action: 'tyreLow', value: false }, app({ do: 'set', key: 'leftBlock', value: 'tyres' }),
     { action: 'noSign', value: false }, app({ do: 'set', key: 'carLim', value: false }), { action: 'door', value: false },
-    app({ do: 'set', key: 'doorView', value: 'window' }), { action: 'limit', value: 0 }];
+    app({ do: 'set', key: 'doorView', value: 'window' }), { action: 'limit', value: 90 }];
 
 // Return to the drive overview even if the previous scenario advanced the BC page.
 const otherPages = ['trip', 'range', 'dist', 'temps'];
@@ -40,7 +40,7 @@ const otherPages = ['trip', 'range', 'dist', 'temps'];
 
 /* name, steps, expect ({ showing, reason }), file, note */
 const SCENARIOS = [
-    ['sport-pull', [{ action: 'at', value: 26.3 }, wait(2200)], { showing: true }, '01-sport-pull.png', 'SPORT, 3rd gear pull at ~3,900 rpm: the red pointers on both brackets with their fading trail, shift lights filling'],
+    ['sport-pull', [{ action: 'at', value: 26.3 }, wait(2200)], { showing: true, limit: 90 }, '01-sport-pull.png', 'SPORT, 3rd gear pull at ~3,900 rpm: the red pointers on both brackets with their fading trail, shift lights filling'],
     ['sport-shift-point', [app({ do: 'set', key: 'shiftFlash', value: false }), { action: 'manual', value: { rpm: 4450, speed: 87, gear: 3, stage: 'D', oil: 98, coolant: 90, fuelL: 38, range: 643 } }, { action: 'scenario', value: 'manual' }, wait(2600)], { showing: true }, '02-shift-point.png', 'At the 4,400 rpm diesel shift point: every shift light and the gear red (flash off for a still picture; normally 4 Hz, app-switched)'],
     ['cruise', [{ action: 'at', value: 20 }, wait(1800)], { showing: true }, '03-cruise.png', 'Cruising at 55 km/h in D6, 1,280 rpm'],
     ['parked-idle', [{ action: 'scenario', value: 'parked' }, wait(2200)], { showing: true }, '04-parked-idle.png', 'Parked, engine idling in P'],
@@ -48,11 +48,11 @@ const SCENARIOS = [
     ['d-standstill', [{ action: 'manual', value: { rpm: 780, speed: 0, gear: 0, stage: 'D', oil: 45, coolant: 60, fuelL: 25, range: 348 } }, { action: 'scenario', value: 'manual' }, { action: 'mode', value: 2 }, wait(2400)], { showing: true }, '22-d-standstill.png', 'In D at a standstill (Auto Hold): D, though the engaged gear (DataPowerTrain2) reads N'],
     ['tyre-low', [{ action: 'tyreLow', value: true }, { action: 'at', value: 26.3 }, wait(11000)], { showing: true }, '20-tyre-low.png', 'Front right tyre 0.6 bar under the car\'s own target pressure: amber within the 10 s tyre read (BMW\'s TPMS telltale stays the authority)'],
     ['left-engine-block', [app({ do: 'set', key: 'leftBlock', value: 'engine' }), { action: 'at', value: 26.3 }, wait(2200)], { showing: true }, '21-left-engine-block.png', 'Left block set to two readouts (oil and coolant temperature) instead of the tyres'],
-    ['sport-individual', [{ action: 'mode', value: 3 }, { action: 'at', value: 26.3 }, wait(2400)], { showing: true }, '23-sport-individual.png', 'SPORT INDIVIDUAL: the overview\'s long first line drawn smaller, inside the wing; BMW\'s speed-limit sign through its round window beside the left bracket'],
+    ['sport-individual', [{ action: 'mode', value: 3 }, { action: 'at', value: 26.3 }, wait(2400)], { showing: true }, '23-sport-individual.png', 'SPORT INDIVIDUAL: the overview\'s long first line drawn smaller, inside the wing'],
     ['speed-limit', [{ action: 'limit', value: 40 }, { action: 'at', value: 26.3 }, wait(2200)], { showing: true, limit: 40 }, '30-speed-limit.png', 'The car sends its recognized limit (the G21\'s displaySpeedLimitAndNoPassingRestriction): M Track\'s own sign on the left wing\'s bottom edge, BMW\'s window closed'],
-    ['speed-limit-rain', [{ action: 'limit', value: 90, more: { displaySpeedLimitSupplemental: 'REGEN' } }, { action: 'at', value: 26.3 }, wait(2200)], { showing: true, limit: 0 }, null, 'A limit with a supplementary sign (rain): BMW\'s own sign shows through its window'],
+    ['speed-limit-rain', [{ action: 'limit', value: 90, more: { displaySpeedLimitSupplemental: 'REGEN' } }, { action: 'at', value: 26.3 }, wait(2200)], { showing: true, limit: 0 }, '31-speed-limit-bmw.png', 'A limit with a supplementary sign (rain), or a car that sends none: BMW\'s own sign shows through its round window beside the left bracket'],
     ['speed-limit-gone', [{ action: 'limit', value: 90 }, wait(1200), { action: 'limit', value: 0 }, wait(1200)], { showing: true, limit: 0 }, null, 'The signal\'s provider goes away: BMW\'s own sign'],
-    ['no-sign', [{ action: 'noSign', value: true }, { action: 'at', value: 26.3 }, wait(2200)], { showing: true }, '24-no-sign.png', 'BMW recognizes no speed limit: the sign\'s window shows a short stroke of BMW\'s bottom line'],
+    ['no-sign', [{ action: 'noSign', value: true }, { action: 'limit', value: 0 }, { action: 'at', value: 26.3 }, wait(2200)], { showing: true }, '24-no-sign.png', 'BMW recognizes no speed limit: the sign\'s window shows a short stroke of BMW\'s bottom line'],
     ['lim-assist', [app({ do: 'set', key: 'carLim', value: true }), { action: 'at', value: 26.3 }, wait(2400)], { showing: true }, '25-lim-assist.png', 'Setting "BMW\'s LIM ASSIST" on: its window in the tyre block (BMW\'s dial face shows grey around the symbol), the block\'s car and cross gone'],
     ['door-open', [{ action: 'scenario', value: 'parked' }, wait(1200), { action: 'door', value: true }, wait(2000)], { showing: true }, '26-door-open.png', 'Parked, the driver\'s door open: BMW\'s own door picture (here a stand-in: the car with its red door, the bar "Door open.") shows through M Track\'s middle; M Track\'s gear and speed make room, the speed small above'],
     ['door-open-notice', [app({ do: 'set', key: 'doorView', value: 'notice' }), { action: 'scenario', value: 'parked' }, wait(1200), { action: 'door', value: true }, wait(2000)], { showing: true }, '29-door-notice.png', 'BMW car + M Track notice, with the front left door open. The car is the emulator stand-in.'],
@@ -127,11 +127,15 @@ async function main() {
     if (!words.length || words.indexOf('carview') >= 0) {
         for (const r of reset) await post(r);
         await post({ action: 'at', value: 26.3 });
+        // (a Check Control message in the scenario before holds M Track back for 15 s)
+        const back = await page.waitForFunction(() => window.__emu.app && window.__emu.app.showing, null, { timeout: 20000 }).then(() => true, () => false);
         await sleep(3000);
         await page.goto('http://localhost:' + PORT + '/?only=1&car=1');
         await sleep(2500);
         await page.screenshot({ path: path.join(OUT, '00-car-view.png') });
-        report.unshift({ name: 'car-view', ok: true, file: '00-car-view.png', note: 'What the driver sees: the binnacle hood hides the top corners (X3 G01 measurement)', app: '', reason: '', panel: '' });
+        const shown = back && await page.evaluate(() => !!(window.__emu.app && window.__emu.app.showing));
+        if (!shown) fails.push('car-view: M Track is not showing');
+        report.unshift({ name: 'car-view', ok: shown, file: '00-car-view.png', note: 'What the driver sees: the binnacle hood hides the top corners (X3 G01 measurement)', app: '', reason: '', panel: '' });
     }
     const md = ['# Emulator scenarios', '', 'Generated by `node emulator/shots.js` (cluster only, the app built with the kit and run in its stub head unit, ' +
         (nodeArg ? 'on ' + path.basename(path.dirname(path.dirname(nodeArg))) : 'on Node ' + process.version) + '). Panel at its native 1920 x 720.', '',

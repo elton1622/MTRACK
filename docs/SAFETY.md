@@ -22,8 +22,9 @@ it should, and never shows numbers it does not have.
 - **Diagnostics → Car signals** subscribes to the signals accepted by the head unit's build after a 20-second
   delay. The sign reader uses those same read-only subscriptions. Saved history, cruise settings, the navigation's and
   predicted limits never supply a sign.
-  A start that hangs or crashes while subscribing leaves these signals alone until Car signals is opened; ending in
-  good order does not.
+  A crash while subscribing leaves these signals alone until Car signals is opened. An app that was cut off meanwhile
+  (the head unit switched off, or it hung) rests them for one start and tries once more; cut off again, it leaves them
+  alone until Car signals is opened. Ending in good order does neither.
 - **With a door open, BMW's own door picture shows** (default): the car's drawing, its seat-belt overview and its
   message bar through two windows in the middle of the theme, as the car draws them. M Track draws nothing over them.
 - **The message bar is M Track's own notice, never a replacement.** BMW's Check Control pop-up always comes first: M

@@ -1,5 +1,14 @@
 # Changelog
 
+## M Track 0.4.1 (2026-12-22)
+
+- **The speed-limit sign no longer stays off after the head unit was switched off at the wrong moment.** The app marks
+  the 10 seconds in which it subscribes the car's speed-limit signals, so that a crash there is not repeated at every
+  start. Being cut off in them (20 to 30 s after the app's start) counted as a crash, and the signals, and with them M
+  Track's sign, stayed off until *Car signals* was opened. Now only a real crash does that; after a cut-off the
+  start after next reads them again, and a second one in a row leaves them alone.
+- The pictures show the sign where M Track draws it; one shows BMW's own, for the limits left to it.
+
 ## M Track 0.4.0 (2026-12-22)
 
 - M Track's own speed-limit sign sits centred under the tyre block: 9 px further right.
