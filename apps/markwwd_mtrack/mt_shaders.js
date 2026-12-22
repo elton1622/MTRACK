@@ -36,7 +36,7 @@ const HEAD = [
 function background() {
     const W = C.WING, SU = C.PANELS.setup, ZL = G.zoomOf('left') || { k: 1, cx: 0, cy: 0 }, ZR = G.zoomOf('right') || ZL;
     const SG = C.CAR.signWindow, LM = C.CAR.limWindow, MS = C.PANELS.message, LS = C.PANELS.limit, DW = C.CAR.doorWindow;
-    const DN = C.PANELS.doorNotice, PA = C.PANELS.art;
+    const DN = C.PANELS.doorNotice;
     const PUMP = [C.PANELS.strip.rangeX - 28, C.PANELS.strip.baseline - 23];      // the range's pump, top left
     return HEAD + `
 uniform vec4 u_msg;
@@ -133,11 +133,12 @@ void main() {
     float arrow = edge(max(max(${f(PUMP[0] - 11)} - pp.x, pp.x - ${f(PUMP[0] - 3)}), abs(pp.y - ${f(PUMP[1] + 16)}) - (${f(PUMP[0] - 3)} - pp.x) * 0.625));
     arrow = max(arrow, box(pp - vec2(${f(PUMP[0] - 12.5)}, ${f(PUMP[1] + 16)}), vec2(2.5, 1.5)));
     col = mix(col, vec3(0.98), arrow);
-    // The message bar, as the M cluster's (u_msg: x 1 shown, 2 BMW's own door picture through its windows instead, 3 the
-    // same with M Track's notice, 4 the notice under M Track's own picture of the car (a layer of its own), no window;
-    // y what is open as bits 1 FL 2 FR 4 RL 8 RR 16 the tailgate 32 the bonnet, z the warning triangle 1 white 2 amber 3 red, w M Track's own
+    // The message bar, as the M cluster's (u_msg: x 1 shown, 2 BMW's own door picture through its windows instead, 3 the same
+    // with M Track's notice, 4 the notice alone, no window;
+    // y the open doors as bits 1 FL 2 FR 4 RL 8 RR, z the warning triangle 1 white 2 amber 3 red, w M Track's own
     // speed-limit sign): a line between the brackets' "0"s whose ends turn down and fade, the triangle above its right
     // end, the car with its open doors under it in the bottom row.
+    // Style 3 retains the KOMBI car, but draws the notice here. The other styles keep their existing bar.
     bool notice = u_msg.x > 2.5;
     vec2 mq = vec2(abs(pp.x - ${f(MS.cx)}), pp.y - ${f(MS.y)});
     if (notice && pp.y >= ${f(DN.top)} && mq.x < ${f(DW.bottom.w / 2)}) {
@@ -153,9 +154,8 @@ void main() {
         col = mix(col, vec3(1.0, 0.99, 0.96) - vec3(0.08 * depth), rim);
         // The caption is baked into the panel sheet with a heavier weight than the readouts.
         vec2 label = pp - vec2(${f(DN.cx)}, ${f(DN.baseline)});
-        if (abs(label.x) < 84.0 && label.y > -29.0 && label.y < 10.0) {
-            float line = mod(u_msg.y, 16.0) > 0.5 ? 0.0 : (mod(u_msg.y, 32.0) > 15.5 ? 1.0 : 2.0);
-            uv = vec2(${f(PA.caption[0])}, ${f(PA.caption[1])} + line * ${f(PA.caption[2])}) + label * vec2(1.12, 1.0);
+        if (abs(label.x) < 84.0 && label.y > -35.0 && label.y < 14.0) {
+            uv = vec2(96.0, 301.0) + label * vec2(1.12, 1.0);
             paint = vec3(1.0);
         }
     }
@@ -206,7 +206,7 @@ void main() {
         col = mix(col, vec3(0.96), edge(sr - ${f(LS.r)}));
         col = mix(col, vec3(0.86, 0.06, 0.08), edge(abs(sr - ${f(LS.r * (LS.ring[0] + LS.ring[1]) / 2)}) - ${f(LS.r * (LS.ring[1] - LS.ring[0]) / 2)}));
     }
-    col = mix(col, paint, texture2D(u_panel, uv / vec2(${f(PA.w)}, ${f(PA.h)})).r);
+    col = mix(col, paint, texture2D(u_panel, uv / vec2(192.0, 320.0)).r);
     // BMW's gear letter, the car's own badge, BMW's AUTO H and (P) show through (M Track draws none of them)
     float a = win(pp, u_gearWin, 0.0) * win(pp, u_badgeWin, u_fade.y) * win(pp, u_holdWin, u_fade.z) * win(pp, u_parkWin, u_fade.w);
     // and, where u_fade.x says so (1: the sign, 2: LIM ASSIST, 3: both), BMW's recognized speed-limit sign through a
@@ -550,17 +550,6 @@ void main() {
 `;
 }
 
-/** A picture of its own colours: M Track's car with its open doors (mt_door.js). */
-function picture() {
-    return HEAD + `
-uniform sampler2D u_sheet;
-void main() {
-    vec4 t = texture2D(u_sheet, v_uv);
-    gl_FragColor = vec4(t.rgb * u_bright, t.a * u_alive);
-}
-`;
-}
-
 /**
  * The parked test pattern (Diagnostics): a 40 px grid, brighter every 200 px, the panel's edge, the hood line
  * as measured on an X3 (amber), BMW's bottom strip, gear window and seat-belt light (red), the car's badge window
@@ -625,4 +614,4 @@ ${hood}    col = mix(col, vec3(1.0, 0.62, 0.1), 1.0 - smoothstep(1.0, 2.5, abs(p
 `;
 }
 
-module.exports = { background, bracket, centre, shift, gauge, symbol, picture, testPattern };
+module.exports = { background, bracket, centre, shift, gauge, symbol, testPattern };

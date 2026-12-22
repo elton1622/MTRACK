@@ -376,35 +376,53 @@ module.exports = {
         r.feed(DOORS, 'CentralLockingSystemAndPanelStatus', { other: 1 });         // a value of another shape changes nothing
         assert.strictEqual(r.eng._message(r.now()).doors, 0);
     },
-    'an open door, by default: M Track\'s own picture of the car, until everything is closed'() {
+    'an open door, by default: BMW\'s own picture for doorSec, then M Track\'s gear and speed; the notice until everything is closed'() {
         const r = rig();
         r.show(0, 'P');
-        const msg = () => { const v = r.eng.previewModel().view; return [v.uniforms.bg.u_msg[0], v.uniforms.bg.u_msg[1], v.show.door, v.show.centre]; };
-        assert.deepStrictEqual(msg(), [0, 0, false, true]);
-        r.feed(DOORS, 'CentralLockingSystemAndPanelStatus', door({ DRD: 'TUERKONTAKT_OFFEN', PSDR: 'TUERKONTAKT_OFFEN' }));
-        r.run(60000, 0, 'P');               // a minute later BMW's own picture is long gone
-        assert.deepStrictEqual([r.eng.decision.show].concat(msg()), [true, 4, 9, true, false], 'still there');
-        r.feed(DOORS, 'CentralLockingSystemAndPanelStatus', door({ PSDR: 'TUERKONTAKT_OFFEN' }));
+        const put = (o) => r.feed(DOORS, 'CentralLockingSystemAndPanelStatus', door(o));
+        // [the bar's style, the doors, BMW's picture has the middle]
+        const msg = () => { const v = r.eng.previewModel().view; return [v.uniforms.bg.u_msg[0], v.uniforms.bg.u_msg[1], v.show.centre === false]; };
+        put({});
         r.run(200, 0, 'P');
-        assert.deepStrictEqual(msg(), [4, 8, true, false], 'one door closed, the other still open');
-        r.run(300, C.TIMING.doorMovingKmh + 3, 'D');
-        assert.strictEqual(r.eng.decision.reason, 'door', 'moving: BMW\'s whole display');
-        r.feed(DOORS, 'CentralLockingSystemAndPanelStatus', door({}));
-        r.run(C.TIMING.showHoldMs + 300, 0, 'P');
-        assert.deepStrictEqual([r.eng.decision.show].concat(msg()), [true, 0, 0, false, true], 'everything closed');
-        // the tailgate, if the car's value names one: shown while standing, never a reason to leave a moving car
-        r.feed(DOORS, 'CentralLockingSystemAndPanelStatus', Object.assign(door({}), { statusTailgate: 'HECKKLAPPE_OFFEN' }));
+        assert.deepStrictEqual(msg(), [0, 0, false]);
+        put({ DRD: 1 });
+        r.run(7500, 0, 'P');
+        assert.deepStrictEqual(msg(), [3, 1, true], 'BMW\'s car');
+        r.run(700, 0, 'P');
+        assert.deepStrictEqual(msg(), [4, 1, false], '8 s: no window any more, the notice stays');
+        r.run(60000, 0, 'P');
+        assert.deepStrictEqual([r.eng.decision.show].concat(msg()), [true, 4, 1, false]);
+        put({ DRD: 1, PSDR: 1 });
+        r.run(1000, 0, 'P');
+        assert.deepStrictEqual(msg(), [3, 9, true], 'another door: BMW shows its picture anew');
+        put({ PSDR: 1 });
+        r.run(1000, 0, 'P');
+        assert.deepStrictEqual(msg(), [3, 8, true], 'one closed: its time runs on');
+        r.run(6500, 0, 'P');
+        assert.deepStrictEqual(msg(), [4, 8, false]);
+        put({});
         r.run(200, 0, 'P');
-        assert.deepStrictEqual(msg(), [4, 16, true, false]);
-        assert.strictEqual(r.eng._message(r.now()).text, 'Tailgate open');
-        r.run(300, C.TIMING.doorMovingKmh + 3, 'D');
-        assert.deepStrictEqual([r.eng.decision.show].concat(msg()), [true, 0, 0, false, true]);
+        assert.deepStrictEqual(msg(), [0, 0, false], 'everything closed');
+        // its time is a setting
+        const s = rig({ doorSec: 3 });
+        s.show(0, 'P');
+        s.feed(DOORS, 'CentralLockingSystemAndPanelStatus', door({}));
+        s.feed(DOORS, 'CentralLockingSystemAndPanelStatus', door({ PSD: 1 }));
+        s.run(2500, 0, 'P'); assert.strictEqual(s.eng._message(s.now()).view, 'notice');
+        s.run(700, 0, 'P'); assert.strictEqual(s.eng._message(s.now()).view, 'after');
+        // open already when the switches come first: nobody knows since when
+        const o = rig();
+        o.show(0, 'P');
+        o.feed(DOORS, 'CentralLockingSystemAndPanelStatus', door({ DRD: 1 }));
+        o.run(100, 0, 'P');
+        assert.strictEqual(o.eng._message(o.now()).view, 'after');
     },
-    'an open door with BMW\'s own picture chosen: through M Track\'s middle; "BMW\'s whole display" gives way instead'() {
+    'an open door with BMW\'s own bar too (setting); "BMW\'s whole display" gives way instead'() {
         const r = rig({ doorView: 'window' });
         r.show(0, 'D');
         let v = r.eng.previewModel().view;
         assert.deepStrictEqual([v.uniforms.bg.u_msg[0], v.show.centre, v.texts.doorSpeed.text], [0, true, '']);
+        r.feed(DOORS, 'CentralLockingSystemAndPanelStatus', door({}));
         r.feed(DOORS, 'CentralLockingSystemAndPanelStatus', door({ DRD: 1 }));
         r.run(300, 0, 'D');
         assert.strictEqual(r.eng.decision.show, true, 'M Track stays');
@@ -433,6 +451,7 @@ module.exports = {
     'BMW car with M Track notice tracks every open switch and releases above walking pace'() {
         const r = rig({ doorView: 'notice' });
         r.show(0, 'P');
+        r.feed(DOORS, 'CentralLockingSystemAndPanelStatus', door({}));
         for (let mask = 1; mask <= 15; mask++) {
             const switches = {};
             ['DRD', 'PSD', 'DRDR', 'PSDR'].forEach((key, i) => { if (mask & (1 << i)) switches[key] = 1; });
@@ -464,8 +483,9 @@ module.exports = {
         assert.deepStrictEqual(r.eng._message(r.now()), { text: 'Reifendruck pr\u00fcfen', doors: 0, triangle: 2, view: 'bar' });
         r.run(C.TIMING.msgShowMs, 52);
         assert.deepStrictEqual(r.eng._message(r.now()), { text: '', doors: 0, triangle: 2, view: 'bar' }, 'the name goes, the amber triangle stays');
+        r.feed(DOORS, 'CentralLockingSystemAndPanelStatus', door({}));
         r.feed(DOORS, 'CentralLockingSystemAndPanelStatus', door({ PSD: 1 }));
-        assert.deepStrictEqual(r.eng._message(r.now()), { text: 'Door open', doors: 2, triangle: 2, view: 'car' }, 'a door too: its text, the message\'s triangle');
+        assert.deepStrictEqual(r.eng._message(r.now()), { text: 'Door open', doors: 2, triangle: 2, view: 'notice' }, 'a door too: its text, the message\'s triangle');
         r.feed(DOORS, 'CentralLockingSystemAndPanelStatus', door({}));
         r.feed(CCM, 'basicList', [{ ccmId: 41, activeState: 'INAKTIV' }]);
         r.go(10);

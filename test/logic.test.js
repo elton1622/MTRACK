@@ -117,20 +117,13 @@ module.exports = {
     },
     'doors and the Check Control messages\' names as the car sends them'() {
         const closed = { statusDoorSwitchDRD: 'TUERKONTAKT_GESCHLOSSEN', statusDoorSwitchPSD: 0, statusDoorSwitchDRDR: 'TUERKONTAKT_GESCHLOSSEN', statusDoorSwitchPSDR: 0 };
-        const none = { FL: false, FR: false, RL: false, RR: false, tail: false, hood: false };
+        const none = { FL: false, FR: false, RL: false, RR: false };
         assert.deepStrictEqual(D.doors(closed), none);
         assert.strictEqual(D.doorMask(D.doors(closed)), 0);
         const open = D.doors(Object.assign({}, closed, { statusDoorSwitchDRD: 'TUERKONTAKT_OFFEN', statusDoorSwitchPSDR: 1 }));
         assert.deepStrictEqual(open, Object.assign({}, none, { FL: true, RR: true }));
         assert.strictEqual(D.doorMask(open), 1 + 8);
         assert.strictEqual(D.doorMask(D.doors({ statusDoorSwitchPSD: 'OFFEN', statusDoorSwitchDRDR: 'OPEN' })), 2 + 4);
-        // the tailgate and the bonnet, whatever the car calls them: only in words, and nothing of a lock, a button or a window
-        const flaps = (more) => D.doorMask(D.doors(Object.assign({}, closed, more)));
-        assert.strictEqual(flaps({ statusTailgate: 'HECKKLAPPE_OFFEN' }), 16);
-        assert.strictEqual(flaps({ statusSwitchBootLid: 'KONTAKT_OFFEN', statusEngineHood: 'OPEN' }), 16 + 32);
-        assert.strictEqual(flaps({ statusHeckklappe: 'KONTAKT_GESCHLOSSEN', statusMotorhaube: 'NICHT_OFFEN', statusTrunk: 1 }), 0);
-        assert.strictEqual(flaps({ statusLockTailgate: 'OFFEN', requestTrunkOpen: 'OPEN', statusRearWindowTailgate: 'OPEN', statusCentral: 'OFFEN' }), 0);
-        assert.deepStrictEqual(D.openNames(Object.assign({}, closed, { statusDoorSwitchPSD: 'TUERKONTAKT_OFFEN', statusX: 'KLAPPE_OFFEN', statusY: 3 })), ['statusDoorSwitchPSD', 'statusX']);
         assert.strictEqual(D.doors({ somethingElse: 1 }), null);          // no switch in it: nothing known, nothing shown
         assert.strictEqual(D.doors(null), null);
         assert.strictEqual(D.doorMask(null), 0);

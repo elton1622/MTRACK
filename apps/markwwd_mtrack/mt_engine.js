@@ -96,6 +96,7 @@ class Engine extends EventEmitter {
         this.ccName = null;        // id -> { name, color }: the messages' names as the cluster has them
         this.ccLast = null;        // { id, seq }: newCCMessage's newest message and when it came, in ccSeq's order
         this.doorState = null;     // { FL, FR, RL, RR } once the door switches came
+        this.doorOpenAt = null;    // when a door was last seen to open
         this.heldUntil = null;
         this.lastMode = undefined;
         this.started = 0;
@@ -349,13 +350,17 @@ class Engine extends EventEmitter {
                 break;
             }
             case 'ccList': this._ccNames(v, false); break;
-            // the doors' switches: M Track's picture of the car while one is open; above walking pace BMW's display takes over
+            // the doors' switches: an open door shows (_message); above walking pace BMW's display takes over
             case 'CentralLockingSystemAndPanelStatus': {
                 const d = D.doors(v);
-                if (d) { this.doorState = d; t.set('doors', ['FL', 'FR', 'RL', 'RR', 'tail', 'hood'].filter((c) => d[c]).join(' ') || 'closed'); }
-                // every member that says it is open, by its own name: how the car calls its tailgate is not known yet
-                const open = D.openNames(v).join(', ');
-                if (d && open !== (this.openLogged || '')) { this.openLogged = open; this.log.info('open: ' + (open || 'nothing')); }
+                if (d) {
+                    // a door seen to open: BMW starts its picture anew. One that is open already when the switches come
+                    // first: nobody knows since when, so its picture is not waited for
+                    const was = this.doorState;
+                    if (was && ['FL', 'FR', 'RL', 'RR'].some((c) => d[c] && !was[c])) this.doorOpenAt = now;
+                    this.doorState = d;
+                    t.set('doors', ['FL', 'FR', 'RL', 'RR'].filter((c) => d[c]).join(' ') || 'closed');
+                }
                 break;
             }
             default: break;
@@ -387,29 +392,23 @@ class Engine extends EventEmitter {
         return { m, red: !!(m && D.ccRed(m.color)) || named.some((id) => D.ccRed(names[id].color)) };
     }
     /**
-     * What stands open as D.doorMask() has it; the tailgate and the bonnet only while the car stands (their names in the
-     * car's value are not proven: they never take M Track off a moving car).
-     */
-    _open() {
-        const sp = this.tele.get('speed'), mask = D.doorMask(this.doorState);
-        return num(sp) && sp > T.doorMovingKmh ? mask & 15 : mask;
-    }
-    /**
      * What the message bar says: an open door (while it is open), else a Check Control message's own name for
      * TIMING.msgShowMs after M Track came back from giving way to it. The triangle: 2 (amber) or 3 (red, while a red
      * one is among them) while any Check Control message is active, else 1 (white) with a door open.
      */
     _message(now) {
-        const mask = this._open();
+        const mask = D.doorMask(this.doorState);
         const active = num(this.tele.get('ccCount')) && this.tele.get('ccCount') > 0;
         const cc = active ? this._ccActive() : null;
         let text = '';
-        if (mask) text = mask & 15 ? 'Door open' : mask & 16 ? 'Tailgate open' : 'Bonnet open';
+        if (mask) text = 'Door open';
         else if (active && num(this.ccNewAt) && now - this.ccNewAt >= 0 && now - this.ccNewAt < T.ccHoldMs + T.msgShowMs) text = cc.m ? cc.m.name : 'Check Control message';
-        // a door (setting doorView): M Track's own picture of the car, BMW's through M Track's windows, or M Track's bar
-        // alone (the demo keeps its own middle)
-        const choice = this.get('doorView') || 'car';
-        const view = mask && !this.demo && /^(car|window|notice)$/.test(choice) ? choice : 'bar';
+        // a door (setting doorView): BMW's own door picture through M Track's windows, or M Track's bar alone (the demo
+        // keeps its own middle). BMW takes its picture away while the door is still open and nothing says when: the
+        // windows close doorSec after the last door opened, before what is behind them shows, and the notice stays
+        const choice = this.get('doorView') || 'notice', since = num(this.doorOpenAt) ? now - this.doorOpenAt : -1;
+        const fresh = since >= 0 && since < Math.max(1, Math.min(60, Number(this.get('doorSec')) || 8)) * 1000;
+        const view = mask && !this.demo && (choice === 'window' || choice === 'notice') ? (fresh ? choice : 'after') : 'bar';
         return { text, doors: mask, triangle: active ? (cc.red ? 3 : 2) : (mask ? 1 : 0), view };
     }
     /**
@@ -488,7 +487,7 @@ class Engine extends EventEmitter {
             && !(num(this.ccSubAt) && (now - this.ccSubAt > T.ccReadMs || now < this.ccSubAt));
         const sp = t.get('speed');
         // a door open above walking pace, or at any speed when the setting says so: BMW's whole display
-        const doorMoving = this._open() > 0 && ((num(sp) && sp > T.doorMovingKmh) || this.get('doorView') === 'bmw');
+        const doorMoving = D.doorMask(this.doorState) > 0 && ((num(sp) && sp > T.doorMovingKmh) || this.get('doorView') === 'bmw');
         const parked = this._parked();
         if (this.demo && (!parked || now - this.demo.start > T.demoMaxMs)) this.stopDemo(parked ? 'finished' : 'the car moved');
         if (this.test && !parked) { this.test = false; this.log.warn('test pattern stopped: the car moved'); }

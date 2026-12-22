@@ -10,7 +10,7 @@ const path = require('path');
 const A = '../apps/markwwd_mtrack/';
 const { Engine } = require(A + 'mt_engine');
 const V = require(A + 'mt_view');
-const LAYERS = V.EFFECTS.length + V.TEXTS.length, SHOWN = LAYERS - 2;     // (LIM ASSIST's and the door picture stay hidden: no limiter state from this car, no door open)
+const LAYERS = V.EFFECTS.length + V.TEXTS.length, SHOWN = LAYERS - 1;     // (LIM ASSIST's stays hidden: no state from this car)
 const { FakeClusterRender } = require('../emulator/fake_cluster_render');
 const app = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'apps', 'markwwd_mtrack', 'app.json'), 'utf8'));
 

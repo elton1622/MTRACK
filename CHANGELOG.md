@@ -1,5 +1,16 @@
 # Changelog
 
+## M Track 0.4.9 (2026-12-22)
+
+- **BMW's own picture of the car is back while a door is open**; the car M Track drew itself in 0.4.8 is gone.
+- **BMW's map no longer shows behind it.** BMW takes its picture away after a while, and neither can M Track keep it nor
+  does the car say when it goes. So M Track closes its windows 8 s after a door opened and shows its gear and speed
+  again. *Diagnostics → BMW's car picture stays* sets the time (3 to 30 s). Another door opened starts it anew.
+- **"Door open." stays until everything is closed**, in M Track's bar with the doors marked. The bar covers BMW's
+  bottom row, so no cut mileage and no pieces of lines show. *Diagnostics → While a door is open* can show BMW's own bar
+  instead. An installed M Track changes to the new default once.
+- The tailgate and the bonnet are not shown any more: that belonged to the drawn car.
+
 ## M Track 0.4.8 (2026-12-22)
 
 From three photos of the G21 with a door open.

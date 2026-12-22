@@ -192,9 +192,7 @@ function doors() {
     if (Car.door === lastDoor) return;
     lastDoor = Car.door;
     const on = String(Car.door || '').split(' '), st = (d) => (on.indexOf(d) >= 0 ? 'TUERKONTAKT_OFFEN' : 'TUERKONTAKT_GESCHLOSSEN');
-    // (the tailgate's name here is this emulator's: the car's is not known)
-    feed(IF.DOORS, 'CentralLockingSystemAndPanelStatus', { statusDoorSwitchDRD: st('FL'), statusDoorSwitchPSD: st('FR'), statusDoorSwitchDRDR: st('RL'), statusDoorSwitchPSDR: st('RR'),
-        statusTailgate: on.indexOf('tail') >= 0 ? 'HECKKLAPPE_OFFEN' : 'HECKKLAPPE_GESCHLOSSEN' });
+    feed(IF.DOORS, 'CentralLockingSystemAndPanelStatus', { statusDoorSwitchDRD: st('FL'), statusDoorSwitchPSD: st('FR'), statusDoorSwitchDRDR: st('RL'), statusDoorSwitchPSDR: st('RR') });
 }
 // the recognized limit as the G21's interface list has it (displaySpeedLimit as a class: x 5 km/h), only when it changes;
 // 0: no provider for it, as a car without that signal. more: members to send otherwise (a supplementary sign, a warning)
@@ -321,7 +319,7 @@ function control(m) {
     else if (a === 'noSign') Car.sign = !m.value;       // BMW recognizes no speed limit: no sign under the panel
     else if (a === 'limit') speedLimit(m.value, m.more);
     else if (a === 'lim') limiter(m.value === null ? null : Number(m.value), m.assist, m.set);
-    // what stands open: true the driver's door, or 'FL RR tail'; gone: BMW has taken its own picture away again
+    // what stands open: true the driver's door, or 'FL RR'; gone: BMW has taken its own picture away again
     else if (a === 'door') { Car.door = m.value === true ? 'FL' : m.value || ''; Car.doorGone = !!m.gone; doors(); }
     else if (a === 'lose') {
         Car.lost[m.value] = !!m.on;

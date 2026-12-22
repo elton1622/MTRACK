@@ -35,7 +35,6 @@
 | `mt_shaders.js` | GLSL ES 1.00 effect shaders |
 | `mt_sheets.js`, `mt_raster.js` | static art (ticks, numerals, icons) drawn once into R8 coverage sheets |
 | `mt_fonts.js`, `mt_font_*.js` | the two distance-field faces (baked by `tools/bake_font.py`) |
-| `mt_door.js`, `mt_door_art.js` | the car with its open doors: the seven pictures (baked by `tools/door_car.js`) and laying the open parts over the car |
 | `mt_engine.js` | ties it together; demo, restore, test pattern, watchdog test, status |
 | `mt_page.js`, `mt_preview.js` | the centre-screen app and its live miniature |
 | `mt_smooth.js` | the rev pointers' glide between the car's rpm messages, and the shift lights' optional look-ahead |
@@ -63,11 +62,10 @@ in brackets).
 | centre | effect + num atlas | 448 × 256 (493 × 282) | the gear, its shifter letter and the km/h speed as distance-field glyph cells, the three setup bars, the rule |
 | shift | effect | 740 × 50 | 2 × 10 slanted shift lights, dark until lit |
 | lim | effect + R8 sheet | 72 × 64 | LIM ASSIST, left of the tyre pressures: the symbol in one colour (white in standby, green when active), its second line only with Speed Limit Assist; hidden while the car does not say its state |
-| door | effect + RGBA sheet | 470 × 260 | the car with its open doors; hidden while everything is closed. The sheet is sent again when a door changes |
 | 49 text layers | text (SDF fonts) | mode, DEMO, km/h, mph, OFF, the limiter's set speed, tyre block, engine block, odometer, BC block, drive overview, bottom row | cluster-render lays the strings out; the unused block's layers hold empty strings |
 
-58 layers (of 64 per client; 59 with the parked test pattern), 9 assets (2 font atlases, the 192 × 400 panel art,
-5 sheets, the door picture: about 1.9 MB of cluster-render's 16 MB pixel memory), 7 distinct shaders (under the 16-shader burst). The speed and gear are drawn by M Track's shader, not text
+57 layers (of 64 per client; 58 with the parked test pattern), 8 assets (2 font atlases, the 192 × 320 panel art,
+5 sheets: about 1.4 MB of cluster-render's 16 MB pixel memory), 6 distinct shaders (under the 16-shader burst). The speed and gear are drawn by M Track's shader, not text
 layers, so the watchdog value can fade them. An rpm change costs two uniform messages per bracket (its scale
 position and its pointer's place, about 100 bytes each).
 

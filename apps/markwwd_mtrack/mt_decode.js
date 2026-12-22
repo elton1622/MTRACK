@@ -285,16 +285,9 @@ function ccCount(v) {
 
 /**
  * body.DoorsWindowsRoofMirrors.CentralLockingSystemAndPanelStatus: each door's switch (open: 1 or a name ending
- * _OFFEN; the kit's ambient_config reads them so) -> { FL, FR, RL, RR, tail, hood } booleans, or null when none of
- * the four doors is in the value. The car is left-hand drive: the driver's door is front left.
- * The signal is the car's "central locking and panels", so the tailgate and the bonnet should be in it, but their names
- * have not been seen: one counts as open only when its name says which it is and nothing of a lock or a button, and its
- * value ends in OFFEN or OPEN.
+ * _OFFEN; the kit's ambient_config reads them so) -> { FL, FR, RL, RR } booleans, or null when none of the four
+ * is in the value. The car is left-hand drive: the driver's door is front left.
  */
-const isOpen = (x) => typeof x === 'string' && /(^|_)(OFFEN|OPEN)$/.test(x) && !/(^|_)(NICHT|NOT|UN)_/.test(x);
-const TAIL = /tail|trunk|boot|hatch|heck|koffer|(rear|back)_?(lid|flap|panel)|BTL|HKL/i;
-const HOOD = /hood|bonnet|haube|front_?(lid|flap|panel)|engine_?(lid|cover|compartment)|FKL/i;
-const NOT_FLAP = /lock|riegel|request|button|taste|anforderung|window|scheibe|glass/i;
 const DOOR_FIELDS = { FL: 'statusDoorSwitchDRD', FR: 'statusDoorSwitchPSD', RL: 'statusDoorSwitchDRDR', RR: 'statusDoorSwitchPSDR' };
 function doors(v) {
     if (!v || typeof v !== 'object') return null;
@@ -303,20 +296,12 @@ function doors(v) {
     Object.keys(DOOR_FIELDS).forEach((c) => {
         const x = enumOf(v[DOOR_FIELDS[c]]);
         if (x !== undefined && x !== null) any = true;
-        out[c] = x === 1 || isOpen(x);
+        out[c] = x === 1 || (typeof x === 'string' && /_OFFEN$|^OFFEN$|^OPEN$/.test(x));
     });
-    if (!any) return null;
-    const flaps = openNames(v).filter((k) => !NOT_FLAP.test(k));
-    out.tail = flaps.some((k) => TAIL.test(k));
-    out.hood = flaps.some((k) => !TAIL.test(k) && HOOD.test(k));
-    return out;
+    return any ? out : null;
 }
-/** The names of a value's members that say in words that they stand open. */
-function openNames(v) {
-    return Object.keys(v || {}).filter((k) => isOpen(enumOf(v[k])));
-}
-/** What is open as a bit field for the cluster (1 FL, 2 FR, 4 RL, 8 RR, 16 the tailgate, 32 the bonnet). */
-function doorMask(d) { return d ? (d.FL ? 1 : 0) + (d.FR ? 2 : 0) + (d.RL ? 4 : 0) + (d.RR ? 8 : 0) + (d.tail ? 16 : 0) + (d.hood ? 32 : 0) : 0; }
+/** The open doors as a bit field for the cluster (1 FL, 2 FR, 4 RL, 8 RR). */
+function doorMask(d) { return d ? (d.FL ? 1 : 0) + (d.FR ? 2 : 0) + (d.RL ? 4 : 0) + (d.RR ? 8 : 0) : 0; }
 
 /**
  * KombiInterface_2.ccList / newCCMessage: the Check Control messages' own names as the cluster has them, wherever
@@ -365,5 +350,5 @@ module.exports = {
     rpm, speed, engineTemps, gearbox, gearSelection, program, driveMode, engineType, tank, ambient,
     CORNERS, tyreUnit, tyreBar, tyrePressures, tyreTemps, anyCorner,
     toL100, bcAverage, bcTravel, clock, stalk, STALK_BC, bcSelection, ccEntries, ccCount, dayNight, MODE_NAMES,
-    doors, doorMask, openNames, ccNames, ccId, ccRed,
+    doors, doorMask, ccNames, ccId, ccRed,
 };

@@ -171,8 +171,8 @@ at x 188 and 685, y 987 of the photo, 1.16 panel px per photo px between them):
 ## BMW's door picture (0.3.5)
 
 With a door open the G21 shows, in the middle of its display, the car in 3D with the open door red, under it the rear
-seat-belt overview (when it has one) and its message bar. This was M Track's view of an open door up to 0.4.7 and is
-still a choice (`doorView`: `window`, or `notice` with M Track's own bar). Two photos of that, fitted to the badge, the gear letter
+seat-belt overview (when it has one) and its message bar. M Track shows it for a set time after a door
+opens. Two photos of that, fitted to the badge, the gear letter
 and the speed-limit sign (an affine fit per photo; the two agree to about 20 px):
 
 | BMW draws | Panel px |
@@ -191,23 +191,24 @@ hidden, as are km/h, the second speed, OFF, the mode and M Track's own message; 
 layers above the picture (`PANELS.doorSpeed`: 40 px figures, baseline 240). The bottom window ended at y 700 until 0.4.7,
 and its soft edge ran through BMW's mileage (y 660-697).
 
-## M Track's own door picture (0.4.8)
+## An open door, step by step (0.4.9)
 
 Photos of the G21 show that BMW takes its picture away after a while with the door still open. Its map, its mileage and
-pieces of its bottom line then stood in the two windows. No signal says when the picture goes, so by default
-(`doorView`: `car`) M Track draws the car itself and opens no window.
+pieces of its bottom line then stood in the two windows. No signal says when the picture goes, and M Track cannot keep it.
+(0.4.8 drew a car of its own instead; it was taken out again.)
 
-- **The drawing** is made for this app in `tools/door_car.js` as vector shapes at four times the panel's size, in the
-  view BMW's picture has (from behind on the left, a little above): the closed car, and over it each part that can be
-  open, with the inside it uncovers. Nothing of BMW's artwork is in it, and the car carries no badge.
-- **The parts**: four doors, the tailgate, the bonnet, in red with a bright edge. The two far doors show above the roof.
-- **The file** `mt_door_art.js` holds the seven pictures at panel size (470 × 260 with transparency, packed: 193 KB);
-  `mt_door.js` lays the open ones over the car. The result goes to the cluster as one image, only when a door changes.
-- **Its place** (`PANELS.doorCar`): x 720-1190, y 270-530, one pixel of the drawing to one of the panel, where BMW's
-  own stands. The speed is above it, the bar with its triangle under it (`PANELS.doorNotice`).
-- **The bar's text**: "Door open.", "Tailgate open." or "Bonnet open."; with several open, the first of these.
-- The tailgate and the bonnet count only up to 5 km/h (`TIMING.doorMovingKmh`): their names on the car are matched by
-  words, and a wrong match must not take the cluster away on the road.
+| When | The middle | The bottom row |
+|---|---|---|
+| a door opens, for `doorSec` (8 s, a setting) | BMW's picture through the windows, the speed small above (`u_msg.x` 3) | M Track's notice "Door open." with the doors marked (`PANELS.doorNotice`) |
+| after that, until everything is closed | M Track's gear and speed, no window (`u_msg.x` 4) | the same notice |
+| another door opens | as the first row again | |
+
+- The notice is opaque from "0" to "0", so BMW's bottom row under it never shows. With *BMW's car and bar* (`window`,
+  `u_msg.x` 2) BMW's own bar shows through the lower window for the same time.
+- A door that is open already when the switches' first value comes goes straight to the second row: nobody knows since
+  when it is open.
+- On one of the photos BMW's bar is still there and its car is gone, on another it is the other way round: the two have
+  different times. 8 s is a careful guess, to be set from the car.
 
 ## M Track's own speed-limit sign (0.3.4)
 

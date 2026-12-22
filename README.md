@@ -59,14 +59,15 @@ sends. **Appearance → BMW's own LIM ASSIST** can open a window onto BMW's symb
 
 ### Door notice
 
-![M Track's own picture of the car with three doors open](screenshots/33-door-open-long.png)
+![BMW's car while a door is open, with M Track's bar](screenshots/26-door-open.png)
 
-With a door open M Track shows its own picture of the car, what is open in red, until everything is closed. The tailgate
-and the bonnet are drawn too when the car says they are open. Above 5 km/h BMW's whole display takes over.
+When a door opens, BMW's own picture of the car shows in the middle, with M Track's bar "Door open." under it (the
+screenshot uses the emulator's stand-in for the car). BMW takes that picture away after a while, so M Track shows
+[its gear and speed again](screenshots/29-door-open-long.png) after 8 s, before BMW's map can show there; the bar stays until
+everything is closed. **Diagnostics → BMW's car picture stays** sets the time. Above 5 km/h BMW's whole display takes over.
 
-**Diagnostics → While a door is open** can show [BMW's own door picture](screenshots/35-door-open-bmw-picture.png)
-instead, alone or with [M Track's notice](screenshots/29-door-notice.png) (the screenshots use the emulator's stand-in for
-it). BMW takes its picture away after a while though the door is still open; what is behind it then shows.
+**Diagnostics → While a door is open** can show [BMW's own bar too](screenshots/33-door-open-bmw-bar.png), BMW's whole display,
+or [M Track's bar alone](screenshots/28-door-open-bar.png).
 
 ### Engine off, in P
 
@@ -143,7 +144,7 @@ Update, remove and recovery are covered in [docs/INSTALL.md](docs/INSTALL.md).
 npm install && npx playwright install chromium   # Playwright, for screenshots only
 npm test                                         # 123 unit and integration tests (also on Node 8.16.2)
 npm run emu                                      # cluster http://localhost:8090, centre screen http://localhost:8077
-npm run shots                                    # 53 scenarios with expected decisions, screenshots/
+npm run shots                                    # 51 scenarios with expected decisions, screenshots/
 npm run build                                    # the Store's build, locally (inspection only: a placeholder SDK)
 ```
 
