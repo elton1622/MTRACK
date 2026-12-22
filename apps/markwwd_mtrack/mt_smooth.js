@@ -2,30 +2,81 @@
 /**
  * mt_smooth.js - motion for the readouts. Pure, Node 8.
  *
- *   Spring     a critically damped follower: the blades glide to each new rpm without overshoot, at the
- *              cluster-render tick (30 a second) whatever the car's update rate
+ *   Glide      the rev pointers' motion between the car's rpm messages: runs on along the recent slope until the
+ *              next one is due, through a spring as stiff as the messages are frequent. An even sweep at any
+ *              frame rate, whatever the car's own rate
  *   Lead       an optional look-ahead from the recent slope (Shift Lights' idea): the car reports rpm only when
  *              it changes and not very often, so the lights can come a few ms early while revving. Capped.
  */
 
-class Spring {
-    /** omega: stiffness in rad/s (higher follows faster). */
-    constructor(omega) { this.w = omega || 28; this.x = null; this.v = 0; }
-    reset(x) { this.x = x; this.v = 0; }
-    /** Moves toward target over dt seconds and returns the new value. */
-    step(target, dt) {
-        if (typeof target !== 'number' || !isFinite(target)) return this.x;
-        if (this.x === null) { this.x = target; this.v = 0; return this.x; }
+/**
+ * The shown rpm. feed() takes each value the car sends, at() gives the value to draw now.
+ *
+ * Between two messages the target runs on along their slope (GLIDE.ahead of it, at most GLIDE.cap rpm) and, when the
+ * next one stays out, back to the last value the car sent. The spring follows it with the slope fed forward, so a
+ * steady pull is drawn as an even sweep and not as a run-and-stop from message to message. Where the slope turns
+ * (throttle lifted, a gear change) the old one is dropped at once.
+ */
+const GLIDE = {
+    slope: 0.6,          // weight of the newest slope against the ones before
+    ahead: 0.6,          // how much of the slope the target runs on along
+    window: 1.3,         // and for how long, in message intervals
+    cap: 150,            // rpm: never further than this from what the car sent
+    stiff: 2.1,          // the spring: rad/s for each message a second ...
+    min: 18, max: 40,    // ... within these
+    gapMs: 400,          // two values further apart than this give no slope
+};
+
+class Glide {
+    constructor() { this.reset(null); }
+    /** Stands at x (null: at the first value fed). */
+    reset(x) {
+        const known = typeof x === 'number';
+        this.x = known ? x : null; this.v = 0;     // drawn: rpm, rpm/s
+        this.s = known ? x : null; this.at0 = null; // the car's last new value and when
+        this.m = 0;                                // its slope, rpm/ms
+        this.gap = 60;                             // the usual time between two new values, ms
+    }
+    /** A value from the car at t (ms). The same value again within gapMs says nothing new (a read between two messages). */
+    feed(value, t) {
+        if (typeof value !== 'number' || !isFinite(value)) return;
+        const g = this.at0 === null ? Infinity : t - this.at0;
+        if (g >= 0 && g < GLIDE.gapMs && value === this.s) return;
+        if (g === 0) { this.s = value; return; }
+        if (g > 0 && g < GLIDE.gapMs) {
+            this.gap += 0.3 * (Math.min(Math.max(g, 16), 250) - this.gap);
+            const m = (value - this.s) / g;
+            this.m = GLIDE.slope * m + (1 - GLIDE.slope) * (m * this.m > 0 ? this.m : 0);
+        } else this.m = 0;                         // the first one, one after a gap, or a clock that went back
+        this.s = value; this.at0 = t;
+    }
+    /** The value to draw at t, dt seconds after the last one. */
+    at(t, dt) {
+        if (this.s === null) return null;
+        if (this.x === null) { this.x = this.s; this.v = 0; return this.x; }
         dt = Math.min(Math.max(dt, 0), 0.1);
-        // semi-implicit steps of at most 8 ms keep a stiff spring stable
-        const n = Math.max(1, Math.ceil(dt / 0.008)), h = dt / n, w = this.w;
-        for (let i = 0; i < n; i++) {
-            const a = w * w * (target - this.x) - 2 * w * this.v;
-            this.v += a * h;
+        const n = Math.max(1, Math.ceil(dt / 0.004)), h = dt / n;
+        const w = Math.min(Math.max(GLIDE.stiff * 1000 / this.gap, GLIDE.min), GLIDE.max);
+        const span = this.gap * GLIDE.window;
+        let goal = this.s;
+        for (let i = 1; i <= n; i++) {
+            const age = Math.max(0, t - this.at0 - (n - i) * h * 1000);
+            const run = age <= span ? age : span * Math.exp((span - age) / (0.5 * span));
+            const d = this.m * GLIDE.ahead * run;
+            const off = Math.min(Math.max(d, -GLIDE.cap), GLIDE.cap);
+            const vGoal = age <= span && off === d ? this.m * GLIDE.ahead * 1000 : 0;
+            goal = this.s + off;
+            this.v += (w * w * (goal - this.x) + 2 * w * (vGoal - this.v)) * h;
+            const from = this.x;
             this.x += this.v * h;
+            // its own swing must not carry it past the cap either (coming from a value further away is no swing)
+            const top = this.s + GLIDE.cap, low = this.s - GLIDE.cap;
+            if (this.x > top && from <= top) { this.x = top; this.v = 0; }
+            if (this.x < low && from >= low) { this.x = low; this.v = 0; }
         }
-        if (Math.abs(target - this.x) < 0.5 && Math.abs(this.v) < 5) { this.x = target; this.v = 0; }
-        return this.x;
+        // at rest: on the car's value to the digit, and nothing more to send
+        if (Math.abs(goal - this.s) < 0.5 && Math.abs(this.s - this.x) < 0.5 && Math.abs(this.v) < 5) { this.x = this.s; this.v = 0; }
+        return Math.max(0, this.x);
     }
 }
 
@@ -48,4 +99,4 @@ class Lead {
     }
 }
 
-module.exports = { Spring, Lead };
+module.exports = { Glide, GLIDE, Lead };

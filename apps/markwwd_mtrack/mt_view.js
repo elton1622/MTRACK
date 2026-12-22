@@ -197,6 +197,15 @@ const STACK = { ecopro: 1, comfort: 1, adaptive: 1, sport: 2, sportind: 2, sport
 
 function readout(id) { return READOUTS[id] || READOUTS.none; }
 
+/** What an rpm moves on a bracket: its place on the scale and the pointer bar's height. */
+function pointer(rpm, sc) {
+    if (!num(rpm)) return { u_rpm: [-1], u_ptr: [-100, 0] };
+    const B = C.BRACKET, half = B.pointer.h / 2, f = clamp(rpm / sc.max, 0, 1);
+    return { u_rpm: [Math.round(f * 10000) / 10000], u_ptr: [Math.round(clamp(G.bracketY(f), B.top + half, B.bottom - half) * 100) / 100, 0] };
+}
+/** The frames between two whole views: the rev pointers alone. */
+function motion(rpm, sc) { const p = pointer(rpm, sc); return { revL: p, revR: p }; }
+
 function build(input) {
     const get = input.get, t = input.t, sc = input.sc, pal = palette(get);
     const bright = clamp((num(get('brightness')) ? get('brightness') : 100) / 100, 0.3, 1) *
@@ -204,7 +213,6 @@ function build(input) {
     const black = clamp(num(get('blackLevel')) ? get('blackLevel') : 4, 0, 24) / 255;
     const U = {}, X = {}, show = {};
     const hasRpm = num(input.rpm);
-    const rpmFrac = hasRpm ? clamp(input.rpm / sc.max, 0, 1) : -1;
     const coldFrac = num(input.cold) ? clamp(input.cold / sc.max, 0, 1) : 2;
     // at and past the shift point every light is red; it flashes when the flash is on (the app switches it)
     const atPoint = !!(input.shift && (input.shift.atPoint || input.shift.flash));
@@ -251,15 +259,13 @@ function build(input) {
         u_ring: [TY.icon[0], TY.icon[1], TY.icon[2], tyres ? 0.75 : 0],
     };
     // the rev brackets
-    const B = C.BRACKET, half = B.pointer.h / 2;
-    const ptrY = hasRpm ? clamp(G.bracketY(rpmFrac), B.top + half, B.bottom - half) : -100;
     const fill = get('revFill') === 'pointer' ? 0 : get('revFill') === 'full' ? 2 : 1;
-    const revCommon = {
-        u_bright: [bright], u_rpm: [Math.round(rpmFrac * 10000) / 10000], u_ptr: [Math.round(ptrY * 100) / 100, 0],
+    const revCommon = Object.assign({
+        u_bright: [bright],
         u_zone: [clamp(sc.warn / sc.max, 0, 1), clamp(sc.redline / sc.max, 0, 1), get('coldEngine') === false ? 2 : coldFrac, 0],
         u_style: [fill, 1, 1, 0],
         u_lit: pal.lit, u_litLow: pal.litLow, u_warn: pal.warn, u_red: pal.red, u_unlit: pal.unlit, u_silver: pal.silver, u_num: pal.value,
-    };
+    }, pointer(input.rpm, sc));
     ['revL', 'revR'].forEach((n, i) => {
         const rr = S.bracketRect(i ? 1 : -1);
         U[n] = Object.assign({ u_rect: [rr.x, rr.y, rr.w, rr.h], u_side: [i ? 1 : -1] }, revCommon);
@@ -445,4 +451,4 @@ function build(input) {
     return { uniforms: U, texts: TX, show, bright };
 }
 
-module.exports = { EFFECTS, TEXTS, TEXT, STRIP_TEXTS: STRIP_TEXTS.map((t) => t.name), build, cells, gearGlyphs, textRect, palette, STACK };
+module.exports = { EFFECTS, TEXTS, TEXT, STRIP_TEXTS: STRIP_TEXTS.map((t) => t.name), build, motion, cells, gearGlyphs, textRect, palette, STACK };

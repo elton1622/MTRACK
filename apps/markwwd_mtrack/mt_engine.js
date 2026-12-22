@@ -24,7 +24,7 @@ const V = require('./mt_view');
 const Gd = require('./mt_guard');
 const { BcButton, BcPages, Peek, PAGE_ORDER } = require('./mt_bc');
 const { Telemetry } = require('./mt_telemetry');
-const { Spring, Lead } = require('./mt_smooth');
+const { Glide, Lead } = require('./mt_smooth');
 const { DieselSim } = require('./mt_sim');
 const Sg = require('./mt_signals');
 const Probe = require('./mt_probe');
@@ -36,6 +36,20 @@ const { ClusterOut } = require('./mt_cluster');
 
 const num = (v) => typeof v === 'number' && isFinite(v);
 const T = C.TIMING;
+/** ms on a clock nobody sets (Date.now jumps when the car gets the time). */
+const mono = () => { const h = process.hrtime(); return h[0] * 1000 + h[1] / 1e6; };
+
+/** How often something happened over the last 5 s. */
+const RATE_MS = 5000;
+class Rate {
+    constructor() { this.w = []; }
+    clear() { this.w = []; }
+    _drop(now) { const w = this.w; let i = 0; while (i < w.length && (now - w[i][0] > RATE_MS || now < w[i][0])) i++; if (i) w.splice(0, i); }
+    add(n, now) { this.w.push([now, n]); this._drop(now); }
+    per(now) { this._drop(now); return this.w.reduce((a, m) => a + m[1], 0) / (RATE_MS / 1000); }
+    /** The longest time between two of them, ms. */
+    gap(now) { this._drop(now); let g = 0; for (let i = 1; i < this.w.length; i++) g = Math.max(g, this.w[i][0] - this.w[i - 1][0]); return g; }
+}
 
 class Engine extends EventEmitter {
     constructor(o) {
@@ -44,6 +58,7 @@ class Engine extends EventEmitter {
         this.settings = o.settings;
         this.dataDir = o.dataDir || process.cwd();
         this.now = o.now || Date.now;
+        this.mono = o.mono || mono;
         this.source = o.signals;
         this.OutClass = o.Out || ClusterOut;
         this.socketPath = o.socket || null;
@@ -53,14 +68,15 @@ class Engine extends EventEmitter {
         this.pages = new BcPages();
         this.peek = new Peek();
         this.lights = new R.ShiftLights(C.SHIFT.perSide);
-        this.spring = new Spring(30);
+        this.glide = new Glide();
+        this.glideAt = 0;
         this.lead = new Lead();
         this.sup = new Gd.Supervisor(T.showHoldMs);
         this.guard = Gd.createErrorGuard({ log: this.log, now: this.now });
         this.guard.onTrip(() => { if (this.stopped) return; this.log.error('M Track stopped after repeated errors'); this._tick(); });
         // any error: the theme goes at once (the 'error' hold keeps BMW's display for a moment after)
         this.guard.onError(() => { if (this.out) { try { this.out.setShown(false); this.out.testPattern(false); } catch (e) { /* hiding anyway */ } } });
-        this.tickGuarded = this.guard.guard('tick', () => this._tick());
+        this.loopGuarded = this.guard.guard('tick', () => this._loop());
         this.out = null;
         this.sig = null;
         this.timer = null;
@@ -83,10 +99,12 @@ class Engine extends EventEmitter {
         this.heldUntil = null;
         this.lastMode = undefined;
         this.started = 0;
-        this.lastTick = 0;
+        this.tickAt = null;        // the last whole tick, and when the next frame is due (monotonic ms)
+        this.due = null;
         this.lastArm = 0;
         this.decision = { show: false, reason: 'starting', close: false };
-        this.msgs = 0; this.msgWindow = []; this.ticks = 0;
+        this.ticks = 0;
+        this.rate = { msgs: new Rate(), frames: new Rate(), sent: new Rate(), read: new Rate() };
         this.statusKey = '';
         this.stopped = false;
     }
@@ -191,16 +209,32 @@ class Engine extends EventEmitter {
         try { fs.unlinkSync(this.probeMark); } catch (e) { /* gone */ }
     }
 
-    /** The supervisor's loop. It always goes on: a tick that throws is counted by the guard and the next one runs. */
+    /** The loop. It always goes on: a tick that throws is counted by the guard and the next one runs. */
     _schedule(ms) {
         if (this.timer) clearTimeout(this.timer);
         this.timer = setTimeout(() => {
             this.timer = null;
-            try { this.tickGuarded(); } finally { if (!this.stopped) this._schedule(this._nextMs()); }
+            try { this.loopGuarded(); } finally { if (!this.stopped) this._schedule(this._nextMs()); }
         }, ms);
     }
-    /** 30 a second while the theme shows or is about to; 4 a second otherwise. */
-    _nextMs() { return this.decision.show || this.decision.reason === 'hold' || this.demo || this.test ? T.tickMs : T.idleMs; }
+    /**
+     * The wait until the next frame: 60 a second (or 30, a setting) while the theme shows or is about to, 4 otherwise.
+     * Counted from when the last one was due, so neither the work of a frame nor a late timer adds up; after a longer
+     * hold-up from now on, without catching up.
+     */
+    _nextMs() {
+        const t = this.mono();
+        if (!(this.decision.show || this.decision.reason === 'hold' || this.demo || this.test)) { this.due = null; return T.idleMs; }
+        const f = this._frameMs();
+        this.due = this.due === null || t - this.due > f ? t + f : this.due + f;
+        return Math.max(1, Math.round(this.due - t));
+    }
+    _frameMs() { return this.get('frameRate') === '30' ? 2 * T.frameMs : T.frameMs; }
+    /** One frame: the whole tick (signals, safety, every readout) every T.tickMs, the rev pointers alone in between. */
+    _loop() {
+        const t = this.mono(), f = this._frameMs();
+        if (this.due === null || this.tickAt === null || t - this.tickAt >= T.tickMs - f / 2) { this.tickAt = t; this._tick(); } else this._motion();
+    }
 
     /* ---------------- the car's signals ---------------- */
     _signal(iface, field, v, polled) {
@@ -209,8 +243,9 @@ class Engine extends EventEmitter {
             case 'statusCarSpeed2': t.set('speed', D.speed(v)); break;
             case 'statusEngineSpeed2': {
                 const r = D.rpm(v);
+                if (num(r) && r !== t.get('rpm')) this.rate[polled ? 'read' : 'sent'].add(1, now);
                 t.set('rpm', r);
-                if (num(r)) this.lead.feed(r, now, 0);
+                if (num(r)) { this.lead.feed(r, now, 0); this.glide.feed(r, now); }
                 break;
             }
             case 'statusEngineTemperature': { const x = D.engineTemps(v); t.set('coolant', x.coolant); t.set('oil', x.oil); break; }
@@ -322,8 +357,6 @@ class Engine extends EventEmitter {
             }
             default: break;
         }
-        // a new rpm or speed while showing: draw it in the next tick (already at 30 a second)
-        void polled;
     }
 
     /**
@@ -481,14 +514,12 @@ class Engine extends EventEmitter {
 
     _tick() {
         const now = this.now();
-        const dt = this.lastTick ? (now - this.lastTick) / 1000 : 0.033;
-        this.lastTick = now;
         this.ticks++;
         // keep speed and rpm fresh: the car notifies only on change
         if (this.sig) {
             // the messages' provider gone for a moment: what it then sends again is no new message
             if (this.sig.up(Sg.KI_IFACE)) this.kiUp = true; else if (this.kiUp) this.kiGoneAt = now;
-            ['speed', 'rpm'].forEach((k) => { const a = this.tele.validAt(k); if (a === null || now - a > T.pollAfterMs) this.sig.poll(k, now); });
+            this._pollMoving(now);
             // the tyres, while the tyre block is chosen (the car is not known to notify them)
             if ((this.get('leftBlock') || 'tyres') === 'tyres' && now - (this.tyrePollAt || -1e12) >= T.tyrePollMs) {
                 this.tyrePollAt = now;
@@ -508,20 +539,48 @@ class Engine extends EventEmitter {
             const sc = this._scale();
             this.out.sheets(sc, { numerals: this.get('scaleLabels') || 'both' });
             this.out.setPreload(this.get('preload') !== false);
-            const willShow = d.show || d.reason === 'hold';
-            if (willShow || this.ticks % 8 === 0) {
-                const view = this._view(now, dt, sc, s);
-                this._count(this.out.apply(view), now);
-            }
-            // the test pattern follows the same decision as the theme: every release reason takes it away too
-            const test = this.test && d.show;
-            if (test) this.out.testPattern(true);
-            else if (this.out.test) this.out.testPattern(false);
-            this.out.setShown(d.show && !this.test);
-            const paused = this.wdPauseUntil && now < this.wdPauseUntil && this.wdPauseUntil - now <= 4000;
-            if (d.show && !paused && this.get('watchdog') !== false && now - this.lastArm >= T.watchdogArmMs) { this.out.watchdog(true); this.lastArm = now; this._count(1, now); }
+            this.out.batch(() => this._draw(d, s, sc, now));
         }
         this._status(now, s);
+    }
+
+    /** What a tick sends: the view, the test pattern, shown or not, the watchdog. */
+    _draw(d, s, sc, now) {
+        const willShow = d.show || d.reason === 'hold';
+        if (!d.show) this.rate.frames.clear();       // the time hidden is no wait between two frames
+        if (willShow || this.ticks % 8 === 0) {
+            this._count(this.out.apply(this._view(now, sc, s)), now);
+            if (d.show) this.rate.frames.add(1, now);
+        }
+        // the test pattern follows the same decision as the theme: every release reason takes it away too
+        const test = this.test && d.show;
+        if (test) this.out.testPattern(true);
+        else if (this.out.test) this.out.testPattern(false);
+        this.out.setShown(d.show && !this.test);
+        const paused = this.wdPauseUntil && now < this.wdPauseUntil && this.wdPauseUntil - now <= 4000;
+        if (d.show && !paused && this.get('watchdog') !== false && now - this.lastArm >= T.watchdogArmMs) { this.out.watchdog(true); this.lastArm = now; this._count(1, now); }
+    }
+
+    /** A frame between two ticks: the rev pointers alone, and only while the theme shows. Left out when the service is behind. */
+    _motion() {
+        const now = this.now();
+        this._pollMoving(now);
+        if (!this.out || !this.decision.show || this.test || this.out.busy()) return;
+        const rpm = this.demo || num(this.tele.get('rpm')) ? this._glide(now) : null;
+        if (rpm === null) return;
+        this.out.batch(() => this._count(this.out.move(V.motion(rpm, this.lastScale)), now));
+        this.rate.frames.add(1, now);
+    }
+    /** Keeps speed and rpm fresh: the car notifies only on change, and not at every change. */
+    _pollMoving(now) {
+        if (!this.sig) return;
+        ['speed', 'rpm'].forEach((k) => { const a = this.tele.validAt(k); if (a === null || now - a >= T.pollAfterMs[k] || now < a) this.sig.poll(k, now); });
+    }
+    /** The rpm to draw now. */
+    _glide(now) {
+        const dt = (now - this.glideAt) / 1000;
+        this.glideAt = now;
+        return this.glide.at(now, dt);
     }
 
     /** The car's values now; the clock run on from when the cluster last sent it. */
@@ -535,14 +594,15 @@ class Engine extends EventEmitter {
         return t;
     }
 
-    _view(now, dt, sc, s) {
+    _view(now, sc, s) {
         let t;
         if (this.demo) t = this._demoSnap(now);
         else t = this._snap(now);
         const rpmIn = num(t.rpm) ? t.rpm : null;
         const leadMs = Number(this.get('shiftLead')) || 0;
         const rpmLead = this.demo ? rpmIn : (num(rpmIn) ? this.lead.feed(rpmIn, now, leadMs, 300) : null);
-        const rpmShown = num(rpmIn) ? this.spring.step(rpmIn, dt) : null;
+        if (num(rpmIn)) this.glide.feed(rpmIn, now);     // the demo's; the car's own are fed as they come
+        const rpmShown = num(rpmIn) ? this._glide(now) : null;
         const cold = R.coldLimit(t.oil, sc, this._coldOpts());
         const shift = this.lights.update(rpmLead, sc, cold, now, this.get('shiftFlash') !== false);
         const dn = this.get('nightDim') || 'auto';
@@ -555,17 +615,13 @@ class Engine extends EventEmitter {
         });
     }
 
-    _count(n, now) {
-        this.msgs += n;
-        this.msgWindow.push([now, n]);
-        while (this.msgWindow.length && (now - this.msgWindow[0][0] > 5000 || now < this.msgWindow[0][0])) this.msgWindow.shift();
-    }
+    _count(n, now) { this.rate.msgs.add(n, now); }
 
     /* ---------------- demo, restore, test ---------------- */
     startDemo() {
         if (!this._parked()) return 'The demo plays only while the car is parked';
         this.demo = { start: this.now(), sim: new DieselSim({ oilStart: 45, fuelL: num(this.tele.get('fuelL')) ? this.tele.get('fuelL') : 38 }) };
-        this.spring.reset(0);
+        this.glide.reset(0);
         this.log.info('demo started (parked)');
         this._tick();
         return '';
@@ -629,7 +685,6 @@ class Engine extends EventEmitter {
         // the scale and the cold limit as the settings and the car say now (also while no view is built: M Track off)
         const sc = this._scale();
         const cold = this.demo ? this.lastCold : R.coldLimit(this.tele.get('oil'), sc, this._coldOpts());
-        const rate = this.msgWindow.reduce((a, m) => a + m[1], 0) / 5;
         const sigs = this.sig ? this.sig.status() : {};
         return {
             showing: d.show, reason: d.reason, reasonText: Gd.REASONS[d.reason] || d.reason,
@@ -643,7 +698,10 @@ class Engine extends EventEmitter {
             bc: { mode: this.get('bcMode'), page: this.pages.current(), clicks: this.bc.clicks, source: this.bc.lastSource,
                 available: this.bc.available(), lastAt: this.lastBc || null, peekLeft: this.peek.left(now) },
             errors: this.guard.count(), tripped: this.guard.tripped(), killed: this.killed, killPath: this.killPath,
-            msgRate: Math.round(rate), engine: this.tele.get('engine'), sign: this._limit(now), lim: this._lim(now),
+            msgRate: Math.round(this.rate.msgs.per(now)),
+            // frames sent a second and the longest wait between two; new rpm values a second, as the car sent them and as read
+            motion: { fps: Math.round(this.rate.frames.per(now)), gap: this.rate.frames.gap(now), sent: Math.round(this.rate.sent.per(now) * 10) / 10, read: Math.round(this.rate.read.per(now) * 10) / 10 },
+            engine: this.tele.get('engine'), sign: this._limit(now), lim: this._lim(now),
         };
     }
     _status(now, s) {

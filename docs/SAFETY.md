@@ -40,7 +40,7 @@ it should, and never shows numbers it does not have.
 
 ## When M Track releases the cluster
 
-It checks every 33 ms while showing (4 times a second otherwise). The first condition below that fails hides
+It checks every 33 ms while showing (4 times a second otherwise); the frames in between only move the rev pointers. The first condition below that fails hides
 every layer in the same tick: cluster-render flushes a target's changes together, so the theme goes whole. After
 the conditions all hold again, it waits 1 s before showing.
 
@@ -63,8 +63,8 @@ the conditions all hold again, it waits 1 s before showing.
 | BMW's BC card (BC peek) | BC button setting "Show BMW's BC" after a press | setting |
 | BMW display in this driving mode | the mode is set to BMW cluster | settings |
 
-Speed and rpm are notified by the car only when they change. When no notification has come for 200 ms, M Track
-asks the car (the getter, one request at a time, backing off after failures). A speed that stops completely is
+Speed and rpm are notified by the car only when they change. When no notification has come for a moment (rpm
+40 ms, speed 100 ms), M Track asks the car (the getter, one request at a time, backing off after failures). A speed that stops completely is
 therefore released, not frozen on screen.
 
 ## If the app itself stops
@@ -87,8 +87,10 @@ therefore released, not frozen on screen.
 
 - Every readout comes from a car signal. With no valid value (none sent yet, or one the car marks invalid) it reads
   `--` (dashes), the dials and brackets show no pointer (no rpm is not shown as 0, and not as OFF). Nothing is
-  estimated or invented. The car sends most values only when they change, so between messages the last valid one
-  stays; speed and rpm are asked for when none came for 200 ms (above), and the clock runs on from the cluster's
+  invented. The rev pointers move smoothly between the car's rpm values: for a moment they run on along the recent
+  change, at most 150 rpm (2.5 % of the diesel's scale) past the last value, and come back to it when no new one
+  follows. The shift lights go by the car's value (and their own *Light-up lead*, 40 ms by default). The car sends most values only when they change, so between messages the last valid one
+  stays; speed and rpm are asked for when none came for a moment (above), and the clock runs on from the cluster's
   last time (the cluster's own --:-- is kept).
 - The tyre pressures and temperatures are BMW's own TPMS values, read (never written) every 10 s; BMW's TPMS
   telltale and its tyre page stay the authority. The pressure unit (bar, psi or kPa) is taken from the first value

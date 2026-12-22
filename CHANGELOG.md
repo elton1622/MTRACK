@@ -1,5 +1,19 @@
 # Changelog
 
+## M Track 0.4.4 (2026-12-22)
+
+- **The revs move at 60 frames a second instead of 30, evenly and with less delay.** The limit was M Track's own loop:
+  it was written for a display service that passes changes on 30 times a second, but cluster-render passes them on at
+  once. On a simulated pull with an rpm from the car every 100 ms, each frame's step varies by a tenth instead of a
+  third, and the pointers are 82 ms behind the engine instead of 102.
+- Between the car's rpm values the pointers now run on along the recent change (at most 150 rpm past the last value)
+  instead of stopping and starting with each one. A gear change or a lifted throttle drops the old direction at once.
+- The car is asked for the rpm when it has sent none for 40 ms, and for the speed after 100 ms (both 200 ms before).
+  Where the car answers with new values, the pointers are about 32 ms behind.
+- Both brackets reach the cluster in the same frame. The safety checks run as often as before.
+- *Appearance → Rev brackets' motion* goes back to 30 frames a second. *Diagnostics* has a `Revs` row: the frames a
+  second, the longest wait between two, and how many new rpm values a second the car gives.
+
 ## M Track 0.4.3 (2026-12-22)
 
 - **The dials' needles stand in the dial's perspective, like BMW's.** They were straight bars with a square foot and

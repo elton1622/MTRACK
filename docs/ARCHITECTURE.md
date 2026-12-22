@@ -7,10 +7,10 @@
  Light, CheckControl, ...                                  │                                1920 x 720, over the gauges,
                                                            ▼                                under the telltales
                                      mt_engine ── mt_guard (supervisor) ── show / hide ──▶  layers flushed together,
-                                        │   ├─ mt_rpm (scale, cold limit, shift lights)     30 a second
+                                        │   ├─ mt_rpm (scale, cold limit, shift lights)     as they come
                                         │   ├─ mt_bc (BC button, pages, peek)
                                         │   ├─ mt_modes (theme per driving mode)
-                                        │   └─ mt_smooth (spring, lead)
+                                        │   └─ mt_smooth (rev glide, lead)
                                         ▼
                                      mt_view (pure: uniforms + strings per layer) ──▶ mt_cluster ──▶ cluster_render_client.js ──▶ socket
                                         ▲                                                (diffs)        (MPL-2.0, unmodified)
@@ -37,7 +37,7 @@
 | `mt_fonts.js`, `mt_font_*.js` | the two distance-field faces (baked by `tools/bake_font.py`) |
 | `mt_engine.js` | ties it together; demo, restore, test pattern, watchdog test, status |
 | `mt_page.js`, `mt_preview.js` | the centre-screen app and its live miniature |
-| `mt_smooth.js` | the blades' spring and the shift lights' optional look-ahead |
+| `mt_smooth.js` | the rev pointers' glide between the car's rpm messages, and the shift lights' optional look-ahead |
 | `mt_format.js`, `mt_readouts.js` | how each readout is written (speed, clock, units) and the BC / side-block readouts |
 | `mt_sim.js` | the deterministic diesel model (demo and emulator) |
 | `mt_sign.js` | M Track's own speed-limit sign and LIM ASSIST: which of the car's limits may be drawn, how its figure counts, and the limiter's state |
@@ -70,14 +70,31 @@ position and its pointer's place, about 100 bytes each).
 
 ## Safety flow
 
-Every tick (33 ms while showing, 250 ms otherwise) the engine builds the supervisor state (settings, kill file,
+Every tick (33 ms while showing, 250 ms otherwise; the frame between two ticks only moves the rev pointers) the engine builds the supervisor state (settings, kill file,
 error guard, renderer link and target, Check Control, signal freshness, demo/parked, BC peek, driving-mode theme)
 and `mt_guard.blocker()` returns the first reason to stay off. Hiding is immediate and atomic; showing waits for
 1 s of all-clear. Off, kill file and error trip close the connection (the service drops everything at once).
 
 ## Rendering budget
 
-The KOMBI renders the scene itself; M Track sends uniforms when values change, at most at cluster-render's tick
-(30 a second). Motion is smoothed in the app (a critically damped spring at 30 updates a second), because the
-G01's KOMBI was seen not to play renderer animations. Shaders stay far under the marks seen on cars (bimmer-lab's
+The KOMBI renders the scene itself; M Track sends uniforms when values change, and cluster-render passes them on at
+once (docs/RESEARCH.md, "Frame rate"). The rev pointers move 60 times a second (*Appearance → Rev brackets' motion*
+makes it 30), everything else with the 33 ms tick. A frame goes out in one write, so both brackets reach the KOMBI
+together, and one is left out while the service is behind with reading. The frames are counted from when the last one
+was due: neither their work nor a late timer adds up.
+
+Motion is made in the app, because the G01's KOMBI was seen not to play renderer animations. The car sends the rpm
+only now and then (how often is not known for the G21; Diagnostics' `Revs` row counts it), so `Glide` runs the
+pointers on along the recent slope until the next value is due (60 % of it, at most 150 rpm past the last value),
+through a spring as stiff as the values are frequent. Measured from the simulated car to the stand-in service on Node
+8.16.2, on a pull of 1,800 rpm/s with an rpm every 100 ms, against 0.4.3:
+
+| | 0.4.3 | 0.4.4 |
+|---|---|---|
+| frames a second, longest wait | 30, 35 ms | 60, 19 ms |
+| a frame's step | 60 rpm ± 21 | 30 rpm ± 3 |
+| behind the engine | 102 ms | 82 ms; 32 ms if the car answers M Track's own reads (every 40 ms) with new values |
+| processor (of one core here, not the head unit) | 4.8 % | 5.9 % |
+
+Shaders stay far under the marks seen on cars (bimmer-lab's
 shader budget: 32 texture reads, ~8k inlined tokens, ~22 uniform vectors with long loops on a G21).

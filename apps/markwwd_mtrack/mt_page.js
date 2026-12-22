@@ -47,7 +47,7 @@ const TABS = [
     ['home', 'Home'], ['preview', 'Theme preview'], ['look', 'Appearance'], ['rpm', 'RPM'], ['shift', 'Shift lights'],
     ['bc', 'BC widgets'], ['modes', 'Driving modes'], ['diag', 'Diagnostics'], ['about', 'About'],
 ];
-const LOOK_KEYS = ['palette', 'brightness', 'nightDim', 'nightLevel', 'blackLevel', 'revFill', 'scaleLabels', 'modeTag', 'speed2', 'speedCal', 'strip', 'gearWindowX', 'carBadge', 'badgeWindowX', 'badgeWindowY', 'carHold', 'carSign', 'limSymbol', 'carLim', 'clock24', 'tankLitres'];
+const LOOK_KEYS = ['palette', 'brightness', 'nightDim', 'nightLevel', 'blackLevel', 'revFill', 'frameRate', 'scaleLabels', 'modeTag', 'speed2', 'speedCal', 'strip', 'gearWindowX', 'carBadge', 'badgeWindowX', 'badgeWindowY', 'carHold', 'carSign', 'limSymbol', 'carLim', 'clock24', 'tankLitres'];
 const RPM_KEYS = ['engineProfile', 'rpmMax', 'redline', 'warnBand', 'coldEngine', 'coldLimit', 'coldWarmC'];
 const SHIFT_KEYS = ['shiftLights', 'shiftStart', 'shiftPoint', 'shiftFlash', 'gearFlash', 'shiftStyle', 'shiftLead'];
 const BC_KEYS = ['bcMode', 'bcPeekSec', 'bcPage_setup', 'bcPage_trip', 'bcPage_range', 'bcPage_dist', 'bcPage_temps', 'leftBlock', 'leftTop', 'leftBottom', 'rightTop', 'rightBottom'];
@@ -431,13 +431,14 @@ class Page {
             ['Renderer', (r.link || 'off') + ' \u00b7 panel ' + (r.target || '-') + (r.holder ? ' (' + r.holder + ')' : '') + ' \u00b7 ' + Object.keys(r.layers || {}).map((k) => r.layers[k] + ' ' + k).join(', ')],
             ['Features', r.features ? Object.keys(r.features).filter((k) => r.features[k] === true).join(', ') : '-'],
             ['Messages', st.msgRate + ' per second to cluster-render'],
+            ['Revs', this.motionInfo(st.motion)],
             ['Errors', st.errors + (st.tripped ? ' (stopped: switch M Track off and on)' : '') + (r.layerError ? ' \u00b7 ' + r.layerError : '')],
             ['Kill file', (st.killed ? 'FOUND' : 'absent') + ' \u00b7 ' + (st.killPath || '')],
             ['Centre screen', this.screenInfo()],
         ];
         lines.forEach((l, i) => {
-            cv.text(l[0], CX, 108 + i * 28, 15, COL.faint, { font: 'bold', literal: true });
-            cv.text(String(l[1]).slice(0, 84), CX + 120, 108 + i * 28, 15, COL.text, { literal: true });
+            cv.text(l[0], CX, 108 + i * 26, 15, COL.faint, { font: 'bold', literal: true });
+            cv.text(String(l[1]).slice(0, 84), CX + 120, 108 + i * 26, 15, COL.text, { literal: true });
         });
         (r.errors || []).slice(-1).forEach((e) => cv.text('\u00b7 ' + (e.what + ': ' + e.reason).slice(0, 92), CX, 312, 14, COL.red, { literal: true }));
         // signals
@@ -465,6 +466,12 @@ class Page {
         this.button(cv, CX + 414, by, 190, 44, 'Watchdog test', () => { const m = eng.watchdogTest(); if (m) this.flash(m); }, 'dwd', '');
         this.button(cv, CX + 616, by, 170, 44, 'Car signals', () => this.carSignals(), 'dsig', '');
         this.rows(cv, SAFETY_KEYS.slice(1), CX, by + 58, 396, 2, bottom);
+    }
+    /** The rev pointers' motion: frames sent, the longest wait between two, and how often the car gives a new rpm. */
+    motionInfo(m) {
+        if (!m) return '-';
+        return (m.fps ? m.fps + ' frames/s (longest wait ' + Math.round(m.gap) + ' ms)' : 'not showing') +
+            ' \u00b7 new rpm from the car: ' + m.sent + '/s sent, ' + m.read + '/s read';
     }
     /** What the centre screen can do here: the kit's GPU renderer (touch on these pages) and the controller gate (the knob). */
     screenInfo() {

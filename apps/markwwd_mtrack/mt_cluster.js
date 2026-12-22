@@ -6,6 +6,9 @@
  *   out.start()                 connect; assets, fonts and every layer are made hidden at once (the client
  *                               sends them when the socket opens, text once the service says it takes text)
  *   out.apply(view)             send what changed since the last view (uniforms, strings, colours, places)
+ *   out.move(uniforms)          the same for a few uniforms alone (the frames between two views)
+ *   out.batch(fn)               what fn sends, in one write: the service reads it whole and passes it on as one frame
+ *   out.busy()                  the service is behind with reading: a frame may be left out
  *   out.setShown(on)            every layer visible or hidden in one go (cluster-render flushes a target's
  *                               changes together, so the theme appears and goes whole)
  *   out.setPreload(on)          keep the scene loaded while hidden (instant return; iDrive 7)
@@ -236,11 +239,10 @@ class ClusterOut extends EventEmitter {
         this.log.info('static art drawn in ' + (Date.now() - t0) + ' ms (max ' + scale.max + ', numerals ' + ((opts && opts.numerals) || 'both') + ')');
     }
 
-    /** Sends what changed in view (mt_view.build()). Returns the number of messages sent. */
-    apply(view) {
+    /** Sends the uniforms of { layer: { name: [numbers] } } that changed. Returns the number of messages sent. */
+    move(U) {
         if (!this.cr) return 0;
         let n = 0;
-        const U = view.uniforms;
         Object.keys(U).forEach((layer) => {
             const ref = this.refs[layer];
             if (!ref) return;
@@ -254,6 +256,25 @@ class ClusterOut extends EventEmitter {
                 n++;
             });
         });
+        return n;
+    }
+    /**
+     * Runs fn and sends all it sends in one write. The service passes on what it has read as soon as it has read it:
+     * written one by one, the two brackets of a frame could go to the KOMBI as two frames.
+     */
+    batch(fn) {
+        const sock = this.cr && this.cr.sock;
+        if (!sock || !sock.cork) { fn(); return; }
+        sock.cork();
+        try { fn(); } finally { sock.uncork(); }
+    }
+    busy() { return !!(this.cr && this.cr.blocked); }
+
+    /** Sends what changed in view (mt_view.build()). Returns the number of messages sent. */
+    apply(view) {
+        if (!this.cr) return 0;
+        const U = view.uniforms;
+        let n = this.move(U);
         // the test pattern's boxes follow the windows
         if (this.refs.test && U.bg) n += this._testWindows(U.bg);
         const T = view.texts;

@@ -241,13 +241,14 @@ const PROFILES = {
 
 /** Timings (ms) and the guards' fixed bounds. */
 const TIMING = {
-    tickMs: 33,              // the render loop while shown: cluster-render flushes at most 30 times a second
+    tickMs: 33,              // while shown: signals, safety and every readout this often ...
+    frameMs: 1000 / 60,      // ... and the rev pointers this often (cluster-render passes each change on at once)
     idleMs: 250,             // the supervisor while hidden
     showHoldMs: 1000,        // every condition holds this long before M Track shows
     speedStaleMs: 1000,      // no valid speed for this long: released (bounds below)
     speedStaleMinMs: 500, speedStaleMaxMs: 3000,
     rpmStaleMs: 1500,
-    pollAfterMs: 200,         // ask the car for speed / rpm when no notification came for this long
+    pollAfterMs: { speed: 100, rpm: 40 },    // ask the car for them when no notification came for this long
     tyrePollMs: 10000,        // and for the tyres this often
     probeDelayMs: 20000,      // the car's speed-limit signals are subscribed this long after the start (the theme first)
     probeSettleMs: 10000,     // and count as subscribed safely once the app still runs this long after

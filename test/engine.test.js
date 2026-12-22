@@ -29,6 +29,9 @@ class FakeOut extends EventEmitter {
     sheets() {}
     setPreload() {}
     apply() { if (this.throwNext) { this.throwNext = false; throw new Error('a view the renderer could not take'); } return 0; }
+    move(U) { this.moves = (this.moves || 0) + 1; this.moved = U; return 0; }
+    batch(fn) { fn(); }
+    busy() { return !!this.behind; }
     testPattern(on) { this.test = !!on; }
     setShown(on) { this.shown = !!on; if (!on) this.wd.push(false); }
     watchdog(on) { this.wd.push(!!on); }
@@ -98,6 +101,74 @@ module.exports = {
         assert.ok(ticks >= 2, 'the loop went on after the throw (' + ticks + ' ticks)');
         assert.strictEqual(r.eng.guard.count(), 1);
         assert.strictEqual(r.eng.decision.reason, 'error');
+    },
+    'while shown: 60 frames a second, every other one a whole tick, without drift'() {
+        // the loop on a clock of its own: each frame's work takes 0-3 ms and its timer comes 0-2 ms late
+        const r = rig(), e = r.eng;
+        let t = 5000, k = 0;
+        const odd = (n) => (k = (k * 7 + 3) % 101) % (n + 1);
+        e.mono = () => t;
+        const ticks = [], frames = [];
+        e._tick = () => { ticks.push(t); frames.push(t); t += odd(3); };
+        e._motion = () => { frames.push(t); t += odd(3); };
+        const run = (ms) => { ticks.length = frames.length = 0; const end = t + ms; while (t < end) { e._loop(); t += e._nextMs() + odd(2); } };
+        const longest = (a) => a.slice(1).reduce((m, x, i) => Math.max(m, x - a[i]), 0);
+        e.decision = { show: false, reason: 'mode' };
+        run(2000);
+        assert.ok(frames.length === 8 && ticks.length === 8, 'hidden: 4 whole ticks a second');
+        e.decision = { show: true, reason: '' };
+        run(10000);
+        assert.ok(Math.abs(frames.length - 600) <= 2, frames.length + ' frames in 10 s');
+        assert.ok(Math.abs(ticks.length - 300) <= 2, ticks.length + ' whole ticks in 10 s');
+        assert.ok(longest(ticks) <= 40 && longest(frames) <= 22, longest(ticks) + ', ' + longest(frames));
+        // held up for 150 ms: the first thing after it is a whole tick, and no frames in a burst
+        t += 150; ticks.length = frames.length = 0;
+        const t0 = t;
+        for (let i = 0; i < 4; i++) { e._loop(); t += e._nextMs() + odd(2); }
+        assert.strictEqual(ticks[0], t0);
+        assert.ok(frames[3] - frames[0] >= 45, 'no catching up: ' + (frames[3] - frames[0]) + ' ms for three frames');
+        r.st.set('frameRate', '30');
+        run(10000);
+        assert.ok(Math.abs(frames.length - 300) <= 2 && ticks.length === frames.length, 'the setting: 30, each a whole tick');
+    },
+    async 'the running loop moves the pointers between its ticks, and counts them for Diagnostics'() {
+        const r = rig(), e = r.eng, t0 = Date.now();
+        e.now = e.tele.now = Date.now;
+        r.show();
+        let n = 0;
+        const feed = setInterval(() => {
+            r.feed(V2, 'statusCarSpeed2', { speedVehicleCentreOfGravity: 3200 });
+            r.feed(CDS, 'statusEngineSpeed2', { actualValueRPMEngineCrankshaft: (1800 + (n += 25) % 1000) * 4 });
+        }, 50);
+        e._schedule(0);
+        while (!(e.out && e.out.moves > 10) && Date.now() - t0 < 8000) await sleep(20);
+        clearInterval(feed);
+        const out = e.out, motion = e.status().motion;
+        e.stop();
+        assert.ok(out.moves > 10, 'moves: ' + out.moves);
+        assert.deepStrictEqual(Object.keys(out.moved), ['revL', 'revR']);
+        assert.ok(motion.fps > 0 && motion.gap > 0, JSON.stringify(motion));
+        assert.ok(motion.sent > 0 && motion.read === 0, 'new values the car sent: ' + JSON.stringify(motion));
+    },
+    'the frames between two ticks: only while shown, only the pointers, left out when the service is behind'() {
+        const r = rig(), e = r.eng;
+        e._motion();
+        r.drive(50, 'D'); r.go(100);
+        const out = e.out;
+        e._motion();
+        assert.strictEqual(out.moves, undefined, 'nothing while hidden');
+        r.show();
+        e._motion();
+        assert.strictEqual(out.moves, 1);
+        out.behind = true; e._motion();
+        assert.strictEqual(out.moves, 1, 'left out');
+        out.behind = false;
+        e.tele.set('rpm', null); e._motion();
+        assert.strictEqual(out.moves, 1, 'no rpm: the next tick decides');
+        assert.strictEqual(r.eng.settings.get('frameRate'), '60');
+        assert.strictEqual(Math.round(e._frameMs()), 17);
+        r.st.set('frameRate', '30');
+        assert.strictEqual(Math.round(e._frameMs()), 33);
     },
     'the test pattern gives way like the theme (a Check Control message, BMW display now)'() {
         const r = rig();

@@ -55,6 +55,32 @@ module.exports = {
         const n3 = out.apply(view(2100));
         assert.strictEqual(n3, 4, 'a new rpm is two uniforms on each bracket, its scale position and its pointer (' + n3 + ')');
     },
+    'the frames between two views: the pointers alone, the same places as in the view, in one write'() {
+        const out = new ClusterOut({ log: quiet, now: () => 0, Client: MockClient });
+        out.start();
+        const c = MockClient.last;
+        c.texts = true; c.emit('ready');
+        const get = () => undefined, sc = R.resolveScale(get, 'diesel');
+        const view = (rpm) => V.build({ t: { speed: 50, rpm, oil: 90, coolant: 90, stage: 'D', gear: 3, mode: 'sport' }, sc, cold: null, rpm,
+            shift: { lit: 0, flash: false, on: true }, mode: 'sport', bc: { page: 'trip', index: 0, count: 4 }, demo: false, night: false, get });
+        out.apply(view(2000));
+        assert.strictEqual(out.move(V.motion(2000, sc)), 0, 'where the view had them');
+        const log = [];
+        c.sock = { cork: () => log.push('cork'), uncork: () => log.push('uncork') };
+        const uniform = c.uniform.bind(c);
+        c.uniform = (r, name, v) => { log.push(name); uniform(r, name, v); };
+        out.batch(() => assert.strictEqual(out.move(V.motion(2100, sc)), 4));
+        assert.deepStrictEqual(log, ['cork', 'u_rpm', 'u_ptr', 'u_rpm', 'u_ptr', 'uncork']);
+        assert.strictEqual(out.apply(view(2100)), 0, 'the next view has nothing to add');
+        [NaN, null, undefined, -50, 99999].forEach((x) => Object.keys(V.motion(x, sc).revL).forEach((k) => V.motion(x, sc).revL[k].forEach((n) => assert.ok(isFinite(n)))));
+        // what is sent goes out even when the drawing throws
+        log.length = 0;
+        assert.throws(() => out.batch(() => { throw new Error('x'); }));
+        assert.deepStrictEqual(log, ['cork', 'uncork']);
+        assert.strictEqual(out.busy(), false);
+        c.blocked = true;
+        assert.strictEqual(out.busy(), true);
+    },
     'BMW\'s door picture has the middle: the centre layer is hidden for it and comes back after'() {
         const out = new ClusterOut({ log: quiet, now: () => 0, Client: MockClient });
         out.start();

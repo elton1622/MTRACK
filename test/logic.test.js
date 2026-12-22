@@ -5,7 +5,7 @@ const D = require(A + 'mt_decode');
 const R = require(A + 'mt_rpm');
 const M = require(A + 'mt_modes');
 const F = require(A + 'mt_format');
-const { Spring, Lead } = require(A + 'mt_smooth');
+const { Glide, GLIDE, Lead } = require(A + 'mt_smooth');
 const { DieselSim } = require(A + 'mt_sim');
 const C = require(A + 'mt_config');
 
@@ -598,13 +598,55 @@ module.exports = {
         assert.strictEqual(F.duration(65), '1:05');
         assert.strictEqual(F.dec1(5.94), '5.9');
     },
-    'spring settles without overshoot'() {
-        const s = new Spring(28);
-        s.step(0, 0.033);
-        let max = 0, x = 0;
-        for (let i = 0; i < 60; i++) { x = s.step(4000, 0.033); max = Math.max(max, x); }
-        assert.strictEqual(x, 4000);
-        assert.ok(max <= 4000.5, max);
+    'the rev glide: an even sweep between the car\'s messages, little lag, back to the car\'s value at rest'() {
+        // the engine pulls at 1,800 rpm/s, the car sends the rpm every 100 ms, drawn 60 times a second
+        const g = new Glide(), rpm = (t) => 1000 + 1.8 * Math.min(t, 1500), out = [];
+        let sent = -1;
+        for (let k = 0; k * 1000 / 60 < 3000; k++) {
+            const t = k * 1000 / 60;
+            if (Math.floor(t / 100) > sent && t < 1600) { sent = Math.floor(t / 100); g.feed(Math.round(rpm(sent * 100)), t); }
+            out.push([t, g.at(t, 1 / 60)]);
+        }
+        const steps = out.slice(1).map((p, i) => [p[0], p[1] - out[i][1]]).filter((p) => p[0] > 600 && p[0] < 1450).map((p) => p[1]);
+        const min = Math.min.apply(null, steps), max = Math.max.apply(null, steps);
+        assert.ok(min > 20 && max < 40, 'about 30 rpm each frame (1,800 / 60), never a stop: ' + min.toFixed(1) + ' to ' + max.toFixed(1));
+        const mid = out.filter((p) => p[0] >= 1000)[0];
+        assert.ok(rpm(mid[0]) - mid[1] < 0.1 * 1800 && rpm(mid[0]) - mid[1] > 0, 'under a message behind the engine: ' + (rpm(mid[0]) - mid[1]).toFixed(0) + ' rpm');
+        assert.ok(Math.max.apply(null, out.map((p) => p[1])) <= 3700 + GLIDE.cap, 'never further past than the cap');
+        assert.strictEqual(out[out.length - 1][1], 3700, 'at rest on the car\'s value');
+    },
+    'the rev glide: the same value read again is no news, a gap or a clock set back gives no slope'() {
+        const g = new Glide();
+        assert.strictEqual(g.at(0, 0.016), null, 'nothing before the first value');
+        g.feed(2000, 0);
+        assert.strictEqual(g.at(0, 0.016), 2000, 'stands at the first value');
+        g.feed(2100, 100);
+        const m = g.m;
+        g.feed(2100, 140);
+        assert.strictEqual(g.m, m); assert.strictEqual(g.at0, 100);
+        g.feed(2000, 200);
+        assert.ok(g.m < 0, 'a turn drops the old slope at once');
+        g.feed(3000, 200 + GLIDE.gapMs);
+        assert.strictEqual(g.m, 0);
+        g.feed(3100, 700); g.feed(3150, 500);
+        assert.strictEqual(g.m, 0); assert.strictEqual(g.at0, 500);
+        g.feed(NaN, 520); g.feed(null, 530);
+        assert.strictEqual(g.s, 3150);
+        // a hard rev in neutral, 10,000 rpm/s with a value every 150 ms, then held: the cap holds against its own swing too
+        const hard = new Glide();
+        let v = 800, top = 0;
+        for (let k = 0; k < 120; k++) {
+            const t = k * 1000 / 60;
+            if (k % 9 === 0 && k <= 27) { v = 800 + 1500 * k / 9; hard.feed(v, t); }
+            top = Math.max(top, hard.at(t, 1 / 60) - v);
+        }
+        assert.ok(top > 50 && top <= GLIDE.cap, 'past the last value by ' + top.toFixed(0));
+        // the engine stops: down to 0 and never below
+        g.feed(700, 1000); g.feed(0, 1100);
+        for (let t = 1100; t < 3000; t += 17) assert.ok(g.at(t, 0.017) >= 0);
+        assert.strictEqual(g.at(3017, 0.017), 0);
+        g.reset(0);
+        assert.strictEqual(g.at(4000, 0.016), 0);
     },
     'lead only while revving fast, capped'() {
         const l = new Lead();
