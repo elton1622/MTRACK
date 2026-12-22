@@ -460,7 +460,7 @@ module.exports = {
         const cp = require('child_process'), fs = require('fs'), os = require('os'), path = require('path');
         if (cp.spawnSync('python3', ['--version']).error) return;       // no Python here (the car's test run): the PC covers it
         const f = path.join(os.tmpdir(), 'mt-unit-' + process.pid + '.json');
-        fs.writeFileSync(f, JSON.stringify({ interfaces: {
+        const db = { interfaces: {
             'de.bmw.infotainment.vehicle.Vehicle2': { fields: { statusCarSpeed2: { getter: 1, notifier: 1 } } },
             'de.bmw.dass.driverassistanceapplications.TrafficSignDisplayControl': { fields: { displaySpeedLimit: { getter: 1, notifier: 1 }, displayColor: { getter: 1 }, controlIt: { setter: 1 } } },
             'de.bmw.infotainment.fasus.FASuS': { fields: { statusNextSpeedLimitRecognition: { getter: 1, notifier: 1 }, statusSLITextMessage: { notifier: 1 }, statusParkAssist: { getter: 1 }, statusDCCLimiter: { getter: 1 }, statusLIM: { getter: 1 } } },
@@ -476,11 +476,15 @@ module.exports = {
             'de.bmw.x.Kombi9': { fields: { statusAnzeige: { dataRef: 'T.Wrap', notifier: { id: 1 } }, statusFarbe: { dataRef: 'UInt8', notifier: { id: 2 } } } },
         }, datatypes: { 'T.All': { type: 'struct', members: [{ name: 'dispSLDStatus', dataRef: 'UInt8' }] }, 'T.Wrap': { type: 'struct', members: [{ name: 'inner', dataRef: 'T.Tempo' }] }, 'T.Tempo': { type: 'typedef', dataRef: 'T.Tempo2' }, 'T.Tempo2': { type: 'struct', members: [{ name: 'tempoLimit', dataRef: 'UInt8' }] } }, instanceIDs: { 'de.bmw.x.PedalModule': { 1: 1 }, 'de.bmw.x.Pedal2': { 1: 1 }, 'de.bmw.x.SpeedAcceleration': { 1: 1 }, 'de.bmw.x.Kombi9': { 1: 1, 2: 2 }, 'de.bmw.dass.driverassistanceapplications.TrafficSignDisplayControl': { 1: 1 }, 'de.bmw.infotainment.fasus.FASuS': { 1: 1 },
             'de.bmw.infotainment.navigation.adasng.CCP': { Main_Instance: 7 }, 'de.bmw.infotainment.navigation.ADAS': { 1: 1 },
-            'de.bmw.dass.settingsdriverassistancefunctions.SettingsDriverAssistanceFunctions': { 1: 1 } } }));
-        const r = cp.spawnSync('python3', [path.join(__dirname, '..', 'tools', 'build_app.py'), '--pick', f], { encoding: 'utf8' });
-        fs.unlinkSync(f);
-        assert.strictEqual(r.status, 0, r.stderr);
-        const out = JSON.parse(r.stdout);
+            'de.bmw.dass.settingsdriverassistancefunctions.SettingsDriverAssistanceFunctions': { 1: 1 } } };
+        const pick = () => {
+            fs.writeFileSync(f, JSON.stringify(db));
+            const r = cp.spawnSync('python3', [path.join(__dirname, '..', 'tools', 'build_app.py'), '--pick', f], { encoding: 'utf8' });
+            fs.unlinkSync(f);
+            assert.strictEqual(r.status, 0, r.stderr);
+            return JSON.parse(r.stdout);
+        };
+        const out = pick();
         assert.deepStrictEqual(out.targets.map((t) => t.iface.split('.').pop()), ['TrafficSignDisplayControl', 'FASuS', 'CCP', 'SettingsDriverAssistanceFunctions', 'Kombi9', 'PedalModule', 'Pedal2']);
         assert.deepStrictEqual(out.targets.slice(5).map((t) => [t.about, t.fields, t.events]), [[true, { statusTempomat: 'rs' }, ['wheelKeys']], [true, { statusAll: 's' }, []]]);
         assert.deepStrictEqual([out.targets[4].fields, out.targets[4].others], [{ statusAnzeige: 's' }, ['2']], 'by what is in its type');
@@ -494,6 +498,16 @@ module.exports = {
             Object.keys(e).forEach((k) => { if (k[0] !== '_') assert.ok(/^(r|s|rs)$/.test(e[k]), i + '.' + k + ' read-only'); });
             assert.ok(!e._methods, 'no methods');
         });
+        // the G21: the display data has BMW's own symbol for the limiter. Then no interface is added for it, and what M Track draws from comes first
+        const last = (o) => o.targets.map((t) => t.iface.split('.').pop()), D = 'de.bmw.infotainment.displaydataserver.DisplayDataServer';
+        db.interfaces[D] = { fields: { functionalLibraryData: { dataRef: 'T.Lib', getter: { id: 1 }, notifier: { id: 2 } } } };
+        db.instanceIDs[D] = { 1: 1 };
+        db.datatypes['T.Lib'] = { type: 'struct', members: [{ name: 'xSpeedLimitAssist', dataRef: 'UInt8' }] };
+        assert.deepStrictEqual(last(pick()), ['TrafficSignDisplayControl', 'DisplayDataServer', 'FASuS', 'CCP', 'SettingsDriverAssistanceFunctions', 'Kombi9', 'PedalModule', 'Pedal2'], 'display data without it');
+        db.datatypes['T.Lib'].members.push({ name: 'ldmSym', dataRef: 'UInt8' });
+        const g21 = pick();
+        assert.deepStrictEqual(last(g21), ['TrafficSignDisplayControl', 'DisplayDataServer', 'FASuS', 'CCP', 'SettingsDriverAssistanceFunctions', 'Kombi9']);
+        assert.deepStrictEqual([g21.targets[1].fields, g21.targets[2].fields.statusLIM], [{ functionalLibraryData: 'rs' }, 'r']);
     },
     'the build adds a signal only when BMW\'s interface generator took it in a trial that can be trusted; else only for what a car installed with'() {
         const cp = require('child_process'), fs = require('fs'), os = require('os'), path = require('path');

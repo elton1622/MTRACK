@@ -564,6 +564,27 @@ module.exports = {
         assert.deepStrictEqual(shows(), [true, 1, false]);
         r.eng.stopDemo();
     },
+    async 'LIM ASSIST on the G21: from the cluster\'s display data to the symbol and its speed on the panel'() {
+        const { Live } = require(A + 'mt_probe');
+        const DDS = 'de.bmw.infotainment.displaydataserver.DisplayDataServer', r = rig();
+        r.show(0, 'P');
+        let notify = null;
+        const live = r.eng.probe = new Live({ now: r.now, log: null, clock: () => 't', lookMs: 0, targets: [{ iface: DDS, instance: '1', fields: { functionalLibraryData: 'rs' }, events: [] }],
+            signals: { watch: (i, n, h) => { notify = h.functionalLibraryData; return Promise.resolve({ available: true, shutdown() {} }); } } });
+        const panel = () => { const v = r.eng.previewModel().view; return [v.show.lim, v.uniforms.lim.u_part[0], v.texts.limSet.text]; };
+        const col = () => r.eng.previewModel().view.uniforms.lim.u_col.slice(0, 3);
+        const say = (sym, color, kmh) => notify({ speed: { kmH: 0 }, rpm: 780, currentGear: 1, ldmSym: sym, ldmSymColor: color, statusLimiter: 'STATUS_ACTIVE', cruiseCtrlSpeedHUD: kmh });
+        await live.start();
+        try {
+            assert.deepStrictEqual(panel(), [false, 0, '']);
+            say('LDM_SYM_NONE', 'LDM_OFF', 65535); assert.deepStrictEqual(panel(), [false, 0, '']);
+            say('LDM_SYM_SLD_ASSIST', 'LDM_ACTIVE', 46); assert.deepStrictEqual(panel(), [true, 1, '46']);
+            assert.deepStrictEqual(col(), C.PANELS.lim.active);
+            say('LDM_SYM_SLD_ASSIST', 'LDM_ACTIVE', 50); assert.deepStrictEqual(panel(), [true, 1, '50']);
+            say('LDM_SYM_SLD_ASSIST', 'LDM_STANDBY', 50); assert.deepStrictEqual([panel(), col()], [[true, 1, '50'], C.PANELS.lim.standby]);
+            say('LDM_SYM_NONE', 'LDM_OFF', 65535); assert.deepStrictEqual(panel(), [false, 0, '']);
+        } finally { live.stop(); }
+    },
     'sample limits stay in the demo when the car sends none'() {
         const r = rig();
         r.show(0, 'P');

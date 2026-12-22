@@ -66,13 +66,32 @@ asked, did not answer either). **On the road the G21 does send its limit**: M Tr
 **What the G21 has (0.4.4's live values, photographed December 22).** On this car: `FASuS`,
 `TrafficSignRecognition` (the sign M Track draws: 90 as class 18, 50), `SignRecognitionFrontCamera` and `...Legacy`,
 `Guidance`, `GuidanceEventList`, `GuidanceRenderedContent` and `DisplayDataServer`. Never seen on it:
-**`TrafficSignDisplayControl`, the only one known to say the limiter's state**, `CCP`, `SettingsDriverAssistanceFunctions`,
+**`TrafficSignDisplayControl`, the limiter's signal by its names**, `CCP`, `SettingsDriverAssistanceFunctions`,
 `MultimodalControlDriverAssistance`, `DisplayDataServer2`, `DisplayEfficiencyTrainer`, `MapApiLinksSD` and `...SDLow`.
-So LIM ASSIST has no source there. The likeliest one is
-`de.bmw.infotainment.displaydataserver.DisplayDataServer` · `functionalLibraryData`: another app reads the gear
-(`currentGear`), the speed and the revs from it, it comes 12 to 21 times a second, and its type names a speed limit or a sign
-(the build found it so). M Track up to 0.4.4 closed it for its rate, so its other members have not been seen. 0.4.5
-keeps it open and lists it in *Diagnostics → Car signals → Limiter*.
+The limiter's state comes from the last one:
+
+**What says the limiter's state on the G21** (0.4.5's Limiter list, photographed after a drive on December 22 with the
+limiter switched on and off four times): `de.bmw.infotainment.displaydataserver.DisplayDataServer` · `functionalLibraryData`,
+read and notified, 12 to 21 times a second, the enums as names. By its members' names it feeds the head-up display. Beside the speed
+(`speed.kmH`), the revs (`rpm`) and the selector
+(`currentGear`: 1 in P, 2 in R, 4 in D, the gear itself not) it has:
+
+| Member | Limiter off | Limiter on |
+|---|---|---|
+| `ldmSym` | `LDM_SYM_NONE` | `LDM_SYM_SLD_ASSIST` |
+| `ldmSymColor` | `LDM_OFF` | `LDM_ACTIVE` |
+| `statusLimiter` | `STATUS_INACTIVE` | `STATUS_ACTIVE` |
+| `cruiseCtrlSpeedHUD` | 65535 | the set speed in km/h (46, 50 and 53 seen) |
+
+All four changed in the same second, every time. The colour's other names are in the type of its neighbour
+`activeCruiseControl.barsColorACC` (`LDM_OFF` 0, `LDM_ACTIVE` 1, `LDM_PASSOVER` 2, `LDM_STANDBY` 3, `LDM_CRITICAL` 4) and were not seen
+for the limiter: BMW's own display shows a white LIM ASSIST on this car when parked with the limiter standing by, and what
+the display data says then is not known yet.
+
+To compare, `FASuS` · `displayDriverAssistenceSystemLongitudinalGuidance` changed with it:
+`activeFunctionDriverAssistenceSystemLDM` (`KEINE_LAENGSDYNAMIKFUNKTION_AKTIV`, `SLD_AKTIV`), `displaySLD` (0, 8), `statusISA2`
+(`ISA_NICHT_AKTIV`, `ISA_AKTIV_MANUELL`), `displayRequestSpeed` (2 off; 11, then 10 on) and `valueRequestSpeed`, the set speed with its
+bytes swapped: `((v & 0xff) << 4) | (v >> 8)` (3586 is 46, 515 is 50, 1283 is 53). M Track does not draw from it.
 
 | Interface · signal | Access | What it holds |
 |---|---|---|

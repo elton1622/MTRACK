@@ -253,16 +253,21 @@ white in standby, green while the limiter works, as BMW's manuals colour the ass
 ([X7, 2023](https://www.manualslib.com/manual/3088272/Bmw-X7-2023.html?page=218)); ASSIST only with Speed Limit Assist.
 
 **The set speed (0.4.3)** stands under the symbol in its colour (`PANELS.lim.set`: capitals of 22 px; three figures end 17 px
-inside the wing), as long as the symbol does. It is `valueRequestedSpeed`, shown when BMW's own display
-shows a set speed (`dispRequestedSpeedStatus`), the cruise control or hill descent is not the one working
+inside the wing), as long as the symbol does. On the G21 it is `cruiseCtrlSpeedHUD` (65535: none). In
+`TrafficSignDisplayControl` it is `valueRequestedSpeed`, shown when BMW's own display shows a set speed
+(`dispRequestedSpeedStatus`), the cruise control or hill descent is not the one working
 (`activeFuncLongitudinal`), and the number is a whole one from 10 to 300. No unit stands beside it: the car counts in the
 unit it is set to.
 
-The state is `displayDriverAssistanceLongitudinal` (docs/RESEARCH.md), read by `mt_sign.Limiter`: `dispSLDStatus` for
-off, standby and active, `StatusSLA` for ASSIST, `dispLIMStatus` for the warning, which flashes it. While M Track knows
+**The state on the G21 (0.4.7)** is the cluster's display data (docs/RESEARCH.md), read by `mt_sign.Limiter`: `ldmSym` names the
+symbol (`LDM_SYM_NONE`, `LDM_SYM_SLD_ASSIST`), `ldmSymColor` its colour. `LDM_ACTIVE` is green; `LDM_STANDBY`, `LDM_PASSOVER` and
+`LDM_CRITICAL` (on, but not holding the speed, by their names) are white; the cruise control's symbol is not drawn; a word M
+Track does not know draws nothing. It comes many times a second while the car moves: over after 5 s without it.
+
+On a car that has it, the state is `TrafficSignDisplayControl`'s `displayDriverAssistanceLongitudinal`: `dispSLDStatus`
+for off, standby and active, `StatusSLA` for ASSIST, `dispLIMStatus` for the warning, which flashes it. While M Track knows
 the state, BMW's own window in the tyre block (`CAR.limWindow`, setting `carLim`) stays closed; an invalid or unknown
-value, or a provider that is gone, leaves it to that window. The G21 has no such signal (photos of 0.4.4), so there nothing is
-drawn until the one that says it is found (*Diagnostics → Car signals → Limiter*).
+value, or a provider that is gone, leaves it to that window.
 
 ## Corrections (0.2.1)
 

@@ -59,7 +59,9 @@ ABOUT_NOT = re.compile(r'NavGraph|Ncap|Tpeg|Gantry|Charging|SmartAccess|Account|
 NEVER = re.compile(r'NavGraph|Ncap|Tpeg|resourceHandle|Gantry|Charging|SmartAccess', re.I)
 # the interfaces most likely to hold what the cluster shows, first
 ORDER = ['TrafficSignDisplayControl', 'FASuS', 'CCP', 'TrafficSignRecognition', 'SignRecognitionFrontCamera',
-         'SignRecognitionFrontCameraLegacy', 'SettingsDriverAssistanceFunctions']
+         'SignRecognitionFrontCameraLegacy', 'SettingsDriverAssistanceFunctions', 'DisplayDataServer']
+# what M Track draws its sign and LIM ASSIST from: tried first here, and first in the list the app subscribes to
+NEEDED = ['TrafficSignRecognition', 'TrafficSignDisplayControl', 'DisplayDataServer']
 MAX_IFACES, MAX_PER_IFACE, MAX_MEMBERS, MAX_FAMILY = 12, 16, 60, 8
 MAX_INSIDE_IFACES, MAX_INSIDE = 8, 3        # found by what is in a signal's type: so many interfaces, so many signals of each
 MAX_ABOUT_IFACES, MAX_ABOUT = 8, 4          # about the limiter: so many interfaces more, so many signals of each
@@ -176,21 +178,25 @@ def pick(db, have=(), as_032=False):
         del t['by_name']
         out.append(t)
         total += n
-    return out
+    needed = lambda t: NEEDED.index(t['iface'].split('.')[-1]) if t['iface'].split('.')[-1] in NEEDED else len(NEEDED)
+    return out if as_032 else sorted(out, key=needed)
 
 
 def pick_about(db, have, targets):
     """More of the car's signals, in the form of pick's: those that may say whether the limiter is on, by their names or by
-    what is in their types, for a car without BMW's own signal for it. Those of an interface in targets are added to it."""
+    what is in their types, for a car on which no signal is known to say it. Those of an interface in targets are added
+    to it. Where the display data has BMW's own symbol for the limiter (ldmSym, as on the G21), only these: M Track reads
+    the state from that, and FASuS's own words for it are there to compare."""
     interfaces = db.get('interfaces') if isinstance(db, dict) else None
     if not isinstance(interfaces, dict):
         return []
     ids = db.get('instanceIDs') if isinstance(db.get('instanceIDs'), dict) else {}
     datatypes = db.get('datatypes') if isinstance(db.get('datatypes'), dict) else {}
+    said = any(inside(members(interfaces[t['iface']].get('fields')).get(n), datatypes, {}, lambda name: name == 'ldmSym') for t in targets for n in t['fields'])
     found, memo, picked = [], {}, dict((t['iface'], t) for t in targets)
     for iface in sorted(interfaces):
         names = sorted(ids[iface]) if isinstance(ids.get(iface), dict) else []
-        if iface in have or not isinstance(interfaces[iface], dict) or not names:
+        if iface in have or not isinstance(interfaces[iface], dict) or not names or (said and iface not in picked):
             continue
         whole, hits, there = about(iface.split('.')[-1]), [], picked.get(iface, {'fields': {}, 'events': []})
         for part in ('fields', 'events'):

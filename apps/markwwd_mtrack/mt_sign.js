@@ -17,17 +17,20 @@
  *                                                          up: the signal's provider is there now; warn: 0, 1 or 2
  *   s.scale                                             'kmh' | 'class' | null: how displaySpeedLimit counts (below)
  *
- * The limiter (LIM, and LIM ASSIST with Speed Limit Assist) comes from the first signal's neighbour,
- * TrafficSignDisplayControl.displayDriverAssistanceLongitudinal: dispSLD.dispSLDStatus off, standby or active, and
- * StatusSLA not off for ASSIST. No value of it has been seen on a car yet: what each means is taken from its names.
+ * The limiter (LIM, and LIM ASSIST with Speed Limit Assist) comes from one of two signals:
+ *   the cluster's display data, DisplayDataServer.functionalLibraryData, on the G21: the symbol BMW's own display shows
+ *     (ldmSym), its colour (ldmSymColor) and the set speed (cruiseCtrlSpeedHUD). Its values were seen on a drive with the
+ *     limiter switched on and off four times (docs/RESEARCH.md); its standby was not
+ *   the first signal's neighbour, TrafficSignDisplayControl.displayDriverAssistanceLongitudinal: dispSLD.dispSLDStatus off,
+ *     standby or active, and StatusSLA not off for ASSIST. The G21 has no such signal: its names say what each means
  *
  *   const l = new Limiter(); l.feed(value, now); l.gone();
- *   l.read(now, up) -> { known, state: 0 off | 1 standby | 2 active, assist, warn, set, why }; set: the speed it is set
+ *   l.read(now, up, moving) -> { known, state: 0 off | 1 standby | 2 active, assist, warn, set, why }; set: the speed it is set
  *                      to, in the car's own unit, 0 when there is none to show
  */
 
 const SET = { min: 10, max: 300 };
-const CYCLE = { times: 5, minGapMs: 50, maxGapMs: 2000, staleMs: 3000 };
+const CYCLE = { times: 5, minGapMs: 50, maxGapMs: 2000, staleMs: 3000, movingMs: 5000 };
 
 const num = (v) => typeof v === 'number' && isFinite(v);
 /** An enum's value, which comes as its name or its number. */
@@ -91,6 +94,9 @@ function bare(value) {
     return s === undefined ? String(value) : s;
 }
 
+/** A number a limiter can be set to, else 0 (65535 on the G21: none). */
+const settable = (n) => (num(n) && n >= SET.min && n <= SET.max && n === Math.round(n) ? n : 0);
+
 /**
  * The speed the limiter is set to: valueRequestedSpeed (UInt16, taken as whole km/h, or mph in a car set to miles), or 0:
  * while BMW's display shows no set speed (dispRequestedSpeedStatus), while it is the cruise control's or the hill
@@ -100,13 +106,30 @@ function setSpeed(v) {
     const d = v.dispRequestedSpeed, st = d && typeof d === 'object' ? d.dispRequestedSpeedStatus : undefined, f = v.activeFuncLongitudinal;
     if (st !== undefined && !is(st, 'DISP_OF_REQUESTED_SPEED_STANDBY', 1) && !is(st, 'DISP_OF_REQUESTED_SPEED_ACTIVE', 2)) return 0;
     if (is(f, 'XCC_AKTIV', 1) || is(f, 'HDC_AKTIV', 2)) return 0;
-    const n = v.valueRequestedSpeed;
-    return num(n) && n >= SET.min && n <= SET.max && n === Math.round(n) ? n : 0;
+    return settable(v.valueRequestedSpeed);
 }
 
-/** displayDriverAssistanceLongitudinal -> { known, state, assist, warn, set, why }. */
+const unknown = (why) => ({ known: false, state: 0, assist: false, warn: false, set: 0, why });
+/**
+ * The display data's own words -> { known, state, assist, warn, set, why }. Seen on the G21: LDM_SYM_NONE with LDM_OFF and
+ * no speed (65535), and LDM_SYM_SLD_ASSIST with LDM_ACTIVE and the set speed in km/h. The colours' other names are from the
+ * unit's list: LDM_STANDBY, and LDM_PASSOVER and LDM_CRITICAL, in which the limiter is on but does not hold the speed:
+ * white too. Another symbol there (the cruise control's) is not the limiter's: off.
+ */
+function symbol(v) {
+    const s = v.ldmSym, c = v.ldmSymColor, n = v.cruiseCtrlSpeedHUD, why = 'ldmSym ' + s + ', ldmSymColor ' + c + ', cruiseCtrlSpeedHUD ' + n;
+    if (typeof s !== 'string' || typeof c !== 'string') return unknown(why);
+    if (!/_(SLD|LIM)(_|$)/.test(s) || c === 'LDM_OFF') return { known: true, state: 0, assist: false, warn: false, set: 0, why };
+    const state = c === 'LDM_ACTIVE' ? 2 : c === 'LDM_STANDBY' || c === 'LDM_PASSOVER' || c === 'LDM_CRITICAL' ? 1 : 0;
+    if (!state) return unknown(why);
+    return { known: true, state, assist: /_ASSIST$/.test(s), warn: false, set: settable(n), why };
+}
+
+/** A limiter's state from either signal's value -> { known, state, assist, warn, set, why }. */
 function limiter(value) {
-    const v = holder(value, 'dispSLD'), unknown = (why) => ({ known: false, state: 0, assist: false, warn: false, set: 0, why });
+    const d = holder(value, 'ldmSym');
+    if (d) return symbol(d);
+    const v = holder(value, 'dispSLD');
     if (!v || !v.dispSLD || typeof v.dispSLD !== 'object') return unknown('a value of another form');
     if (v.invalidFlag !== undefined && v.invalidFlag !== 0) return unknown('marked invalid (invalidFlag ' + v.invalidFlag + ')');
     const s = v.dispSLD.dispSLDStatus, sla = v.StatusSLA;
@@ -120,22 +143,27 @@ function limiter(value) {
 
 /**
  * The limiter's last state, for as long as it holds: a field is sent when it changes and holds while its provider is
- * there; where the car repeats it unchanged (its counter aside), it is over when that stops for 3 s.
+ * there; where the car repeats it unchanged (its counter aside), it is over when that stops for 3 s. The display data
+ * also holds the speed and the revs, so it comes all the time while the car moves: over 5 s after it stops then; at a
+ * standstill, with the engine stopped, nothing in it changes, and it holds.
  */
 class Limiter {
     constructor() { this.gone(); }
-    gone() { this.at = null; this.v = null; this.text = ''; this.same = 0; this.repeats = false; }
+    gone() { this.at = null; this.v = null; this.text = ''; this.same = 0; this.repeats = false; this.shown = false; }
     feed(value, now) {
+        const d = holder(value, 'ldmSym');
+        this.shown = !!d;
+        if (d) { this.at = now; this.v = symbol(d); return; }
         const text = bare(value), gap = this.at === null ? -1 : now - this.at;
         if (!(gap >= 0 && gap < CYCLE.minGapMs)) this.same = gap >= 0 && gap <= CYCLE.maxGapMs && text === this.text ? this.same + 1 : 0;
         if (this.same >= CYCLE.times) this.repeats = true;
         this.at = now; this.text = text; this.v = limiter(value);
     }
-    read(now, up) {
-        const none = (why) => ({ known: false, state: 0, assist: false, warn: false, set: 0, why });
-        if (up !== true) return none('no source for it on this car so far');
-        if (this.at === null) return none('the car has sent no state yet');
-        if (now < this.at || (this.repeats && now - this.at > CYCLE.staleMs)) return none('the last state is too old');
+    read(now, up, moving) {
+        if (up !== true) return unknown('no source for it on this car so far');
+        if (this.at === null) return unknown('the car has sent no state yet');
+        const age = now - this.at;
+        if (age < 0 || (this.shown ? moving === true && age > CYCLE.movingMs : this.repeats && age > CYCLE.staleMs)) return unknown('the last state is too old');
         return this.v;
     }
 }

@@ -252,7 +252,8 @@ class Page {
             // read again while its first page is open; the later pages stay as they were then, to be photographed one by one
             if (!o.lines || (o.page === 0 && Date.now() - o.at >= 1000)) {
                 o.at = Date.now();
-                o.lines = off.concat([about()[1], '# Switch the limiter on, set a speed and switch it off again: what changes is kept below. Then, parked, photograph every page of this list.'], live.limiterLines(CH), o.names);
+                o.lines = off.concat([about()[1], live.limiter(live.now()).known ? '# If M Track\'s symbol differs from BMW\'s own, photograph every page of this list while parked.'
+                    : '# Switch the limiter on, set a speed and switch it off again: what changes is kept below. Then, parked, photograph every page of this list.'], live.limiterLines(CH), o.names);
             }
             title = 'Car signals, what may say the limiter\'s state';
             lines = o.lines;

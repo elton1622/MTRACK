@@ -252,11 +252,11 @@ function show(v) {
 
 /** The signals M Track's own sign is read from (mt_sign.js): the interface's last name, the signal. */
 const SIGN = { display: ['TrafficSignDisplayControl', 'displaySpeedLimitAndNoPassingRestriction'], recognition: ['TrafficSignRecognition', 'TrafficSignRecognition'] };
-/** The signal M Track's LIM ASSIST is read from, or any other that sends the same structure (limiterPart). */
+/** The signal M Track's LIM ASSIST is read from where a car has it; else (the G21) another that says the state (limiterPart). */
 const LIMITER = ['TrafficSignDisplayControl', 'displayDriverAssistanceLongitudinal'];
 /**
  * A signal's values a second above which its interface is closed again, unless it is one the sign may come from (RANK);
- * more for one that may say the limiter's state (the cluster's display data: 12 to 21 a second on the G21).
+ * more for the cluster's display data (12 to 21 a second on the G21), which says the limiter's state, or one that may.
  */
 const BUSY = 12, BUSY_ABOUT = 100;
 const DISPLAY_DATA = /^DisplayDataServer/;
@@ -264,10 +264,10 @@ const DISPLAY_DATA = /^DisplayDataServer/;
 const WIDE = 400;
 const WIDE_LOOK_MS = 500;
 
-/** The limiter's structure in another signal's value (`dispSLD`, the names the G21's list has for it), or null. */
+/** The part of another signal's value that says the limiter's state: the display data's symbol (`ldmSym`) or `dispSLD`; or null. */
 function limiterPart(v, depth) {
     if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
-    if (v.dispSLD && typeof v.dispSLD === 'object') return v;
+    if (typeof v.ldmSym === 'string' || (v.dispSLD && typeof v.dispSLD === 'object')) return v;
     if ((depth || 0) >= 3) return null;
     return Object.keys(v).reduce((a, k) => a || limiterPart(v[k], (depth || 0) + 1), null);
 }
@@ -326,11 +326,11 @@ class Live {
         r.seen = t; r.pending = false;
         this._note(r, v);
     }
-    /** The limiter's state: from its own signal, or, on a car without it, from another one with the same structure in it. */
+    /** The limiter's state: from its own signal, or, while that says nothing, from another one that does (the display data). */
     _limiterFrom(r, v) {
         if (r === this.limOwn && r !== this.limRow) { this.limRow = r; this.lim = new Limiter(); }       // BMW's own, there after all
         if (r === this.limRow) { this.lim.feed(r.name === LIMITER[1] ? v : limiterPart(v) || v, this.now()); return; }
-        if (r.none || (this.limRow && this._there(this.limRow.iface))) return;
+        if (r.none || (this.limRow && this._there(this.limRow.iface) && this.lim.at !== null)) return;
         const part = limiterPart(v);
         if (!part) { r.none = r.n >= 5; return; }              // (its structure does not change: not looked at again)
         this.limRow = r;
@@ -406,7 +406,7 @@ class Live {
         if (!this.running) return { known: false, state: 0, assist: false, warn: false, set: 0, why: 'the car\'s signals are not read yet' };
         const up = !!this.limRow && this._there(this.limRow.iface);
         if (!up && this.limRow && this.byIface[this.limRow.iface]) this.lim.gone();
-        return this.lim.read(now, up);
+        return this.lim.read(now, up, this.speed() > 5);
     }
     /** Whether an interface's provider is there now (one that sends values is, whatever the binding says). */
     _there(iface) { const s = this.byIface[iface]; return !!(s && !s.error && (s.available || !s.told && this.rows.some((r) => r.iface === iface && r.n > 0))); }

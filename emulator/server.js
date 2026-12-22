@@ -102,8 +102,7 @@ const feedServer = net.createServer((s) => {
     s.on('error', () => {});
     s.on('close', () => feedClients.delete(s));
     lastFast = {}; lastDoor = undefined;          // a new app hears speed, rpm and the doors at once
-    if (Car.limit) speedLimit(Car.limit, Car.limitMore);      // ... and the recognized limit and the limiter, sent only when they change
-    limiter(Car.lim, Car.limAssist, Car.limSet);
+    if (Car.limit) speedLimit(Car.limit, Car.limitMore);      // ... and the recognized limit, sent only when it changes
     sendSlow();
 });
 try { fs.unlinkSync(FEED_SOCK); } catch (e) { /* none */ }
@@ -128,12 +127,25 @@ function sendFast() {
     const r = Math.round(d.rpm / 0.25), v = Math.round(d.speed / 0.015625);
     if (!Car.lost.rpm && r !== lastFast.rpm) { lastFast.rpm = r; feed(IF.CDS, 'statusEngineSpeed2', { actualValueRPMEngineCrankshaft: r }); }
     if (!Car.lost.speed && v !== lastFast.speed) { lastFast.speed = v; feed(IF.V2, 'statusCarSpeed2', { speedVehicleCentreOfGravity: v }); }
-    // the cluster's display data: 20 a second, one big value. The gear, speed and revs by the names the car has for them;
-    // the members called sample... are made up (what the car has there is not known yet)
-    const sample = {};
-    for (let i = 1; i <= 30; i++) sample['sampleMember' + i] = i % 3 ? 'SAMPLE_OFF' : 0;
-    feed(IF.DDS, 'functionalLibraryData', Object.assign({ currentGear: d.gear > 0 ? 99 + d.gear : 3, speed: { kmH: Math.round(d.speed) }, rpm: Math.round(d.rpm),
-        sampleLimiterState: ['SAMPLE_OFF', 'SAMPLE_STANDBY', 'SAMPLE_ACTIVE'][Car.lim] || 'SAMPLE_NOT_SAID' }, sample));
+    feed(IF.DDS, 'functionalLibraryData', displayData(d));       // 20 a second, one big value
+}
+/**
+ * The cluster's display data as the G21 sends it (its members and values as photographed in the car, docs/RESEARCH.md): the
+ * limiter's symbol, its colour and set speed among them. Car.lim null: a car that does not say them.
+ */
+function displayData(d) {
+    const on = Car.lim > 0;
+    const v = { speed: { kmH: Math.round(d.speed), mlsH: Math.round(d.speed / 1.609344) },
+        activeCruiseControl: { symbolACC: 'LDM_CAR_OFF', barsColorACC: 'LDM_OFF', accBarsHUD: 0 },
+        trafficJamAssist: { steeringWheel: 'LDM_STW_OFF', laneMarkingLeft: 'LDM_LINE_OFF', laneMarkingRight: 'LDM_LINE_OFF', arrowRight: 'LDM_SWA_ARROW_OFF', arrowLeft: 'LDM_SWA_ARROW_OFF',
+            ldmHandsSymbol: 'LDM_HANDS_OFF', staESA: 'LDM_ESA_WARNING_OFF', usingHUD: 'NO_HUD' },
+        xSpeedLimitAssist: { vSLISymbol: 'LDM_VZA_VSLI_NO_SYMBOL', statusVZA: 'STATUS_INACTIVE', countryCode: 'LDM_CCODE_ECE', ldmAdditionalSign: 'NO_TAKEOVER_OFFER', statusCascade: 'STATUS_INACTIVE',
+            vSLISpeedValue: 0, vSLIAdditionalSign: 'LDM_VSLI_NO_SYMBOL', vSLIDistanceValues: 'LDM_VSLI_DIST_OFF' },
+        warnBrakeCoordinator: { modeWBK: 'LDM_WBK_MODE_OFF', symbolWBK: 'LDM_WBK_OFF' }, system: { modeHUD: 'PSM_INDIVIDUAL', statusHUD: 'HUDSTATUS_OFF' },
+        rpm: Math.round(d.rpm), currentGear: { P: 1, R: 2, N: 3 }[d.stage] || 4, brakeAssist: 'M_IBRAKE_GAP_DISP_OFF', hilDescentControlEnable: 0,
+        pia: { piaSliNpi: 8, piaHUDSliNpi: 0, piaPreselect: 2 } };
+    return Car.lim === null ? v : Object.assign(v, { ldmSym: on ? 'LDM_SYM_SLD' + (Car.limAssist ? '_ASSIST' : '') : 'LDM_SYM_NONE', ldmSymColor: ['LDM_OFF', 'LDM_STANDBY', 'LDM_ACTIVE'][Car.lim],
+        statusLimiter: Car.lim === 2 ? 'STATUS_ACTIVE' : 'STATUS_INACTIVE', cruiseCtrlSpeedHUD: on && Car.limSet ? Car.limSet : 65535 });
 }
 /** A value the app reads through its getter only (no notification): the car is not known to notify TPMS. */
 function setOnly(iface, field, value) {
@@ -191,17 +203,9 @@ function speedLimit(kmh, more) {
         displayRemainingDistanceNoPassingRestriction: 0, displaySpeedLimitSupplemental: 'KEIN_ZUSATZZEICHEN', displaySpeedLimitUnit: 'KM_H', displaySpeedLimit: Car.limit / 5,
         displaySpeedLimitWarning: 'SLI_WARNUNG_NICHT_ANGEFORDERT' }, more || {}));
 }
-// the limiter as the same list has it (TrafficSignDisplayControl.displayDriverAssistanceLongitudinal): state 0 off,
-// 1 standby, 2 active; null: not said (a car without it). BMW's own symbol follows it on the panel under M Track
-const LIM_FIELD = 'displayDriverAssistanceLongitudinal';
-function limiter(state, assist, set) {
-    Car.lim = state; Car.limAssist = assist !== false; Car.limSet = set === undefined ? 80 : set;
-    if (!Car.limit) return;                      // their provider is away
-    if (state === null) { feed(IF.SIGN, LIM_FIELD, { invalidFlag: 1, dispSLD: { dispSLDStatus: 'SLD_OFF' } }); return; }
-    feed(IF.SIGN, LIM_FIELD, { invalidFlag: 0, activeFuncLongitudinal: state === 2 ? 'SLD_AKTIV' : 'KEINE_LAENGSDYNAMIKFUNKTION_AKTIV', dispSLD: { dispLIMStatus: 'LIM_WARNING_OFF', dispSLDStatus: ['SLD_OFF', 'SLD_STANDBY', 'SLD_ACTIVE'][state] },
-        valueRequestedSpeed: Car.limSet || 0, dispRequestedSpeed: { dispRequestedSpeedStatus: Car.limSet && state ? ['', 'DISP_OF_REQUESTED_SPEED_STANDBY', 'DISP_OF_REQUESTED_SPEED_ACTIVE'][state] : 'NO_DISP_OF_REQUESTED_SPEED', triggerVariableDisplayOfRequestedSpeed: false, unitOfRequestedSpeedValue: false },
-        StatusSLA: Car.limAssist && state ? 'SLA_AKTIV_MANUELL' : 'SLA_NICHT_AKTIV' });
-}
+// the limiter: state 0 off, 1 standby, 2 active; null: not said (a car without it). The display data says it (displayData);
+// BMW's own symbol follows it on the panel under M Track
+function limiter(state, assist, set) { Car.lim = state; Car.limAssist = assist !== false; Car.limSet = set === undefined ? 80 : set; }
 setInterval(sendFast, 50);
 setInterval(sendSlow, 500);
 
@@ -265,8 +269,8 @@ function startApp() {
         [dt('Next')]: { type: 'struct', members: [{ name: 'limit', dataRef: 'UInt8', defaultValue: 255 }, { name: 'distance', dataRef: 'UInt16' }] },
         [dt('SpeedLimitAndNoPassing')]: { type: 'struct', members: [{ name: 'sampleLimit', dataRef: dt('LimitValue') }, { name: 'sampleUnit', dataRef: dt('Unit') }, { name: 'sampleNoPassing', dataRef: dt('Country') }] },
         [dt('LimitValue')]: { type: 'typedef', dataRef: 'UInt8' },
-        [dt('DisplayData')]: { type: 'struct', members: [{ name: 'currentGear', dataRef: 'UInt8' }, { name: 'sampleLimiterState', dataRef: dt('LimiterState') }] },
-        [dt('LimiterState')]: { type: 'enum', items: { SAMPLE_OFF: 0, SAMPLE_STANDBY: 1, SAMPLE_ACTIVE: 2 } },
+        [dt('DisplayData')]: { type: 'struct', members: [{ name: 'currentGear', dataRef: 'UInt8' }, { name: 'ldmSym', dataRef: dt('LdmSym') }, { name: 'ldmSymColor', dataRef: dt('LdmColor') }, { name: 'statusLimiter', dataRef: dt('Status') }, { name: 'cruiseCtrlSpeedHUD', dataRef: 'UInt16' }] },
+        [dt('LdmSym')]: { type: 'enum', items: { LDM_SYM_NONE: 0, LDM_SYM_SLD_ASSIST: 1 } }, [dt('LdmColor')]: { type: 'enum', items: { LDM_OFF: 0, LDM_ACTIVE: 1, LDM_PASSOVER: 2, LDM_STANDBY: 3, LDM_CRITICAL: 4 } }, [dt('Status')]: { type: 'enum', items: { STATUS_INACTIVE: 0, STATUS_ACTIVE: 1 } },
         [dt('Unit')]: { type: 'enum', items: { SAMPLE_KMH: 0, SAMPLE_MPH: 1 } },
     }, instanceIDs: { 'de.example.driverassistanceapplications.TrafficSignDisplayControl': { 1: 1 }, 'de.example.fasus.FASuS': { 1: 1 }, 'de.example.navigation.adasng.CCP': { Main_Instance: 7 },
         'de.example.dass.TrafficSignRecognition': { 1: 1 }, 'de.example.driverassistance.CruiseControl': { 1: 1 }, 'de.example.settings.SettingsDriverAssistanceFunctions': { 1: 1 } } }));
@@ -313,7 +317,7 @@ function control(m) {
     else if (a === 'cold') Car.cold = !!m.value;
     else if (a === 'tyreLow') Car.tyreLow = !!m.value;
     else if (a === 'noSign') Car.sign = !m.value;       // BMW recognizes no speed limit: no sign under the panel
-    else if (a === 'limit') { speedLimit(m.value, m.more); limiter(Car.lim, Car.limAssist, Car.limSet); }
+    else if (a === 'limit') speedLimit(m.value, m.more);
     else if (a === 'lim') limiter(m.value === null ? null : Number(m.value), m.assist, m.set);
     else if (a === 'door') { Car.door = !!m.value; doors(); }
     else if (a === 'lose') {

@@ -51,11 +51,11 @@ M Track's own sign showed there on the road.
 
 ### LIM ASSIST
 
-M Track draws its own LIM ASSIST symbol beside the tyre pressures, with the speed the limiter is set to under it, from
-the car's limiter signal. The G21 it was tried on does not have the signal other cars say it with, so nothing is drawn
-there yet; **Diagnostics → Car signals → Limiter** lists what that car sends, to find the right one. **Appearance → BMW's
-own LIM ASSIST** can open a window onto BMW's symbol [in the middle of the tyre block](screenshots/32-lim-assist-bmw.png)
-instead.
+M Track draws its own LIM ASSIST symbol beside the tyre pressures, with the speed the limiter is set to under it. On the
+G21 it follows the cluster's own display data, which names BMW's symbol, its colour and the set speed: green while the
+limiter is on, white while it stands by, nothing when it is off. **Diagnostics → Car signals → Limiter** shows what the car
+sends. **Appearance → BMW's own LIM ASSIST** can open a window onto BMW's symbol
+[in the middle of the tyre block](screenshots/32-lim-assist-bmw.png) for a car that does not say the state.
 
 ### Door notice
 

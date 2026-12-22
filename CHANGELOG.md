@@ -1,5 +1,18 @@
 # Changelog
 
+## M Track 0.4.7 (2026-12-22)
+
+- **LIM ASSIST shows on the G21, left of the tyre pressures, with the set speed under it.** The photos of the Limiter list
+  gave this car's signal: the cluster's own display data (`DisplayDataServer`) names BMW's limiter symbol, its colour
+  and the set speed, and all three changed in the same second each time the limiter was switched. M Track now reads them.
+  Green: the limiter is on. Off: no symbol.
+- White, for a limiter that stands by or is overridden, follows the names BMW has for these colours. The drive had the
+  limiter only on or off, so white is still to be seen on the car.
+- The state ends when the display data stops for 5 s while the car moves, or when its provider goes away.
+- The build no longer adds the interfaces 0.4.5 read to search for that signal, so it is shorter, and M Track no longer
+  handles the thousands of messages they sent. *Diagnostics → Car signals → Limiter* stays.
+- The nine centre-screen pictures in `screenshots/centre/` were empty in 0.4.6; they are retaken.
+
 ## M Track 0.4.6 (2026-12-22)
 
 - **The oil dial's grey fill has one thin dark line, not two.** The upper one, under the needle, is gone.
