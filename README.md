@@ -34,7 +34,7 @@ from photos of the real cluster ([docs/DESIGN.md](docs/DESIGN.md)) and redrawn b
   [green while it limits](screenshots/25-lim-assist.png).
 - **The active cruise control** in the tyre pressures' place while it is on: the car ahead and the distance you have set.
 - **Range, clock and outside temperature** along the bottom, BMW's gear letter left uncovered there.
-- **Shift lights** across the top, dark until they light: amber to red from the outside in, all red at the shift
+- **Shift lights** across the top, dark until they light, with a soft halo: amber to red from the outside in, all red at the shift
   point (flashing), the gear turns red.
 - **The driving mode** in the M Track bottom strip, and **DEMO** whenever simulated values are shown.
 - **The car's own badge** above the gear: M Track draws no badge; it leaves a window open where the car draws its own
@@ -162,7 +162,7 @@ Update, remove and recovery are covered in [docs/INSTALL.md](docs/INSTALL.md).
 
 ```sh
 npm install && npx playwright install chromium   # Playwright, for screenshots only
-npm test                                         # 176 unit and integration tests (also on Node 8.16.2)
+npm test                                         # 177 unit and integration tests (also on Node 8.16.2)
 npm run emu                                      # cluster http://localhost:8090, centre screen http://localhost:8077
 npm run shots                                    # 68 scenarios with expected decisions, screenshots/
 npm run build                                    # the Store's build, locally (inspection only: a placeholder SDK)

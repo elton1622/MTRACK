@@ -574,6 +574,15 @@ module.exports = {
             assert.strictEqual(v.texts[n].x, t.x, n + ' at its place with the window closed');
         });
     },
+    'the shift lights\' halo: whole inside their layer, clear of the car\'s badge, the two sides apart'() {
+        const L = C.SHIFT, r = L.rect, g = L.glow.reach;
+        for (let i = 0; i < L.perSide; i++) [-1, 1].forEach((side) => Geo.shiftSegment(i, side).forEach((p) => {
+            assert.ok(p[0] - g >= r.x && p[0] + g <= r.x + r.w && p[1] - g >= r.y && p[1] + g <= r.y + r.h, i + ': ' + p);
+            assert.ok((p[0] - C.PANEL.cx) * side >= g / 2, 'the halves\' halos fade out before they meet');
+            if (Math.abs(p[0] - C.PANEL.cx) < 100) assert.ok(p[1] + g < C.CAR.badgeWindow.y, 'above the badge: ' + p[1]);
+        }));
+        assert.ok(L.glow.on > 0.24 && L.glow.on < 0.6);
+    },
     'view: the active cruise control in the tyre block\'s place while it is on'() {
         const A = C.PANELS.acc, L = C.PANELS.lim, on = (more, set, input) => build(T0, set, Object.assign({ acc: Object.assign({ state: 2, car: true, bars: 1, sym: 2, assist: true, set: 90 }, more) }, input));
         const TYRES = ['tyreBar', 'tyreDeg', 'pFL', 'tFL', 'pFR', 'tFR', 'pRL', 'tRL', 'pRR', 'tRR'], texts = (v) => TYRES.map((n) => v.texts[n].text).join('');

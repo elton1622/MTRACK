@@ -75,8 +75,9 @@ the cluster with a phone. Write down what Diagnostics says at each step.
 Only after all of this works parked, try a short drive in SPORT on an empty road, with a passenger watching
 the cluster. Never change settings while driving.
 
-## After installing 0.5.6
+## After installing 0.5.7
 
+- **The shift lights' halo (0.5.7):** parked in P, rev the engine past the first light (or *Play demo*): a soft glow around the lit ones, not too strong at night?
 - **The flicker (0.5.5):** drive as usual with M Track on. If the cluster still flickers, note the time, and parked photograph
   *Diagnostics → Car signals → Display*, page 1 (and 2). It lists with the time when M Track stood still, hid (and why), or lost the display. Whether the
   whole theme goes or only a part of it is worth noting too. Nothing in the list at that time would mean that the cluster itself dropped a frame.

@@ -1,5 +1,10 @@
 # Changelog
 
+## M Track 0.5.7 (2026-12-23)
+
+- **The shift lights have a soft halo**: one around all the lit ones of a side, in their colours, and each light is brightest along its middle. Before, it was
+  hardly visible, with a dark gap at every light. Unlit ones stay dark, and at night the halo is dimmed with the rest.
+
 ## M Track 0.5.6 (2026-12-23)
 
 From a photo of 0.5.5 on the G21: the cruise control's picture works there, with the car ahead, two steps and the set speed.

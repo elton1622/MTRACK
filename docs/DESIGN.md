@@ -86,7 +86,8 @@ The photo's centre column sits about 8 px right of the brackets' axis; M Track c
 - **The trail** combines a grey sweep below the pointer with a fading red grid above it. Pointer only and full fill remain selectable.
 - **Cold engine:** the band is hatched amber past the cold-engine limit (BMW's tachometer lights a cold segment).
 - **The mph line** is off by default. The main speed always uses km/h.
-- **Shift lights** across the top are M Track's own (the M cluster has none in this view); dark until they light.
+- **Shift lights** across the top are M Track's own (the M cluster has none in this view); dark until they light. The lit ones of
+  a side share one halo (`SHIFT.glow`, 0.5.7): 16 px, in the colour of the nearest light, over a gap as well as outside.
 - A pixel match cannot be verified from an angled photograph. Check the visible area and instrument positions with the parked test pattern on the target cluster.
 
 ## The car's own badge

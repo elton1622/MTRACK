@@ -409,7 +409,10 @@ void main() {
 `;
 }
 
-/** Shift lights: slanted segments on a gentle curve, lit from the outside in; at the shift point all red. */
+/**
+ * Shift lights: slanted segments on a gentle curve, lit from the outside in; at the shift point all red. The lit ones of a
+ * side stand side by side, so they share one halo: it falls off around the whole row of them, in the colour of the nearest.
+ */
 function shift() {
     const S = C.SHIFT, pitch = S.seg + S.segGap;
     return HEAD + `
@@ -441,15 +444,19 @@ void main() {
     vec3 hot = u_mono > 0.5 ? u_white : (t < 0.5 ? u_c1 : (t < 0.8 ? u_c2 : u_red));
     if (u_flash.x > 0.5) { hot = u_red; lit = u_flash.y; }
     float vy = (p.y - (yc - ${f(S.h / 2)})) / ${f(S.h)};
-    vec3 col = mix(u_unlit * mix(1.5, 0.8, vy), hot * mix(1.18, 0.86, vy), lit);
+    vec3 lamp = mix(hot * mix(1.18, 0.86, vy), min(hot * 1.15 + 0.12, 1.0), (1.0 - abs(vy * 2.0 - 1.0)) * 0.7);     // brightest along its middle
+    vec3 col = mix(u_unlit * mix(1.5, 0.8, vy), lamp, lit);
     body *= max(lit, u_ghost);
-    float gy = max(0.0, abs(p.y - yc) - ${f(S.h / 2)});
-    float gxd = lx < 0.0 ? -lx : max(0.0, lx - ${f(S.seg)});
-    float near = inside * clamp(u_lit - i, 0.0, 1.0);
-    if (u_flash.x > 0.5) near = inside * u_flash.y;
-    float glow = exp(-(gy + gxd * 0.8) / 4.5) * near * 0.24 * (1.0 - body);
+    // the halo: the distance to the row of lit ones (a new one's part of it grows with its light)
+    float on = u_flash.x > 0.5 ? u_flash.y : min(u_lit, 1.0), from = u_flash.x > 0.5 ? 0.0 : (${f(S.perSide)} - u_lit) * ${f(pitch)};
+    float ds = dx + ${f(S.slant)} * clamp((yc - p.y) / ${f(S.h / 2)}, -1.0, 1.0);
+    vec2 off = max(vec2(max(from - ds, ds - ${f(S.perSide * pitch - S.segGap)}), abs(p.y - yc) - ${f(S.h / 2)}), 0.0);
+    float glow = max(1.0 - length(off) / ${f(S.glow.reach)}, 0.0), tg = (${f(S.perSide - 0.5)} - ds / ${f(pitch)}) / ${f(S.perSide - 1)};
+    glow *= glow * on * ${f(S.glow.on)} * (1.0 - body);
+    vec3 halo = u_mono > 0.5 ? u_white : mix(mix(u_c1, u_c2, smoothstep(0.45, 0.6, tg)), u_red, smoothstep(0.74, 0.88, tg));
+    if (u_flash.x > 0.5) halo = u_red;
     float a = clamp(body + glow, 0.0, 1.0);
-    vec3 sum = col * body + hot * glow;
+    vec3 sum = col * body + halo * glow;
     gl_FragColor = vec4(sum / max(a, 0.001) * u_bright, a * u_alive);
 }
 `;
