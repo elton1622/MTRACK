@@ -263,6 +263,10 @@ const DISPLAY_DATA = /^DisplayDataServer/;
 /** From so many characters a value is recorded member by member (mt_members.Changes): as a whole it would never be the same twice. */
 const WIDE = 400;
 const WIDE_LOOK_MS = 500;
+/** How long after start() the car's first word on its speed limit is awaited: a car known to have such a signal, another. */
+const SIGN_DUE = { known: 60000, other: 6000 };
+/** Between two interfaces, after the first ones (the sign's, the limiter's): each takes the head unit some work. */
+const GAP_MS = 80;
 
 /** The part of another signal's value that says the limiter's state: the display data's symbol (`ldmSym`) or `dispSLD`; or null. */
 function limiterPart(v, depth) {
@@ -293,6 +297,8 @@ class Live {
         this.up = {};                              // iface -> when its provider was first seen there
         this.scale = null;                         // how displaySpeedLimit counts, once a sign told (mt_sign.js)
         this.byIface = {}; this.signSub = {}; this.lim = new Limiter();
+        this.startAt = null; this.signSaid = false; // start()'s time; whether a valid value of the sign's came since
+        this.gapMs = o.gapMs === undefined ? GAP_MS : o.gapMs;
         this.saving = 0; this.saveId = 0;          // saves under way; the newest one
         if (this.file) {
             try {
@@ -319,7 +325,7 @@ class Live {
     /** A value came. A signal that comes many times a second is looked at four times a second at most (the rest only counted). */
     _got(r, v) {
         r.n++; r.value = v;
-        Object.keys(SIGN).forEach((k) => { if (r.name === SIGN[k][1] && r.iface === this.signSub[k]) this.sign.feed(k, v, this.now()); });
+        Object.keys(SIGN).forEach((k) => { if (r.name === SIGN[k][1] && r.iface === this.signSub[k]) { this.sign.feed(k, v, this.now()); if (!this.sign.src[k].v.invalid) this.signSaid = true; } });
         this._limiterFrom(r, v);
         const t = Date.now();
         if (t - r.seen < (r.changes && this.lookMs ? WIDE_LOOK_MS : this.lookMs) && t >= r.seen) { r.pending = true; return; }
@@ -389,6 +395,18 @@ class Live {
     }
     /** Forgets the changes kept (a new drive to record). */
     clear() { this.rows.forEach((r) => { r.hist = []; r.last = null; r.changes = null; }); this.dirty = true; this.save(); }
+    /** The interfaces M Track's own sign may be read from here. */
+    signs() { return Object.keys(SIGN).map((k) => this.signSub[k]).filter(Boolean); }
+    /**
+     * Whether the car's first word on its speed limit is still to come: nothing valid since start(), and the wait not over.
+     * A car that has had such a signal before gets longer: its provider can come up well after the head unit.
+     */
+    signDue(now) {
+        const l = this.signs().filter((i) => !(this.byIface[i] && this.byIface[i].error));
+        if (this.signSaid || !this.running || this.startAt === null || !l.length) return false;
+        const t = now - this.startAt;
+        return t >= 0 && t < (l.some((i) => this.up[i]) ? SIGN_DUE.known : SIGN_DUE.other);
+    }
     /** The speed limit M Track may draw itself now: { limit, warn, why } (mt_sign.js); limit 0: none, why says so. */
     limit(now) {
         if (!this.running) return { limit: 0, warn: 0, why: 'the car\'s signals are not read yet' };
@@ -443,6 +461,7 @@ class Live {
     start() {
         if (this.running) return this.started || Promise.resolve();
         this.running = true; this.ready = 0;
+        this.startAt = this.now(); this.signSaid = false;
         const gen = ++this.gen;
         this.rows.forEach((r) => { r.n = 0; r.value = undefined; r.error = ''; r.none = false; if (r.changes) r.changes = new Changes(r.hist); });
         const row = (iface, name) => this.rows.filter((r) => r.iface === iface && r.name === name)[0];
@@ -471,7 +490,12 @@ class Live {
             }).then(null, fail).then(() => { this.ready++; });
         };
         let chain = Promise.resolve();
-        this.targets.forEach((t) => { chain = chain.then(() => (gen === this.gen && this.running ? one(t) : null)); });
+        // the sign's and the limiter's first, the others with a pause between them
+        const first = (t) => (this.signs().indexOf(t.iface) >= 0 ? 0 : (this.limOwn && this.limOwn.iface === t.iface) || DISPLAY_DATA.test(t.iface.split('.').pop()) ? 1 : 2);
+        this.targets.map((t, i) => ({ t, i, k: first(t) })).sort((a, b) => a.k - b.k || a.i - b.i).forEach((x) => {
+            if (x.k > 1 && this.gapMs > 0) chain = chain.then(() => (gen === this.gen && this.running ? new Promise((r) => setTimeout(r, this.gapMs)) : null));
+            chain = chain.then(() => (gen === this.gen && this.running ? one(x.t) : null));
+        });
         this.started = chain;
         return chain;
     }

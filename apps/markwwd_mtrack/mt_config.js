@@ -256,7 +256,8 @@ const TIMING = {
     rpmStaleMs: 1500,
     pollAfterMs: { speed: 100, rpm: 40 },    // ask the car for them when no notification came for this long
     tyrePollMs: 10000,        // and for the tyres this often
-    probeDelayMs: 20000,      // the car's speed-limit signals are subscribed this long after the start (the theme first)
+    probeDelayMs: 20000,      // the car's speed-limit signals are subscribed this long after the start at the latest, ...
+    probeShownMs: 1200,       // ... else once M Track has shown for this long (the theme first)
     probeSettleMs: 10000,     // and count as subscribed safely once the app still runs this long after
     pollBackoffMs: 2000,
     ccHoldMs: 15000,         // a new Check Control message: M Track gives way this long

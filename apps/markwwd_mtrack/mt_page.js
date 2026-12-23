@@ -51,7 +51,7 @@ const LOOK_KEYS = ['palette', 'brightness', 'nightDim', 'nightLevel', 'blackLeve
 const RPM_KEYS = ['engineProfile', 'rpmMax', 'redline', 'warnBand', 'coldEngine', 'coldLimit', 'coldWarmC'];
 const SHIFT_KEYS = ['shiftLights', 'shiftStart', 'shiftPoint', 'shiftFlash', 'gearFlash', 'shiftStyle', 'shiftLead'];
 const BC_KEYS = ['bcMode', 'bcPeekSec', 'bcPage_setup', 'bcPage_trip', 'bcPage_range', 'bcPage_dist', 'bcPage_temps', 'leftBlock', 'leftTop', 'leftBottom', 'rightTop', 'rightBottom'];
-const MODE_KEYS = ['followMode', 'modeEcoPro', 'modeComfort', 'modeSport', 'modeSportInd', 'modeSportPlus', 'modeAdaptive', 'modeFallback', 'fixedTheme'];
+const MODE_KEYS = ['followMode', 'modeEcoPro', 'modeComfort', 'modeComfortPlus', 'modeSport', 'modeSportInd', 'modeSportPlus', 'modeAdaptive', 'modeFallback', 'fixedTheme'];
 const SAFETY_KEYS = ['enabled', 'autoStart', 'ccGuard', 'doorView', 'doorSec', 'speedTimeout', 'watchdog', 'preload'];
 
 // the kit's own chrome (header tabs, the settings list) in M Track's amber
@@ -441,7 +441,7 @@ class Page {
     modesTab(cv, bottom, st) {
         this.title(cv, CX, 74, 'Driving modes');
         this.rows(cv, MODE_KEYS, CX, 88, (CR - CX - 16) / 2, 2, bottom - 40);
-        cv.text('Now: ' + (st && st.mode ? M.LABEL[st.mode] : 'no driving mode from the car') + ' \u00b7 ' + (st ? (st.theme === 'mtrack' ? 'M Track' : 'BMW cluster') : ''), CX, bottom - 14, 16, COL.accentHi, { literal: true });
+        cv.text('Now: ' + (st && st.mode ? M.LABEL[st.mode] : st && st.modeRaw !== null ? 'a mode M Track does not know' : 'no driving mode from the car') + (st && st.modeRaw !== null ? ' (the car says ' + st.modeRaw + ')' : '') + ' \u00b7 ' + (st ? (st.theme === 'mtrack' ? 'M Track' : 'BMW cluster') : ''), CX, bottom - 14, 16, COL.accentHi, { literal: true });
     }
     diagTab(cv, bottom, st) {
         const eng = this.eng;

@@ -108,6 +108,8 @@ class Engine extends EventEmitter {
         this.tableRest = {};       // ... those reported for longer than a list stays open: no reason to wait
         this.slotAskAt = -1e12; this.slotWatch = -1e12; this.slotQuietAt = null;
         this.lastMode = undefined;
+        this.shownAt = null;       // since when M Track shows
+        this.modeRaw = null;       // the drive mode as the car last said it
         this.started = 0;
         this.tickAt = null;        // the last whole tick, and when the next frame is due (monotonic ms)
         this.due = null;
@@ -164,8 +166,9 @@ class Engine extends EventEmitter {
 
     /* ---------------- the car's speed-limit signals (read and recorded, for Diagnostics > Car signals) ---------------- */
     /**
-     * The signals the build added on this head unit are read in the background, a while after the start, and their
-     * changes recorded (mt_probe.Live). M Track's own speed-limit sign is read from two of them (mt_sign.js).
+     * The signals the build added on this head unit are read in the background, once M Track shows (probeShownMs) or a while
+     * after the start (probeDelayMs), the speed limit's first, and their changes recorded (mt_probe.Live). M Track's own
+     * speed-limit sign is read from two of them (mt_sign.js).
      * A mark is left in the data folder while subscribing. What a start that finds one does:
      *   'error'      the app crashed while subscribing: the signals are left alone until Car signals is opened
      *   'cut 1'      the app was cut off (the head unit switched off, most likely; or it hung): left alone this time
@@ -284,7 +287,12 @@ class Engine extends EventEmitter {
                 break;
             }
             case 'dataDisplayGearbox': t.set('program', D.program(v)); break;
-            case 'statusFESVehicleDynamicSwitchHMI': t.set('mode', D.driveMode(v)); break;
+            case 'statusFESVehicleDynamicSwitchHMI': {
+                const raw = D.driveModeRaw(v);
+                t.set('mode', D.driveMode(v));
+                if (raw !== this.modeRaw) { this.modeRaw = raw; this.log.info('drive mode: ' + raw + ' -> ' + D.driveMode(v)); }
+                break;
+            }
             case 'statusVehiclePartType': { const e = D.engineType(v); if (e) t.set('engine', e); break; }
             case 'statusRangeTankStatus': { const x = D.tank(v); t.set('fuelL', x.fuelL); t.set('rangeKm', x.rangeKm); if (x.odoKm !== null) t.set('odoKm', x.odoKm); break; }
             // the pressure unit, once a value says it for sure, holds for the session: a flat tyre then reads as one
@@ -433,6 +441,9 @@ class Engine extends EventEmitter {
         if (this.get('carSign') === false) return null;
         if (this.demo) return { limit: [50, 90, 120][Math.floor(Math.max(0, now - this.demo.start) / 6000) % 3], off: false };
         const r = this.probe ? this.probe.limit(now) : null;
+        // after the start, until the car has said its limit: no sign rather than BMW's by the rev bracket and then M Track's at its
+        // own place
+        if (r && !r.limit && !r.none && (this.probe.running ? this.probe.signDue(now) : this.probeTimer && this.probe.signs().length)) return { limit: 0, none: true };
         return r && r.limit ? { limit: r.limit, off: flashOff(r.warn, now) } : r && r.none ? { limit: 0, none: true } : null;
     }
     /**
@@ -639,6 +650,9 @@ class Engine extends EventEmitter {
             this.out.setPreload(this.get('preload') !== false);
             this.out.batch(() => this._draw(d, s, sc, now));
         }
+        // the theme is up: now the car's speed limit, for M Track's own sign (startProbe, below)
+        if (!d.show) this.shownAt = null; else if (this.shownAt === null) this.shownAt = now;
+        if (d.show && this.probeTimer && !this.probe.running && now - this.shownAt >= T.probeShownMs) this.startProbe();
         this._status(now, s);
     }
 
@@ -787,7 +801,7 @@ class Engine extends EventEmitter {
         return {
             showing: d.show, reason: d.reason, reasonText: d.reason === 'held' && this.away && this.away.open ? 'BMW\'s list is open on the cluster' : Gd.REASONS[d.reason] || d.reason,
             reasonDetail: d.reason === 'layerError' && o ? o.layerError : '',
-            mode: this.tele.get('mode'), theme: M.themeFor(this.tele.get('mode'), this.get).theme,
+            mode: this.tele.get('mode'), modeRaw: this.modeRaw, theme: M.themeFor(this.tele.get('mode'), this.get).theme,
             demo: !!this.demo, test: this.test, restore: this.restoreOn, parked: this._parked(),
             renderer: o, signals: sigs,
             // fresh as each is meant to be: speed and rpm by their guard timeouts, the tyres by their 10 s reads

@@ -195,7 +195,7 @@ function gearGlyphs(t) {
 }
 
 /** The setup bars beside the gear: how sporty the driving mode is (BMW shows its shift setting there). */
-const STACK = { ecopro: 1, comfort: 1, adaptive: 1, sport: 2, sportind: 2, sportplus: 3 };
+const STACK = { ecopro: 1, comfort: 1, comfortplus: 1, adaptive: 1, sport: 2, sportind: 2, sportplus: 3 };
 
 function readout(id) { return READOUTS[id] || READOUTS.none; }
 
@@ -418,7 +418,7 @@ function build(input) {
     const mode = input.mode, level = STACK[mode] || 0;
     const gear = t.stage === 'D' ? (t.program || 'D') : t.stage;
     const trans = { D: 'DRIVE', S: 'SPORT', M: 'MANUAL', P: 'PARK', R: 'REVERSE', N: 'NEUTRAL' };
-    const rows = [mode === 'sportplus' ? 'SPORT PLUS' : M.LABEL[mode] || '--',
+    const rows = [mode === 'sportplus' ? 'SPORT PLUS' : mode === 'comfortplus' ? 'COMFORT PLUS' : M.LABEL[mode] || '--',
         trans[gear] || '--', num(t.oil) ? Fm.temp(t.oil) + ' °C' : '--', num(t.fuelL) ? Fm.int(t.fuelL) + ' L' : '--'];
     const levels = [level, gear === 'D' ? 1 : gear === 'S' ? 2 : gear === 'M' ? 3 : 0,
         oilV < 0 ? 0 : 1 + Math.round(2 * oilV), fuelV < 0 ? 0 : 1 + Math.round(fuelV)];

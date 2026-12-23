@@ -29,7 +29,7 @@ module.exports = {
     'identity: id, version, logging id, vendor'() {
         assert.strictEqual(app.id, 'markwwd_mtrack');
         assert.strictEqual(app.title, 'M Track');
-        assert.strictEqual(app.version, '0.5.2');
+        assert.strictEqual(app.version, '0.5.3');
         assert.ok(/^[A-Z0-9]{4}$/.test(app.loggingId));
         assert.strictEqual(app.vendor, 'markwwd');
         assert.strictEqual(app.autostart, true);
@@ -81,6 +81,7 @@ module.exports = {
         app.settings.forEach((s) => { d[s.key] = s.default; });
         assert.strictEqual(d.modeEcoPro, 'factory');
         assert.strictEqual(d.modeComfort, 'factory');
+        assert.strictEqual(d.modeComfortPlus, 'comfort');
         assert.strictEqual(d.modeSport, 'mtrack');
         assert.strictEqual(d.modeSportPlus, 'mtrack');
         assert.strictEqual(d.enabled, true);

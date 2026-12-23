@@ -53,7 +53,7 @@ const nothing = (limit, more, passing) => (limit === 254 || limit === 255) && (i
 function display(value) {
     const v = holder(value, 'displaySpeedLimit');
     if (!v) return no('a value of another form');
-    if (v.invalidFlag !== 0) return no('marked invalid (invalidFlag ' + v.invalidFlag + ')');
+    if (v.invalidFlag !== 0) return Object.assign(no('marked invalid (invalidFlag ' + v.invalidFlag + ')'), { invalid: true });
     if (nothing(v.displaySpeedLimit, v.displaySpeedLimitSupplemental, v.displayNoPassingRestriction)) return no('no limit (' + v.displaySpeedLimit + ')', true);
     if (!is(v.displaySymbolStyle, 'ECE', 0)) return no('sign style ' + v.displaySymbolStyle);
     if (!is(v.displaySpeedLimitUnit, 'KM_H', 0)) return no('unit ' + v.displaySpeedLimitUnit);

@@ -1,5 +1,15 @@
 # Changelog
 
+## M Track 0.5.3 (2026-12-23)
+
+- **COMFORT+ is a driving mode of its own**: with its name on the cluster and its own choice of display (*Driving modes →
+  COMFORT+*). Before, M Track took it for COMFORT. Until you choose, it shows what COMFORT shows. The page also says how the
+  car itself names the mode.
+- **No second speed-limit sign beside the rev bracket after the start.** For the first 20 seconds or so BMW's own sign showed there, until
+  M Track read the limit and drew its own under the tyre pressures. M Track now reads the limit about a second after it
+  shows, and leaves that place black until the car has answered. LIM ASSIST comes sooner too. A car that never sends its limit
+  gets BMW's sign after a few seconds, as before.
+
 ## M Track 0.5.2 (2026-12-23)
 
 From two photos of 0.5.1 on the G21, and from scrolling the station list with the steering wheel.

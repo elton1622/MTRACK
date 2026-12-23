@@ -676,7 +676,7 @@ module.exports = {
         assert.deepStrictEqual(shows(), BMW, 'not read yet');
         await live.start();
         try {
-            assert.deepStrictEqual(shows(), BMW, 'nothing sent yet');
+            assert.deepStrictEqual(shows(), ['', 0, 2], 'nothing sent yet: no sign at all for a moment');
             send(10); assert.deepStrictEqual(shows(), BMW, '10 is 10 or 50 km/h: not known yet');
             send(18); assert.deepStrictEqual(shows(), own(90), '18 is the class of 90');
             send(10); assert.deepStrictEqual(shows(), own(50), 'and so 10 the class of 50');
@@ -879,6 +879,74 @@ module.exports = {
             C.TIMING.probeDelayMs = saved[0]; C.TIMING.probeSettleMs = saved[1];
             fs.readdirSync(dir).forEach((f) => fs.unlinkSync(path.join(dir, f))); fs.rmdirSync(dir);
         }
+    },
+    async 'after the start: no sign until the car has said its limit, BMW\'s own only where it never says one'() {
+        const TSD = 'de.x.TrafficSignDisplayControl', FIELD = 'displaySpeedLimitAndNoPassingRestriction', order = [];
+        const value = (n, more) => Object.assign({ invalidFlag: 0, displaySymbolStyle: 'ECE', displayNoPassingRestriction: 'KEIN_UEBERHOLVERBOT_ERKANNT', displaySpeedLimitSupplemental: 'KEIN_ZUSATZZEICHEN', displaySpeedLimitUnit: 'KM_H', displaySpeedLimitWarning: 0, displaySpeedLimit: n }, more);
+        const targets = [{ iface: 'de.x.Other', instance: '1', fields: { a: 'rs' }, events: [] }, { iface: 'de.x.DisplayDataServer', instance: '1', fields: { functionalLibraryData: 'rs' }, events: [] },
+            { iface: TSD, instance: '1', fields: { [FIELD]: 'rs' }, events: [] }];
+        const make = (list, up, error) => {
+            const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mt-en-')), handlers = {};
+            if (up) fs.writeFileSync(path.join(dir, C.FILES.history), JSON.stringify({ v: 1, rows: {}, up: { [TSD]: '08:00:00' }, scale: 'kmh' }));
+            const r = rig({}, dir);
+            r.eng.source = { watch: (iface, inst, h) => { order.push(iface); handlers[iface] = h; return Promise.resolve({ available: true, error: error || null, proxy: {}, shutdown: () => Promise.resolve() }); } };
+            r.eng.probeTargets = list;
+            r.eng._probeSetup();
+            r.handlers = handlers;
+            r.done = () => { r.eng.stop(); fs.readdirSync(dir).forEach((f) => fs.unlinkSync(path.join(dir, f))); fs.rmdirSync(dir); };
+            return r;
+        };
+        const none = { limit: 0, none: true }, settle = () => sleep(20);
+        // a car known to say it: nothing from the first picture on, though its provider comes late
+        let r = make(targets, true);
+        assert.strictEqual(r.show().show, true);
+        assert.strictEqual(r.eng.probe.running, false);
+        assert.deepStrictEqual(r.eng._limit(r.now()), none, 'M Track shows, the signals are not asked for yet');
+        r.run(C.TIMING.probeShownMs, 52, 'D');
+        assert.strictEqual(r.eng.probe.running, true, 'asked for soon after M Track shows, not 20 s after the start');
+        await settle();
+        assert.deepStrictEqual(order.slice(0, 2), [TSD, 'de.x.DisplayDataServer'], 'the sign\'s first, then the limiter\'s');
+        await sleep(150);
+        assert.strictEqual(order[2], 'de.x.Other');
+        r.run(20000, 52, 'D');
+        assert.deepStrictEqual(r.eng._limit(r.now()), none, 'still waited for');
+        r.handlers[TSD][FIELD](value(255, { invalidFlag: 1 }));
+        assert.deepStrictEqual(r.eng._limit(r.now()), none, 'a value marked invalid is no answer yet');
+        r.handlers[TSD][FIELD](value(50));
+        assert.deepStrictEqual(r.eng._limit(r.now()), { limit: 50, off: false }, 'M Track\'s own sign');
+        r.handlers[TSD][FIELD](value(50, { displaySpeedLimitSupplemental: 'REGEN' }));
+        assert.strictEqual(r.eng._limit(r.now()), null, 'one with a supplementary sign: BMW\'s own');
+        r.done();
+        // it stays silent: BMW's own after a minute
+        r = make(targets, true); r.show(); r.run(2000, 52, 'D'); await settle();
+        r.run(58000, 52, 'D'); assert.deepStrictEqual(r.eng._limit(r.now()), none);
+        r.run(4000, 52, 'D'); assert.strictEqual(r.eng._limit(r.now()), null);
+        r.done();
+        // a car that never had the signal: after 6 s; one whose signal is refused, or that has none at all: at once
+        r = make(targets, false); r.show(); r.run(2000, 52, 'D'); await settle();
+        assert.deepStrictEqual(r.eng._limit(r.now()), none);
+        r.run(7000, 52, 'D'); assert.strictEqual(r.eng._limit(r.now()), null);
+        r.done();
+        r = make(targets, true, 'refused'); r.show(); r.run(2000, 52, 'D'); await settle();
+        assert.strictEqual(r.eng._limit(r.now()), null);
+        r.done();
+        r = make(targets.slice(0, 2), true); r.show();
+        assert.strictEqual(r.eng._limit(r.now()), null);
+        r.done();
+        r = make([], false); r.show();
+        assert.strictEqual(r.eng._limit(r.now()), null);
+        r.done();
+    },
+    'Comfort+: M Track as its own setting says, with its own name; a mode the car alone knows is shown as it came'() {
+        const FESM = 'statusFESVehicleDynamicSwitchHMI', mode = (r, v) => { r.feed(FES, FESM, { actualValueModeDrivingExperience: v }); r.run(1500, 52, 'D'); return r.eng.status(); };
+        const r = rig({ modeComfort: 'factory', modeComfortPlus: 'mtrack' });
+        r.show();
+        assert.strictEqual(mode(r, 4).showing, false);
+        const s = mode(r, 5);
+        assert.deepStrictEqual([s.showing, s.mode, s.modeRaw], [true, 'comfortplus', '5']);
+        assert.strictEqual(r.eng._view(r.now(), r.eng._scale(), r.eng._state(r.now())).texts.mode.text, 'COMFORT+');
+        const u = mode(r, 40);
+        assert.deepStrictEqual([u.mode, u.modeRaw, u.reason], [null, '40', 'fallback']);
     },
     'the kill file: a data folder that cannot be checked counts as found'() {
         const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'mt-en-')), 'not-a-folder');

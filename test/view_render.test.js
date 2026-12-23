@@ -849,7 +849,7 @@ module.exports = {
     },
     'fonts cover every string the theme can show'() {
         const B = require(A + 'mt_bc'), RO = require(A + 'mt_readouts').READOUTS;
-        const strings = ['SPORT+', 'SPORT INDIVIDUAL', 'ECO PRO', 'COMFORT', 'ADAPTIVE', 'DEMO', 'km/h', 'mph', 'km', 'OFF', 'TOTAL', 'bar', '\u00b0C', 'l/100 km'];
+        const strings = ['SPORT+', 'SPORT INDIVIDUAL', 'ECO PRO', 'COMFORT', 'COMFORT+', 'COMFORT PLUS', 'ADAPTIVE', 'DEMO', 'km/h', 'mph', 'km', 'OFF', 'TOTAL', 'bar', '\u00b0C', 'l/100 km'];
         Object.keys(B.PAGES).forEach((k) => strings.push(B.PAGES[k].title, B.PAGES[k].sub));
         Object.keys(RO).forEach((k) => strings.push(RO[k].label, RO[k].short, RO[k].unit));
         strings.forEach((s) => assert.ok(F.covers(F.lbl, s), s));

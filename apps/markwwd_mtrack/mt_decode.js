@@ -77,7 +77,7 @@ function program(v) {
 
 /**
  * FES.statusFESVehicleDynamicSwitchHMI.actualValueModeDrivingExperience -> one of M Track's mode slots:
- * 'ecopro', 'comfort', 'sport', 'sportind', 'sportplus', 'adaptive', or null (none / unknown).
+ * 'ecopro', 'comfort', 'comfortplus', 'sport', 'sportind', 'sportplus', 'adaptive', or null (none / unknown).
  * Wire numbers: 1 Sport, 2 Sport+, 3 Sport Individual, 4 Comfort, 5 Comfort+, 6 Comfort Individual,
  * 7 Eco Pro, 8 Eco Pro+, 9 Eco Pro Individual, 10 Adaptive; plug-in hybrids 15..23 (bimmer-lab hud.js,
  * from the kit's live_data). Names come with or without PHEV_.
@@ -89,6 +89,8 @@ const MODE_NAMES = {
     19: 'PHEV_HYBRID_COMFORT', 20: 'PHEV_ELECTRIC_STANDARD', 21: 'PHEV_ELECTRIC_INDIVIDUAL', 22: 'PHEV_BATTERYCONTROL',
     23: 'PHEV_SPORT_PLUS',
 };
+/** As the car says it, for Diagnostics: its name or its number, or null. */
+function driveModeRaw(v) { const raw = member(v, 'actualValueModeDrivingExperience'); return raw === undefined || raw === null ? null : typeof raw === 'object' ? JSON.stringify(raw).slice(0, 40) : String(raw); }
 function driveMode(v) {
     const raw = enumOf(member(v, 'actualValueModeDrivingExperience'));
     let name = num(raw) ? MODE_NAMES[raw] : typeof raw === 'string' ? raw : null;
@@ -99,6 +101,7 @@ function driveMode(v) {
     if (/^SPORT/.test(name)) return 'sport';
     if (/^ECO|HYBRID_ECO/.test(name)) return 'ecopro';
     if (/^ADAPTIVE/.test(name)) return 'adaptive';
+    if (/^COMFORT_PLUS/.test(name)) return 'comfortplus';
     if (/^COMFORT|^HYBRID|^ELECTRIC|^BATTERY/.test(name)) return 'comfort';
     return null;
 }
@@ -347,7 +350,7 @@ function dayNight(v) {
 }
 
 module.exports = {
-    rpm, speed, engineTemps, gearbox, gearSelection, program, driveMode, engineType, tank, ambient,
+    rpm, speed, engineTemps, gearbox, gearSelection, program, driveMode, driveModeRaw, engineType, tank, ambient,
     CORNERS, tyreUnit, tyreBar, tyrePressures, tyreTemps, anyCorner,
     toL100, bcAverage, bcTravel, clock, stalk, STALK_BC, bcSelection, ccEntries, ccCount, dayNight, MODE_NAMES,
     doors, doorMask, ccNames, ccId, ccRed,

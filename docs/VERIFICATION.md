@@ -22,7 +22,7 @@ the parked test below.
 | An open door, a message's name | the door switches and `ccList` as other apps read them: the bar, the car with its doors, giving way above 5 km/h; BMW's picture for its time, then M Track's middle over BMW's bar until everything is closed; a name's letters made plain and made to fit | the doors' values are right on the G21 (0.4.7, December 22); **how long BMW's picture stays** |
 | KOMBI warning lock, BMW taking the panel | M Track hides and backs off; BMW's list in the panel's place is never asked away, and M Track is back within 1.1 s after it | the target states and slots the real service reports |
 | Speed / rpm loss | released within 1 s / 1.5 s, at once when marked invalid; getters polled (the emulator sends them only on change) | the car's notification rate and getters |
-| Driving modes (FES) | ECO PRO, COMFORT, SPORT, SPORT INDIVIDUAL, SPORT+, ADAPTIVE mapped; defaults as specified | the values a G21 320d sends for each mode |
+| Driving modes (FES) | ECO PRO, COMFORT, COMFORT+, SPORT, SPORT INDIVIDUAL, SPORT+, ADAPTIVE mapped; defaults as specified | the values a G21 320d sends for each mode |
 | Diesel scale, cold-engine indication | 6,000 scale, red from 5,000, shift lights 3,000 to 4,400 | that these match your tachometer; oil temperature valid from cold |
 | BC button (stalk bit 0x40, BC page signal) | press, release, long press, other bits, deduplication | that this car sends them (Cockpit+ verified them on its car) |
 | BC peek | releases, comes back after its time | the delay until BMW's BC card shows (about 3 s expected) |
@@ -75,8 +75,16 @@ the cluster with a phone. Write down what Diagnostics says at each step.
 Only after all of this works parked, try a short drive in SPORT on an empty road, with a passenger watching
 the cluster. Never change settings while driving.
 
-## After installing 0.5.2
+## After installing 0.5.3
 
+- **COMFORT+ (0.5.3):** press it with M Track chosen for it (*Driving modes → COMFORT+*). The cluster should say COMFORT+. If it
+  does not, photograph the line *Now:* at the foot of that page: it says what the car calls the mode.
+- **The start (0.5.3):** switch the car on in a mode that shows M Track, where a limit is recognized. No red sign should show
+  beside the left rev bracket; M Track's own should come under the tyre pressures after a few seconds. If a sign still shows beside the bracket,
+  photograph it, and *Diagnostics → Car signals → Live values*, page 1, right after it.
+- **The gear at a stop:** the number is the one the gearbox reports; on December 23 it was 2 at a standstill in D, in COMFORT.
+  Look at it in SPORT too, and at the highest one on a motorway: 8 is right for this gearbox, 9 would mean that M Track counts one too
+  many. *Diagnostics → Signals* has both readings of it (`gearBox`, `gearSel`).
 - **The revs (0.5.0):** at 30 frames a second (*Appearance → Rev brackets' motion*), parked in P, rev the engine gently; then watch
   a pull on a drive. Do the pointers sweep evenly and keep up with the engine? Then the same at 60: still slower than 30? While M Track shows, photograph *Diagnostics* (a passenger, or parked with the engine
   running and revved): at 60, the `Revs` row should say about 60 frames/s and a longest wait under 40 ms. If it does and

@@ -67,7 +67,7 @@ const Car = {
     t0: Date.now(), at: null, // at: a fixed time into the drive (screenshots), else live
     sim: new DieselSim({ oilStart: 92, coolantStart: 88 }),
     manual: { rpm: 800, speed: 0, gear: 0, stage: 'P', oil: 95, coolant: 90, fuelL: 38, range: 640 },
-    mode: 1,                 // FES wire value: 1 Sport, 2 Sport+, 3 Sport Individual, 4 Comfort, 7 Eco Pro, 10 Adaptive
+    mode: 1,                 // FES wire value: 1 Sport, 2 Sport+, 3 Sport Individual, 4 Comfort, 5 Comfort+, 7 Eco Pro, 10 Adaptive
     dayNight: 'TAG',
     ccList: [],
     bcSel: 1001,

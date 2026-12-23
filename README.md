@@ -114,7 +114,7 @@ always does: M Track only reads it. The investigation and its limits are in [doc
 ## Driving modes
 
 Each mode chooses M Track or BMW's cluster. By default ECO PRO, COMFORT and ADAPTIVE show BMW's cluster; SPORT,
-SPORT INDIVIDUAL and SPORT+ show M Track. **BMW display now** on the centre screen restores BMW's cluster at once,
+SPORT INDIVIDUAL and SPORT+ show M Track. COMFORT+ follows COMFORT unless it is given a choice of its own. **BMW display now** on the centre screen restores BMW's cluster at once,
 until you resume or change mode.
 
 ## Safety in one paragraph
@@ -148,9 +148,9 @@ Update, remove and recovery are covered in [docs/INSTALL.md](docs/INSTALL.md).
 
 ```sh
 npm install && npx playwright install chromium   # Playwright, for screenshots only
-npm test                                         # 160 unit and integration tests (also on Node 8.16.2)
+npm test                                         # 162 unit and integration tests (also on Node 8.16.2)
 npm run emu                                      # cluster http://localhost:8090, centre screen http://localhost:8077
-npm run shots                                    # 55 scenarios with expected decisions, screenshots/
+npm run shots                                    # 57 scenarios with expected decisions, screenshots/
 npm run build                                    # the Store's build, locally (inspection only: a placeholder SDK)
 ```
 

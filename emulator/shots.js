@@ -32,7 +32,7 @@ const reset = [{ action: 'fault', value: 'stock', on: false }, { action: 'fault'
     { action: 'scenario', value: 'drive' }, { action: 'at', value: 20 }, app({ do: 'stopDemo' }), app({ do: 'untest' }), app({ do: 'resume' }),
     app({ do: 'set', key: 'bcMode', value: 'mtrack' }), app({ do: 'set', key: 'enabled', value: true }), app({ do: 'set', key: 'shiftFlash', value: true }),
     { action: 'tyreLow', value: false }, app({ do: 'set', key: 'leftBlock', value: 'tyres' }),
-    { action: 'noSign', value: false }, app({ do: 'set', key: 'carLim', value: false }), { action: 'door', value: '' },
+    { action: 'noSign', value: false }, app({ do: 'set', key: 'modeComfortPlus', value: 'comfort' }), app({ do: 'set', key: 'carLim', value: false }), { action: 'door', value: '' },
     app({ do: 'set', key: 'doorView', value: 'window' }), { action: 'limit', value: 90 }, { action: 'lim', value: 1 }];
 
 // Return to the drive overview even if the previous scenario advanced the BC page.
@@ -71,6 +71,8 @@ const SCENARIOS = [
     ['cold-engine', [{ action: 'cold', value: true }, { action: 'at', value: 26.3 }, wait(2500)], { showing: true }, '05-cold-engine.png', 'Cold engine (oil 32 °C): the brackets hatched amber past the cold limit; the shift point follows it'],
     ['bc-page-range', [{ action: 'bc' }, wait(1100), { action: 'bc' }, wait(1200)], { showing: true }, '06-bc-page-range.png', 'BC button pressed twice (read-only from the stalk signal): the M Track BC panel moves to RANGE'],
     ['bc-page-temps', [{ action: 'bc' }, wait(1100), { action: 'bc' }, wait(1100), { action: 'bc' }, wait(1100), { action: 'bc' }, wait(1200)], { showing: true }, '07-bc-page-temps.png', 'BC button pressed four times: TEMPERATURES'],
+    ['comfort-plus', [app({ do: 'set', key: 'modeComfortPlus', value: 'mtrack' }), { action: 'mode', value: 5 }, { action: 'at', value: 26.3 }, wait(2500)], { showing: true }, '35-comfort-plus.png', 'COMFORT+ with M Track chosen for it: its own name in the bottom row and the drive overview'],
+    ['comfort-plus-default', [{ action: 'mode', value: 5 }, wait(1500)], { showing: false, reason: 'mode' }, null, 'COMFORT+ without a choice of its own: as COMFORT, BMW\'s cluster'],
     ['comfort-factory', [{ action: 'mode', value: 4 }, wait(4200)], { showing: false, reason: 'mode' }, '08-comfort-factory.png', 'COMFORT (default: BMW cluster): M Track released, BMW cluster with its BC card (slot 0x200) back after the 3 s linger'],
     ['ecopro-factory', [{ action: 'mode', value: 7 }, wait(1500)], { showing: false, reason: 'mode' }, null, 'ECO PRO: BMW cluster'],
     ['sportplus', [{ action: 'mode', value: 2 }, { action: 'at', value: 26.3 }, wait(2400)], { showing: true }, '09-sport-plus.png', 'SPORT+: M Track, the mode tag reads SPORT+'],

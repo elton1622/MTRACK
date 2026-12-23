@@ -45,7 +45,11 @@ module.exports = {
         assert.strictEqual(m(2), 'sportplus');
         assert.strictEqual(m(3), 'sportind');
         assert.strictEqual(m(4), 'comfort');
-        assert.strictEqual(m(5), 'comfort');
+        assert.strictEqual(m(5), 'comfortplus');
+        assert.strictEqual(m('COMFORT_PLUS'), 'comfortplus');
+        assert.strictEqual(m('5'), 'comfortplus');
+        assert.strictEqual(m(6), 'comfort');
+        assert.strictEqual(m('PHEV_HYBRID_COMFORT'), 'comfort');
         assert.strictEqual(m(7), 'ecopro');
         assert.strictEqual(m(9), 'ecopro');
         assert.strictEqual(m(10), 'adaptive');
@@ -56,6 +60,8 @@ module.exports = {
         assert.strictEqual(m(0), null);
         assert.strictEqual(m(63), null);
         assert.strictEqual(m(undefined), null);
+        const raw = (v) => D.driveModeRaw({ actualValueModeDrivingExperience: v });
+        assert.deepStrictEqual([raw(5), raw('COMFORT_PLUS'), raw(null), D.driveModeRaw(null), raw({ value: 12 })], ['5', 'COMFORT_PLUS', null, null, '{"value":12}']);
     },
     'engine type, tank, BC'() {
         assert.strictEqual(D.engineType({ typeEngine: 'DIESEL_B47' }), 'diesel');
@@ -679,6 +685,12 @@ module.exports = {
         assert.strictEqual(M.themeFor('comfort', settings({ modeComfort: 'mtrack' })).theme, 'mtrack');
         assert.strictEqual(M.themeFor('comfort', settings({ followMode: false, fixedTheme: 'mtrack' })).theme, 'mtrack');
         assert.strictEqual(M.themeFor('sport', settings({ modeSport: 'nonsense' })).theme, 'mtrack');
+        // Comfort+: a setting of its own; until it is made, whatever Comfort has
+        const plus = (o) => M.themeFor('comfortplus', settings(o)).theme;
+        assert.deepStrictEqual([plus({}), plus({ modeComfort: 'mtrack' }), plus({ modeComfortPlus: 'comfort', modeComfort: 'mtrack' }), plus({ modeComfortPlus: 'mtrack' }), plus({ modeComfortPlus: 'factory', modeComfort: 'mtrack' })],
+            ['factory', 'mtrack', 'mtrack', 'mtrack', 'factory']);
+        assert.strictEqual(M.LABEL.comfortplus, 'COMFORT+');
+        M.SLOTS.forEach((s) => assert.ok(M.KEY[s] && M.LABEL[s] && M.DEFAULT[s], s));
     },
     'format: dashes for missing values'() {
         assert.strictEqual(F.speed(null), '--');

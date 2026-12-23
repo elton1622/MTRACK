@@ -24,9 +24,10 @@ it should, and never shows numbers it does not have.
   state M Track does not know, a value marked invalid, display data that stops for 5 s while driving and the loss of the
   provider take it away. The set speed under it goes with it; a number that is not plausible, that BMW's
   display does not show or that is the cruise control's is left out. It says nothing about whether the limiter will act; BMW's own messages do.
-- **Diagnostics → Car signals** subscribes to the signals accepted by the head unit's build after a 20-second
-  delay. The sign reader uses those same read-only subscriptions. Saved history, cruise settings, the navigation's and
-  predicted limits never supply a sign.
+- **Diagnostics → Car signals** subscribes to the signals accepted by the head unit's build once M Track has
+  shown for about a second, or 20 seconds after the start. The sign reader uses those same read-only subscriptions. Saved history, cruise settings, the navigation's and
+  predicted limits never supply a sign. After the start, until the car has said its limit, neither sign shows (at most a minute
+  on a car known to send it, 6 seconds on another); then BMW's own does.
   A crash while subscribing leaves these signals alone until Car signals is opened. An app that was cut off meanwhile
   (the head unit switched off, or it hung) rests them for one start and tries once more; cut off again, it leaves them
   alone until Car signals is opened. Ending in good order does neither.
