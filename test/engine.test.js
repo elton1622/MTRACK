@@ -11,6 +11,7 @@ const EventEmitter = require('events');
 const A = '../apps/markwwd_mtrack/';
 const { Engine } = require(A + 'mt_engine');
 const C = require(A + 'mt_config');
+const V = require(A + 'mt_view');
 const Slots = require(A + 'mt_slots');
 const app = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'apps', 'markwwd_mtrack', 'app.json'), 'utf8'));
 
@@ -781,6 +782,32 @@ module.exports = {
             say('LDM_SYM_SLD_ASSIST', 'LDM_ACTIVE', 50); assert.deepStrictEqual(panel(), [true, 1, '50']);
             say('LDM_SYM_SLD_ASSIST', 'LDM_STANDBY', 50); assert.deepStrictEqual([panel(), col()], [[true, 1, '50'], C.PANELS.lim.standby]);
             say('LDM_SYM_NONE', 'LDM_OFF', 65535); assert.deepStrictEqual(panel(), [false, 0, '']);
+        } finally { live.stop(); }
+    },
+    async 'the gearbox programme: S beside the gear while the lever is in S, however long ago the car said so; what it said in Diagnostics'() {
+        const { Live } = require(A + 'mt_probe');
+        const MD = 'de.bmw.infotainment.misc.MDrive', DDS = 'de.bmw.infotainment.displaydataserver.DisplayDataServer', r = rig();
+        const glyphs = () => V.gearGlyphs(r.eng.previewModel().t), row = () => r.eng.status().telemetry.filter((x) => x[0] === 'gearProg')[0].slice(1, 3);
+        r.show(0, 'D');
+        assert.deepStrictEqual([glyphs(), row()], [{ big: '3', small: 'D' }, ['missing', null]]);
+        r.feed(MD, 'dataDisplayGearbox', { displayProgramGearbox: 'S_MINUS_PROGRAMM' });
+        assert.deepStrictEqual([glyphs(), row()], [{ big: '3', small: 'S' }, ['present', 'S_MINUS_PROGRAMM']]);
+        r.run(30000, 0, 'D');                                    // (sent once, when the lever moves)
+        assert.deepStrictEqual(glyphs(), { big: '3', small: 'S' });
+        r.feed(MD, 'dataDisplayGearbox', { displayProgramGearbox: 'M_MINUS_PROGRAMM' });
+        assert.strictEqual(glyphs().small, 'M');
+        r.feed(MD, 'dataDisplayGearbox', { displayProgramGearbox: 0 });
+        assert.deepStrictEqual([glyphs().small, row()[1]], ['D', '0']);
+        // the display data's number for the gear beside it: shown, never taken for S or M
+        let notify = null;
+        r.eng._probeSetup();
+        assert.strictEqual(typeof r.eng.probe.onGear, 'function');
+        const live = r.eng.probe = new Live({ now: r.now, log: null, clock: () => 't', lookMs: 0, gear: r.eng.probe.onGear, targets: [{ iface: DDS, instance: '1', fields: { functionalLibraryData: 'rs' }, events: [] }],
+            signals: { watch: (i, n, h) => { notify = h.functionalLibraryData; return Promise.resolve({ available: true, shutdown() {} }); } } });
+        await live.start();
+        try {
+            notify({ rpm: 780, currentGear: 4 }); notify({ rpm: 790, currentGear: 5 }); notify({ rpm: 800 }); notify(null);
+            assert.deepStrictEqual([glyphs().small, row()[1]], ['D', '0, 5']);
         } finally { live.stop(); }
     },
     'sample limits stay in the demo when the car sends none'() {

@@ -110,6 +110,8 @@ class Engine extends EventEmitter {
         this.lastMode = undefined;
         this.shownAt = null;       // since when M Track shows
         this.modeRaw = null;       // the drive mode as the car last said it
+        this.progRaw = null;       // the gearbox programme likewise, and the gear in the cluster's display data (a number)
+        this.dataGear = null;
         this.started = 0;
         this.tickAt = null;        // the last whole tick, and when the next frame is due (monotonic ms)
         this.due = null;
@@ -177,7 +179,7 @@ class Engine extends EventEmitter {
      */
     _probeSetup() {
         const targets = this.probeTargets || Targets;
-        this.probe = new Probe.Live({ signals: this.source, targets, now: this.now, log: this.log, file: path.join(this.dataDir, C.FILES.history), speed: () => this.tele.get('speed') });
+        this.probe = new Probe.Live({ signals: this.source, targets, now: this.now, log: this.log, file: path.join(this.dataDir, C.FILES.history), speed: () => this.tele.get('speed'), gear: (n) => this._dataGear(n) });
         this.probeMark = path.join(this.dataDir, C.FILES.probeMark);
         this.probeOff = '';
         this.probeMarked = false;
@@ -270,7 +272,7 @@ class Engine extends EventEmitter {
             // until it is valid again: an old letter never stays.
             case 'statusGearboxDrive': {
                 const g = D.gearbox(v);
-                t.set('gearBox', (g.stage || '-') + '/' + (g.gear === null ? '-' : g.gear));
+                t.set('gearBox', (g.stage || D.rawOf(v, 'statusActualStageDrive') || '-') + '/' + (g.gear === null ? '-' : g.gear));
                 this.boxStage = g.stage !== null;
                 this.boxGear = g.gear !== null;
                 t.set('stage', g.stage !== null ? g.stage : this.selStage);
@@ -286,7 +288,12 @@ class Engine extends EventEmitter {
                 if (!this.boxGear) t.set('gear', this.selGear);
                 break;
             }
-            case 'dataDisplayGearbox': t.set('program', D.program(v)); break;
+            case 'dataDisplayGearbox': {
+                const raw = D.programRaw(v);
+                t.set('program', D.program(v));
+                if (raw !== this.progRaw) { this.progRaw = raw; this.log.info('gearbox programme: ' + raw + ' -> ' + (D.program(v) || 'neither S nor M')); this._gearProg(); }
+                break;
+            }
             case 'statusFESVehicleDynamicSwitchHMI': {
                 const raw = D.driveModeRaw(v);
                 t.set('mode', D.driveMode(v));
@@ -457,6 +464,13 @@ class Engine extends EventEmitter {
         const r = this.probe ? this.probe.limiter(now) : null;
         return r && r.known ? { state: r.state, assist: r.assist, set: r.set, off: r.warn && flashOff(1, now) } : null;
     }
+
+    /**
+     * The gearbox programme as the car says it, for Diagnostics > Signals: the programme's own signal, and the number the
+     * cluster's display data has for the gear (on the G21 1 in P, 2 in R, 4 in D; what it is in S and M is not known yet).
+     */
+    _gearProg() { this.tele.set('gearProg', [this.progRaw, this.dataGear].filter((x) => x !== null).join(', ') || null); }
+    _dataGear(n) { this.dataGear = n; this._gearProg(); }
 
     _bcClick() {
         const mode = this.get('bcMode') || 'mtrack', now = this.now();

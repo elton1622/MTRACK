@@ -77,6 +77,8 @@ const Car = {
     limit: 90,               // the recognized limit the car sends (km/h); 0: no provider for it
     lim: 1, limAssist: true, // the limiter: 0 off, 1 standby, 2 active, null not said; with Speed Limit Assist
     limSet: 80,              // the speed it is set to, km/h (0: BMW's display shows none)
+    program: '',             // the gearbox programme, by the lever: '' D, 'S' or 'M'
+    lane: false,             // BMW's lane symbol on its display (under M Track)
 };
 function simNow() { return Car.at !== null ? Car.at : (Date.now() - Car.t0) / 1000; }
 
@@ -102,6 +104,7 @@ const feedServer = net.createServer((s) => {
     s.on('error', () => {});
     s.on('close', () => feedClients.delete(s));
     lastFast = {}; lastDoor = undefined;          // a new app hears speed, rpm and the doors at once
+    programme(Car.program);
     if (Car.limit) speedLimit(Car.limit, Car.limitMore);      // ... and the recognized limit, sent only when it changes
     sendSlow();
 });
@@ -202,6 +205,11 @@ function speedLimit(kmh, more) {
     feed(IF.SIGN, 'displaySpeedLimitAndNoPassingRestriction', Object.assign({ invalidFlag: 0, displaySymbolStyle: 'ECE', displayNoPassingRestriction: 'KEIN_UEBERHOLVERBOT_ERKANNT',
         displayRemainingDistanceNoPassingRestriction: 0, displaySpeedLimitSupplemental: 'KEIN_ZUSATZZEICHEN', displaySpeedLimitUnit: 'KM_H', displaySpeedLimit: Car.limit / 5,
         displaySpeedLimitWarning: 'SLI_WARNUNG_NICHT_ANGEFORDERT' }, more || {}));
+}
+// the gearbox programme, only when it changes (its names for S and M from the kit's apps; what it is in D is not known: 0 here)
+function programme(p) {
+    Car.program = p === 'S' || p === 'M' ? p : '';
+    feed(IF.MD, 'dataDisplayGearbox', { displayProgramGearbox: Car.program ? Car.program + '_MINUS_PROGRAMM' : 0 });
 }
 // the limiter: state 0 off, 1 standby, 2 active; null: not said (a car without it). The display data says it (displayData);
 // BMW's own symbol follows it on the panel under M Track
@@ -316,6 +324,8 @@ function control(m) {
     else if (a === 'night') Car.dayNight = m.value ? 'NACHT' : 'TAG';
     else if (a === 'cold') Car.cold = !!m.value;
     else if (a === 'tyreLow') Car.tyreLow = !!m.value;
+    else if (a === 'program') programme(m.value);
+    else if (a === 'lane') Car.lane = !!m.value;        // BMW's lane symbol, at the top left under the panel
     else if (a === 'noSign') Car.sign = !m.value;       // BMW recognizes no speed limit: no sign under the panel
     else if (a === 'limit') speedLimit(m.value, m.more);
     else if (a === 'lim') limiter(m.value === null ? null : Number(m.value), m.assist, m.set);
@@ -346,7 +356,7 @@ setInterval(() => {
     if (!streams.size) return;
     const snap = cr.snapshot();
     const msg = JSON.stringify({ t: 'scene', scene: snap, car: { scenario: Car.scenario, mode: Car.mode, at: Car.at, dayNight: Car.dayNight, lost: Car.lost, cold: Car.cold,
-        tyreLow: !!Car.tyreLow, sign: Car.sign !== false, limit: Car.limit || 90, lim: Car.lim, limAssist: Car.limAssist, door: Car.door || '', doorGone: Car.doorGone || 0, kill: fs.existsSync(killFile()), anims: cr.playAnims !== false, ccShown: Date.now() < (Car.ccPopupUntil || 0),
+        tyreLow: !!Car.tyreLow, sign: Car.sign !== false, limit: Car.limit || 90, lim: Car.lim, limAssist: Car.limAssist, program: Car.program, lane: Car.lane, door: Car.door || '', doorGone: Car.doorGone || 0, kill: fs.existsSync(killFile()), anims: cr.playAnims !== false, ccShown: Date.now() < (Car.ccPopupUntil || 0),
         sim: raw() }, app: appStatus, logs: logs.slice(-40), centre: NO_CENTRE ? null : 'http://localhost:' + CENTRE_PORT });
     if (msg === lastPush) return;
     lastPush = msg;

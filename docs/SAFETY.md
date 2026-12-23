@@ -13,6 +13,7 @@ it should, and never shows numbers it does not have.
   shows is always visible.
 - **BMW's parking-brake light** (the red (P) at the top right) is always left uncovered, in a window of its own. AUTO H
   beside it has a window too (*Appearance → BMW's AUTO H* can close that one, never the (P)'s).
+- **BMW's lane symbol** at the top left is always left uncovered too, whatever BMW says with it, in whatever colour.
 - **Speed limit sign** uses BMW's own display through a round window until the car's own signal gives a plain, valid
   limit in km/h; only that moves to the left panel. A limit with a supplementary sign, an uncertain or foreign sign, a
   no-overtaking sign beside it, a value marked invalid, two signals that differ, a figure whose scale is not settled and

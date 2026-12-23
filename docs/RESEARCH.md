@@ -45,6 +45,7 @@ No source code was copied from cluster_themes, adam_mtrack, adam_shiftlights or 
 | Coolant / oil | `vehicle.CDS` · `statusEngineTemperature` · `temperatureEngineDrive` / `temperatureEngineOilDrive` | ×1 −48 °C, 255 invalid | kit |
 | Gear | `infrastructure.VehicleInformation` · `statusGearboxDrive` · `statusActualGearDrive`, `statusActualStageDrive` | `G1`…`G10`, `R`, `N_OR_P` (or 3…12 = 1st…10th, 1 = R, 2 = N/P); stage P/R/N/D (or 1…4) | kit, Cockpit+ |
 | Gear (alt.) | `VehicleInformation` · `DataPowerTrain2` · `statusGearSelectionDrive` | 1 N, 2 R, 3 P, 5…13 = D1…D9 | Cockpit+ |
+| Shifter programme | `misc.MDrive` · `dataDisplayGearbox` · `displayProgramGearbox` | `S_MINUS_PROGRAMM` 1, `M_MINUS_PROGRAMM` 2; notified only. The G21 sends it (neither of the two in P; S and M not seen on it yet) | kit's Car Vitals, Cockpit+ |
 | Drive mode | `drivingexcitement.FES` · `statusFESVehicleDynamicSwitchHMI` · `actualValueModeDrivingExperience` | 1 Sport, 2 Sport+, 3 Sport Individual, 4 Comfort, 5 Comfort+, 6 Comfort Individual, 7 Eco Pro, 8 Eco Pro+, 9 Eco Pro Individual, 10 Adaptive (or the names) | kit live_data via bimmer-lab |
 | Engine type | `vehicle.Vehicle2` · `statusVehiclePartType` · `typeEngine` | `DIESEL_*` / 6, 7 = diesel | kit `engine.js` |
 | Fuel, range | `KombiIF` · `statusRangeTankStatus` · `fluidLevelFuelTank`, `range` | litres (255 none), km (4095 none) | kit live_data, bimmer-lab |

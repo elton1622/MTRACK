@@ -61,6 +61,11 @@ module.exports = {
         assert.strictEqual(m(63), null);
         assert.strictEqual(m(undefined), null);
         const raw = (v) => D.driveModeRaw({ actualValueModeDrivingExperience: v });
+        // the gearbox programme: by number or name, nothing else taken for S or M
+        const pg = (v) => D.program({ displayProgramGearbox: v });
+        assert.deepStrictEqual(['S_MINUS_PROGRAMM', 1, '1', 'DS_PROGRAMM', 's', 'M_MINUS_PROGRAMM', 2, 'M'].map(pg), ['S', 'S', 'S', 'S', 'S', 'M', 'M', 'M']);
+        assert.deepStrictEqual([0, 3, 15, 'D_PROGRAMM', 'D', 'SIGNAL_UNGUELTIG', 'MAX', 'KEINE_ANZEIGE', null, undefined, { a: 1 }].map(pg), new Array(11).fill(null));
+        assert.deepStrictEqual([D.program(null), D.programRaw({ displayProgramGearbox: 'S_MINUS_PROGRAMM' }), D.programRaw({ displayProgramGearbox: 0 }), D.programRaw(null)], [null, 'S_MINUS_PROGRAMM', '0', null]);
         assert.deepStrictEqual([raw(5), raw('COMFORT_PLUS'), raw(null), D.driveModeRaw(null), raw({ value: 12 })], ['5', 'COMFORT_PLUS', null, null, '{"value":12}']);
     },
     'engine type, tank, BC'() {

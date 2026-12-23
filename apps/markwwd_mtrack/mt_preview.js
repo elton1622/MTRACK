@@ -101,9 +101,9 @@ function draw(cv, x0, y0, k, m) {
             cv.quad([a[0], a[1], b[1], b[0]], '#07182c');
         }
     });
-    // where the car's own badge, AUTO H and (P) show through (M Track draws none of them)
-    const bgU = (m.view && m.view.uniforms.bg) || {};
-    [bgU.u_badgeWin, bgU.u_holdWin, bgU.u_parkWin].forEach((w) => {
+    // where the car's own badge, AUTO H, (P) and lane symbol show through (M Track draws none of them)
+    const bgU = (m.view && m.view.uniforms.bg) || {}, ln = C.CAR.laneWindow;
+    [bgU.u_badgeWin, bgU.u_holdWin, bgU.u_parkWin, [ln.x, ln.y, ln.w, ln.h]].forEach((w) => {
         if (w && w[2] > 0) { const a = P(w[0], w[1]); cv.strokeRoundRect(a[0], a[1], w[2] * k, w[3] * k, 4, 1, '#ffffff30'); }
     });
     // the rev brackets: the band in slices, the zones, the fill, the contours, ticks, numerals, the pointer

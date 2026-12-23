@@ -32,7 +32,7 @@ const reset = [{ action: 'fault', value: 'stock', on: false }, { action: 'fault'
     { action: 'scenario', value: 'drive' }, { action: 'at', value: 20 }, app({ do: 'stopDemo' }), app({ do: 'untest' }), app({ do: 'resume' }),
     app({ do: 'set', key: 'bcMode', value: 'mtrack' }), app({ do: 'set', key: 'enabled', value: true }), app({ do: 'set', key: 'shiftFlash', value: true }),
     { action: 'tyreLow', value: false }, app({ do: 'set', key: 'leftBlock', value: 'tyres' }),
-    { action: 'noSign', value: false }, app({ do: 'set', key: 'modeComfortPlus', value: 'comfort' }), app({ do: 'set', key: 'carLim', value: false }), { action: 'door', value: '' },
+    { action: 'noSign', value: false }, { action: 'program', value: '' }, { action: 'lane', value: false }, app({ do: 'set', key: 'modeComfortPlus', value: 'comfort' }), app({ do: 'set', key: 'carLim', value: false }), { action: 'door', value: '' },
     app({ do: 'set', key: 'doorView', value: 'window' }), { action: 'limit', value: 90 }, { action: 'lim', value: 1 }];
 
 // Return to the drive overview even if the previous scenario advanced the BC page.
@@ -55,6 +55,10 @@ const SCENARIOS = [
     ['speed-limit-gone', [{ action: 'limit', value: 90 }, wait(1200), { action: 'limit', value: 0 }, wait(1200)], { showing: true, limit: 0 }, null, 'The signal\'s provider goes away: BMW\'s own sign'],
     ['no-sign', [{ action: 'noSign', value: true }, { action: 'limit', value: 90, more: { displaySpeedLimit: 255 } }, { action: 'at', value: 26.3 }, wait(2200)], { showing: true, limit: 0 }, '24-no-sign.png', 'The car says it recognizes no speed limit: the sign\'s window is closed'],
     ['no-sign-unsaid', [{ action: 'noSign', value: true }, { action: 'limit', value: 0 }, { action: 'at', value: 26.3 }, wait(1500)], { showing: true, limit: 0 }, null, 'A car that does not say so: the window stays open and shows a short stroke of BMW\'s bottom line'],
+    ['lane-symbol', [{ action: 'lane', value: true }, { action: 'at', value: 26.3 }, wait(2200)], { showing: true }, '36-lane-symbol.png', 'BMW\'s own lane symbol (here a plain stand-in for it) through its window at the top left, green while the car follows the lane lines'],
+    ['gearbox-s', [{ action: 'program', value: 'S' }, { action: 'at', value: 26.3 }, wait(2200)], { showing: true, program: 'S' }, '37-gearbox-s.png', 'The selector in S: S instead of D beside the gear'],
+    ['gearbox-m', [{ action: 'program', value: 'M' }, wait(1500)], { showing: true, program: 'M' }, null, 'Shifting by hand: M'],
+    ['gearbox-d', [{ action: 'program', value: 'S' }, wait(800), { action: 'program', value: '' }, wait(1000)], { showing: true, program: '' }, null, 'Back in D: D'],
     ['lim-assist', [{ action: 'lim', value: 2 }, { action: 'at', value: 26.3 }, wait(2400)], { showing: true, lim: 2, limSet: 80 }, '25-lim-assist.png', 'LIM ASSIST limiting the speed: M Track\'s own symbol left of the tyre pressures, green (white while it stands by, as in the other pictures)'],
     ['lim-no-speed', [{ action: 'lim', value: 1, set: 0 }, wait(1500)], { showing: true, lim: 1, limSet: 0 }, null, 'The limiter without a set speed: the symbol alone'],
     ['lim-off', [{ action: 'lim', value: 0 }, wait(1500)], { showing: true, lim: 0 }, null, 'The limiter off: no symbol'],
@@ -133,8 +137,8 @@ async function main() {
         const scene = await page.evaluate(() => window.__emu.scene && window.__emu.scene.panel);
         const bmw = await page.evaluate(() => { const s = window.__emu.scene; return s ? { list: !!s.faults.list, pushed: !!s.listPushed } : {}; });
         const exp = sc[2];
-        let ok = !!app && app.showing === exp.showing && (!exp.reason || app.reason === exp.reason) && (exp.limit === undefined || app.limit === exp.limit) && (exp.lim === undefined || app.lim === exp.lim) && (exp.limSet === undefined || app.limSet === exp.limSet) && (exp.list === undefined || (bmw.list === exp.list && !bmw.pushed));
-        if (!ok) fails.push(sc[0] + ': expected ' + JSON.stringify(exp) + ', app says ' + JSON.stringify(app && { showing: app.showing, reason: app.reason, text: app.text, limit: app.limit, lim: app.lim, limSet: app.limSet }));
+        let ok = !!app && app.showing === exp.showing && (!exp.reason || app.reason === exp.reason) && (exp.limit === undefined || app.limit === exp.limit) && (exp.lim === undefined || app.lim === exp.lim) && (exp.limSet === undefined || app.limSet === exp.limSet) && (exp.program === undefined || app.program === exp.program) && (exp.list === undefined || (bmw.list === exp.list && !bmw.pushed));
+        if (!ok) fails.push(sc[0] + ': expected ' + JSON.stringify(exp) + ', app says ' + JSON.stringify(app && { showing: app.showing, reason: app.reason, text: app.text, limit: app.limit, lim: app.lim, limSet: app.limSet, program: app.program }));
         if (sc[3]) await page.screenshot({ path: path.join(OUT, sc[3]) });
         report.push({ name: sc[0], ok, file: sc[3], note: sc[4], app: app ? app.text : '-', reason: app ? app.reason : '-', panel: scene ? scene.state : '-' });
         console.log((ok ? 'ok   ' : 'FAIL ') + sc[0] + ' - ' + (app ? app.text : 'no status') + ' (panel ' + (scene ? scene.state : '-') + ')');

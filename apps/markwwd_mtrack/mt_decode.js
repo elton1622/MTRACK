@@ -67,13 +67,20 @@ function gearSelection(v) {
     return null;
 }
 
-/** MDrive.dataDisplayGearbox.displayProgramGearbox: the shifter programme, 'S' or 'M' (else null: plain D). */
+/** A member as the car says it, for Diagnostics: its name or its number, or null. */
+function rawOf(v, key) { const raw = member(v, key); return raw === undefined || raw === null ? null : typeof raw === 'object' ? JSON.stringify(raw).slice(0, 40) : String(raw); }
+
+/**
+ * MDrive.dataDisplayGearbox.displayProgramGearbox: the shifter programme, 'S' or 'M' (else null: plain D). 1 and 2, or by
+ * name: S_MINUS_PROGRAMM, M_MINUS_PROGRAMM; another name counts by its first word (S or DS, M).
+ */
 function program(v) {
     const p = enumOf(member(v, 'displayProgramGearbox'));
-    if (p === 'S_MINUS_PROGRAMM' || p === 1) return 'S';
-    if (p === 'M_MINUS_PROGRAMM' || p === 2) return 'M';
+    if (p === 1 || /^D?S(_|$)/.test(p)) return 'S';
+    if (p === 2 || /^M(_|$)/.test(p)) return 'M';
     return null;
 }
+function programRaw(v) { return rawOf(v, 'displayProgramGearbox'); }
 
 /**
  * FES.statusFESVehicleDynamicSwitchHMI.actualValueModeDrivingExperience -> one of M Track's mode slots:
@@ -89,8 +96,7 @@ const MODE_NAMES = {
     19: 'PHEV_HYBRID_COMFORT', 20: 'PHEV_ELECTRIC_STANDARD', 21: 'PHEV_ELECTRIC_INDIVIDUAL', 22: 'PHEV_BATTERYCONTROL',
     23: 'PHEV_SPORT_PLUS',
 };
-/** As the car says it, for Diagnostics: its name or its number, or null. */
-function driveModeRaw(v) { const raw = member(v, 'actualValueModeDrivingExperience'); return raw === undefined || raw === null ? null : typeof raw === 'object' ? JSON.stringify(raw).slice(0, 40) : String(raw); }
+function driveModeRaw(v) { return rawOf(v, 'actualValueModeDrivingExperience'); }
 function driveMode(v) {
     const raw = enumOf(member(v, 'actualValueModeDrivingExperience'));
     let name = num(raw) ? MODE_NAMES[raw] : typeof raw === 'string' ? raw : null;
@@ -350,7 +356,7 @@ function dayNight(v) {
 }
 
 module.exports = {
-    rpm, speed, engineTemps, gearbox, gearSelection, program, driveMode, driveModeRaw, engineType, tank, ambient,
+    rpm, speed, engineTemps, gearbox, gearSelection, program, programRaw, rawOf, driveMode, driveModeRaw, engineType, tank, ambient,
     CORNERS, tyreUnit, tyreBar, tyrePressures, tyreTemps, anyCorner,
     toL100, bcAverage, bcTravel, clock, stalk, STALK_BC, bcSelection, ccEntries, ccCount, dayNight, MODE_NAMES,
     doors, doorMask, ccNames, ccId, ccRed,

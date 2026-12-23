@@ -287,6 +287,15 @@
         ctx.strokeStyle = '#3ddc4a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(1873, 236, 20, 0, Math.PI * 2); ctx.stroke();
         ctx.font = '700 26px sans-serif'; ctx.fillText('P', 1873, 246);
         ctx.strokeStyle = '#d8dce4'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(1768, 207); ctx.lineTo(1815, 268); ctx.stroke();
+        // BMW's lane symbol at the top left, on black (x 66-112, y 150-207 on the G21), and its speedometer rim beside it,
+        // which the window must keep covered. A plain stand-in: two lines and a box, not BMW's art
+        ctx.fillStyle = '#000'; ctx.fillRect(20, 130, 180, 150);
+        ctx.strokeStyle = '#d8dce4'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(132, 250); ctx.lineTo(160, 218); ctx.lineTo(200, 178); ctx.stroke();
+        if (car && car.lane) {
+            ctx.strokeStyle = ctx.fillStyle = '#3ddc4a'; ctx.lineWidth = 6;
+            ctx.beginPath(); ctx.moveTo(69, 158); ctx.lineTo(69, 207); ctx.moveTo(109, 150); ctx.lineTo(109, 207); ctx.stroke();
+            ctx.save(); ctx.translate(89, 182); ctx.rotate(0.3); ctx.fillRect(-9, -20, 18, 40); ctx.restore();
+        }
         // BMW's speedometer face with its LIM ASSIST symbol (x 307-361, y 365-412 on the G21), its bottom line (y about
         // 645, to a hook at x 751) and the recognized speed-limit sign over that line (ring x 489-582, y 575-665)
         ctx.fillStyle = '#35302f'; ctx.fillRect(230, 300, 230, 170);
@@ -314,7 +323,7 @@
         ctx.fillText('12:00', 210, 700); ctx.fillText('+4.5°C', 380, 700);
         ctx.textAlign = 'right'; ctx.fillText('640 km', 1340, 700);
         ctx.textAlign = 'center'; ctx.font = '700 30px sans-serif';
-        ctx.fillStyle = '#fff'; ctx.fillText(d.stage === 'P' ? 'P' : d.stage === 'D' && d.gear ? 'D' + d.gear : d.stage || 'P', 1420, 702);
+        ctx.fillStyle = '#fff'; ctx.fillText(d.stage === 'P' ? 'P' : d.stage === 'D' && d.gear ? ((car && car.program) || 'D') + d.gear : d.stage || 'P', 1420, 702);
         // BMW's bottom line and, over it and the strip's top, the recognized speed-limit sign
         ctx.strokeStyle = '#e6e8ec'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(245, 645); ctx.lineTo(725, 645); ctx.lineTo(751, 617); ctx.stroke();
         if (!car || car.sign !== false) {

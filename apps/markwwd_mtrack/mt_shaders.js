@@ -35,7 +35,7 @@ const HEAD = [
  *
  * It covers the panel, and the KOMBI draws all of it again whenever a rev pointer moves: it is by far the dearest part of
  * a frame. So it is three layers side by side (C.BACKGROUND), each with the work of its own part alone:
- *   'left'    the wing, the tyre block, the range's pump, M Track's speed-limit sign, the sign and LIM ASSIST windows
+ *   'left'    the wing, the tyre block, the range's pump, M Track's speed-limit sign, the sign, LIM ASSIST and lane windows
  *   'centre'  the message bar, the door notice and the door windows: next to nothing while no message shows
  *   'right'   the wing, the setup block, BMW's AUTO H and (P) windows
  * BMW's gear and badge windows can be moved by a setting: every part has them.
@@ -43,7 +43,7 @@ const HEAD = [
 function background(part) {
     const left = part === 'left', right = part === 'right', centre = !left && !right;
     const W = C.WING, SU = C.PANELS.setup, ZL = G.zoomOf('left') || { k: 1, cx: 0, cy: 0 }, ZR = G.zoomOf('right') || ZL;
-    const SG = C.CAR.signWindow, LM = C.CAR.limWindow, MS = C.PANELS.message, LS = C.PANELS.limit, DW = C.CAR.doorWindow;
+    const SG = C.CAR.signWindow, LM = C.CAR.limWindow, LN = C.CAR.laneWindow, MS = C.PANELS.message, LS = C.PANELS.limit, DW = C.CAR.doorWindow;
     const DN = C.PANELS.doorNotice;
     const PUMP = [C.PANELS.strip.rangeX - 28, C.PANELS.strip.baseline - 23];      // the range's pump, top left
     return HEAD + `
@@ -220,6 +220,8 @@ ${right ? `    a *= win(pp, u_holdWin, u_fade.z) * win(pp, u_parkWin, u_fade.w);
     // round window and its LIM ASSIST symbol through one in the tyre block
     if (mod(u_fade.x, 2.0) > 0.5) a *= smoothstep(${f(SG.r - SG.fade)}, ${f(SG.r)}, length(pp - vec2(${f(SG.cx)}, ${f(SG.cy)})));
     if (u_fade.x > 1.5) a *= win(pp, vec4(${f(LM.x)}, ${f(LM.y)}, ${f(LM.w)}, ${f(LM.h)}), ${f(LM.fade)});
+    // BMW's lane symbol, always
+    a *= win(pp, vec4(${f(LN.x)}, ${f(LN.y)}, ${f(LN.w)}, ${f(LN.h)}), ${f(LN.fade)});
 ` : ''}${centre ? `    // BMW's own door picture (the car in 3D, the seat-belt overview, its message bar) through two windows while a door is open
     if (u_msg.x > 1.5 && u_msg.x < 3.5) a *= win(pp, vec4(${f(DW.top.x)}, ${f(DW.top.y)}, ${f(DW.top.w)}, ${f(DW.top.h)}), ${f(DW.fade)}) * win(pp, vec4(${f(DW.bottom.x)}, ${f(DW.bottom.y)}, ${f(DW.bottom.w)}, ${f(DW.bottom.h)}), ${f(DW.fade)});
     // the picture has had its time (5): BMW's bar stays, from its lip's upper edge down, whose ends slope
@@ -568,9 +570,9 @@ void main() {
  * The parked test pattern (Diagnostics): a 40 px grid, brighter every 200 px, the panel's edge, the hood line
  * as measured on an X3 (amber), BMW's bottom strip, gear window and seat-belt light (red), the car's badge window
  * and BMW's Auto Hold and parking-brake windows (cyan), the centre cross. The windows come as uniforms, where the
- * theme has them now (the badge-position settings move its box); the speed-limit sign's round window and LIM
- * ASSIST's box are outlined at their fixed places. Photograph it on the car to check where the glass clips the
- * panel and that BMW's badge, AUTO H and (P) sit in their boxes.
+ * theme has them now (the badge-position settings move its box); the speed-limit sign's round window, LIM
+ * ASSIST's box and the lane symbol's are outlined at their fixed places. Photograph it on the car to check where the
+ * glass clips the panel and that BMW's badge, AUTO H and (P) sit in their boxes.
  */
 function testPattern() {
     const H = C.CAR.hood;
@@ -580,7 +582,7 @@ function testPattern() {
         const a = H[i - 1], b = H[i];
         hood += `    if (p.x >= ${f(a[0])} && p.x < ${f(b[0])}) hy = mix(${f(a[1])}, ${f(b[1])}, (p.x - ${f(a[0])}) / ${f(b[0] - a[0])});\n`;
     }
-    const bl = C.CAR.belt, SG = C.CAR.signWindow, LM = C.CAR.limWindow, DW = C.CAR.doorWindow;
+    const bl = C.CAR.belt, SG = C.CAR.signWindow, LM = C.CAR.limWindow, LN = C.CAR.laneWindow, DW = C.CAR.doorWindow;
     return HEAD + `
 uniform vec4 u_gearWin;
 uniform vec4 u_badgeWin;
@@ -619,6 +621,7 @@ ${hood}    col = mix(col, vec3(1.0, 0.62, 0.1), 1.0 - smoothstep(1.0, 2.5, abs(p
     float sd = length(p - vec2(${f(SG.cx)}, ${f(SG.cy)})) - ${f(SG.r)};
     col = mix(col, vec3(0.2, 0.85, 1.0), sd < 0.0 ? (sd > -2.0 ? 1.0 : 0.45) : 0.0);
     col = mix(col, vec3(0.2, 0.85, 1.0), box(p, vec4(${f(LM.x)}, ${f(LM.y)}, ${f(LM.w)}, ${f(LM.h)})) * 0.6);
+    col = mix(col, vec3(0.2, 0.85, 1.0), box(p, vec4(${f(LN.x)}, ${f(LN.y)}, ${f(LN.w)}, ${f(LN.h)})));
     // where BMW's door picture shows through while a door is open (two windows, in violet)
     col = mix(col, vec3(0.72, 0.45, 1.0), max(box(p, vec4(${f(DW.top.x)}, ${f(DW.top.y)}, ${f(DW.top.w)}, ${f(DW.top.h)})), box(p, vec4(${f(DW.bottom.x)}, ${f(DW.bottom.y)}, ${f(DW.bottom.w)}, ${f(DW.bottom.h)}))) * 0.5);
     float cross = (1.0 - step(1.5, abs(p.x - 960.0))) + (1.0 - step(1.5, abs(p.y - 360.0)));

@@ -133,6 +133,9 @@ module.exports = {
         assert.deepStrictEqual(V.gearGlyphs({ stage: 'R', gear: -1 }), { big: 'R', small: '' });
         assert.deepStrictEqual(V.gearGlyphs({ stage: 'D', gear: 4 }), { big: '4', small: 'D' });
         assert.deepStrictEqual(V.gearGlyphs({ stage: 'D', gear: 4, program: 'S' }), { big: '4', small: 'S' });
+        assert.deepStrictEqual(V.gearGlyphs({ stage: 'D', gear: 4, program: 'M' }), { big: '4', small: 'M' });
+        assert.deepStrictEqual(V.gearGlyphs({ stage: 'D', gear: 0, program: 'S' }), { big: 'S', small: '' }, 'at a stop with the gearbox in neutral');
+        assert.deepStrictEqual(V.gearGlyphs({ stage: 'P', gear: 0, program: 'S' }), { big: 'P', small: '' });
         assert.deepStrictEqual(V.gearGlyphs({ stage: 'D', gear: null }), { big: 'D', small: '' });
         assert.deepStrictEqual(V.gearGlyphs({}), { big: '-', small: '' });
     },
@@ -513,6 +516,18 @@ module.exports = {
             // outside the right wing as it is drawn on the panel (the right side's zoom)
             for (let y = w.y; y <= w.y + w.h; y += 5) { const d = Geo.toDesign(Geo.zoomOf('right'), w.x, y); assert.ok(Geo.wingDistance(d[0], d[1]) > 0, 'window outside the wing at y ' + y); }
         });
+    },
+    'view: BMW\'s lane symbol shows through a window at the top left nothing of M Track\'s covers'() {
+        const w = C.CAR.laneWindow, at = (s) => s.indexOf('vec4(' + [w.x, w.y, w.w, w.h].map((n) => n.toFixed(5)).join(', ') + ')') >= 0;
+        // cut in the left part of the background alone, and outlined by the test pattern
+        assert.ok(w.x + w.w < C.BACKGROUND.left.w);
+        assert.deepStrictEqual([at(SH.background('left')), at(SH.background('centre')), at(SH.background('right')), at(SH.testPattern())], [true, false, false, true]);
+        // two photos of the G21: the symbol x 66-112, y 150-207 wholly open, BMW's rim (from (160, 219) up to the right) not
+        assert.ok(w.x + w.fade <= 66 - 6 && w.x + w.w - w.fade >= 112 + 6 && w.y + w.fade <= 150 - 6 && w.y + w.h - w.fade >= 207 + 6);
+        assert.ok(w.x + w.w <= 160 - 12 && w.y + w.h <= 219);
+        V.EFFECTS.forEach((e) => { if (e.of !== 'bg') assert.ok(!overlap(e.place, w), e.name + ' covers BMW\'s lane symbol'); });
+        V.TEXTS.forEach((t) => assert.ok(!overlap(t.place, w), t.name + ' covers BMW\'s lane symbol'));
+        for (let y = w.y; y <= w.y + w.h; y += 5) { const d = Geo.toDesign(Geo.zoomOf('left'), w.x + w.w, y); assert.ok(Geo.wingDistance(d[0], d[1]) > 0, 'window outside the wing at y ' + y); }
     },
     'view: BMW\'s speed-limit sign shows through a round window clear of M Track\'s own drawing'() {
         const sg = C.CAR.signWindow, v = build(T0);

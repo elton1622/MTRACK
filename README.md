@@ -39,6 +39,7 @@ from photos of the real cluster ([docs/DESIGN.md](docs/DESIGN.md)) and redrawn b
 - **The car's own badge** above the gear: M Track draws no badge; it leaves a window open where the car draws its own
   (on a G21 with the M Sport cluster, its M mark), as it does for BMW's gear letter. Position and on/off in Appearance.
 - **BMW's AUTO H and parking brake** at the top right, through a second window: the car's own indicators.
+- **BMW's lane symbol** at the top left, [through a window of its own](screenshots/36-lane-symbol.png).
 
 ### Speed limit sign
 
@@ -148,9 +149,9 @@ Update, remove and recovery are covered in [docs/INSTALL.md](docs/INSTALL.md).
 
 ```sh
 npm install && npx playwright install chromium   # Playwright, for screenshots only
-npm test                                         # 162 unit and integration tests (also on Node 8.16.2)
+npm test                                         # 164 unit and integration tests (also on Node 8.16.2)
 npm run emu                                      # cluster http://localhost:8090, centre screen http://localhost:8077
-npm run shots                                    # 57 scenarios with expected decisions, screenshots/
+npm run shots                                    # 61 scenarios with expected decisions, screenshots/
 npm run build                                    # the Store's build, locally (inspection only: a placeholder SDK)
 ```
 

@@ -1,5 +1,13 @@
 # Changelog
 
+## M Track 0.5.4 (2026-12-23)
+
+- **BMW's green lane symbol shows at the top left.** M Track covered it. It is BMW's own symbol, through a window at its place
+  (as AUTO H has at the top right), so it also shows whatever else BMW says there, in BMW's colours.
+- **S instead of D, more surely.** M Track shows S (or M) beside the gear when the car says that the gearbox is in it. It
+  now knows more of the names the car may use for that, and *Diagnostics → Signals* has a new row, `gearProg`, with what the
+  car says as it says it. Which name the G21 sends in S has not been seen yet.
+
 ## M Track 0.5.3 (2026-12-23)
 
 - **COMFORT+ is a driving mode of its own**: with its name on the cluster and its own choice of display (*Driving modes →

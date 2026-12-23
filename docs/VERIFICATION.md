@@ -53,7 +53,7 @@ the cluster with a phone. Write down what Diagnostics says at each step.
 4. **Theme in SPORT.** Press SPORT. Within about 1.5 s M Track shows. Check that the car's own badge shows whole
    in its window above the gear (the cyan box on the test pattern); if it is cut, move it with Appearance →
    *Badge window position*. With Auto Hold holding (or the parking brake on), BMW's AUTO H and (P) show whole, each in
-   its top-right cyan box, with BMW's rev-counter rim between them covered. Check: the red pointers ride the revs on both brackets
+   its top-right cyan box, with BMW's rev-counter rim between them covered (the cyan box at the top left is the lane symbol's). Check: the red pointers ride the revs on both brackets
    (blip the throttle gently), the gear reads P, the speed 0, fuel and oil gauges, panels, clock, outside
    temperature, range.
 5. **Driving modes.** Press COMFORT: BMW's cluster within about 3 s, BMW's BC card back. ECO PRO: BMW's.
@@ -75,8 +75,14 @@ the cluster with a phone. Write down what Diagnostics says at each step.
 Only after all of this works parked, try a short drive in SPORT on an empty road, with a passenger watching
 the cluster. Never change settings while driving.
 
-## After installing 0.5.3
+## After installing 0.5.4
 
+- **The lane symbol (0.5.4):** on a road with clear lane lines, with the lane assistance on, BMW's green symbol should show whole at the
+  top left, with nothing of BMW's white speedometer rim beside it. If a side is cut off, photograph it with the whole cluster
+  in the picture.
+- **S beside the gear (0.5.4):** standing, with your foot on the brake, push the selector from D to the left. S should stand
+  beside the gear in place of D, and D again when you push it back. If it stays D, photograph *Diagnostics → Signals* with the
+  selector still in S: the rows `gearProg`, `gearBox` and `gearSel` say what the car sends.
 - **COMFORT+ (0.5.3):** press it with M Track chosen for it (*Driving modes → COMFORT+*). The cluster should say COMFORT+. If it
   does not, photograph the line *Now:* at the foot of that page: it says what the car calls the mode.
 - **The start (0.5.3):** switch the car on in a mode that shows M Track, where a limit is recognized. No red sign should show

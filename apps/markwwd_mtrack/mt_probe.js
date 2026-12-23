@@ -260,6 +260,8 @@ const LIMITER = ['TrafficSignDisplayControl', 'displayDriverAssistanceLongitudin
  */
 const BUSY = 12, BUSY_ABOUT = 100;
 const DISPLAY_DATA = /^DisplayDataServer/;
+/** The gear in the display data: the signal and its member. */
+const DISPLAY_GEAR = ['functionalLibraryData', 'currentGear'];
 /** From so many characters a value is recorded member by member (mt_members.Changes): as a whole it would never be the same twice. */
 const WIDE = 400;
 const WIDE_LOOK_MS = 500;
@@ -289,7 +291,7 @@ class Live {
     constructor(o) {
         this.now = o.now || Date.now;
         this.signals = o.signals; this.log = o.log; this.targets = o.targets || [];
-        this.file = o.file || null; this.speed = o.speed || (() => null); this.keep = o.keep || 8;
+        this.file = o.file || null; this.speed = o.speed || (() => null); this.onGear = o.gear || null; this.gearNo = null; this.gearSeen = {}; this.keep = o.keep || 8;
         this.lookMs = o.lookMs === undefined ? 250 : o.lookMs;
         this.clock = o.clock || (() => { const d = new Date(), p = (n) => (n < 10 ? '0' : '') + n; return p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds()); });
         this.rows = []; this.subs = []; this.running = false; this.ready = 0; this.gen = 0;
@@ -327,6 +329,12 @@ class Live {
         r.n++; r.value = v;
         Object.keys(SIGN).forEach((k) => { if (r.name === SIGN[k][1] && r.iface === this.signSub[k]) { this.sign.feed(k, v, this.now()); if (!this.sign.src[k].v.invalid) this.signSaid = true; } });
         this._limiterFrom(r, v);
+        // the gear as the cluster's display data numbers it: told on when it changes, logged once each
+        if (this.onGear && r.name === DISPLAY_GEAR[0] && v && typeof v[DISPLAY_GEAR[1]] === 'number' && v[DISPLAY_GEAR[1]] !== this.gearNo) {
+            const n = this.gearNo = v[DISPLAY_GEAR[1]];
+            if (!this.gearSeen[n]) { this.gearSeen[n] = true; if (this.log) this.log.info('car signals: ' + DISPLAY_GEAR[1] + ' ' + n); }
+            this.onGear(n);
+        }
         const t = Date.now();
         if (t - r.seen < (r.changes && this.lookMs ? WIDE_LOOK_MS : this.lookMs) && t >= r.seen) { r.pending = true; return; }
         r.seen = t; r.pending = false;

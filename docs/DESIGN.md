@@ -130,6 +130,8 @@ M Track's layout, outside the right wing; a test keeps every M Track layer off i
   y 85-119; AUTO H x 1777-1874, y 175-202; the (P) x 1840-1906, y 214-258; BMW's rev-counter rim x 1764-1819,
   y 205-269, between AUTO H and the (P). So AUTO H and the (P) get a window each (`holdWindow`, `parkWindow`, 3 px
   fades: AUTO H ends 3 px above the rim), and the badge window is x 886-1030, y 64-134.
+- **S and M (0.5.4).** `MDrive.dataDisplayGearbox` says the shifter's programme, by what the kit's apps found: the letter beside
+  the gear. A name M Track does not know leaves D there and stands in Diagnostics.
 - **Gear letter.** `statusGearboxDrive.statusActualStageDrive` is the selector (P R N D, what BMW's strip shows);
   `DataPowerTrain2.statusGearSelectionDrive` the engaged gear, which reads N while the gearbox idles at a stop in D.
 
@@ -307,6 +309,16 @@ for off, standby and active, `StatusSLA` for ASSIST, `dispLIMStatus` for the war
 the state, BMW's own window in the tyre block (`CAR.limWindow`, setting `carLim`) stays closed; an invalid or unknown
 value, or a provider that is gone, leaves it to that window.
 
+## BMW's lane symbol (0.5.4)
+
+BMW draws a small car between two lane lines at the top left, outside its speedometer; green while the lane assistance works. Two
+photos of the G21's own display, fitted to the speedometer's numerals, the speed-limit sign and the display's left and
+lower edges, put it at x 66-112, y 150-207; they differ by 3 px. The fit has a term for the phone lens: without the edges and that
+term the left side came out 5 to 9 px too far left. `CAR.laneWindow` (x 54-125, y 139-219, 3 px fades) leaves 6 px and more around it.
+BMW's speedometer rim passes at x 160 at the window's foot and further right above, and stays covered. The window is a constant in the
+background's left part and has no setting. It is plain black in M Track's layout, outside the left wing; a test keeps every
+layer off it.
+
 ## Corrections (0.2.1)
 
 - **The badge window's defaults.** 0.2.0 moved `CAR.badgeWindow` to the measured place but left the settings'
@@ -314,5 +326,5 @@ value, or a provider that is gone, leaves it to that window.
   are now 886 / 64 and reset once on update (`"reset": 1`).
 - **The parking-brake light** is a warning light: its window (`parkWindow`) is always open. *BMW's AUTO H* closes only
   AUTO H's.
-- **The test pattern** outlines all four windows (gear letter, badge, AUTO H, (P)) where the theme has them now: they
+- **The test pattern** outlines all four of these windows (gear letter, badge, AUTO H, (P)) where the theme has them now: they
   come as uniforms, so a moved badge window moves its box.

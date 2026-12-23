@@ -38,6 +38,14 @@ const CAR = {
     holdWindow: { x: 1768, y: 166, w: 116, h: 39, fade: 3 },
     parkWindow: { x: 1833, y: 207, w: 80, h: 58, fade: 3 },
     /**
+     * BMW's lane symbol (a car between two lane lines, green on the G21 while the lane assistance works), drawn by the
+     * KOMBI at the top left, outside its speedometer. Two photos of the G21's own display (December 2026), fitted to its
+     * numerals, its speed-limit sign and the display's edges, with the phone lens's bend taken out: x 66-112, y 150-207
+     * (the two differ by 3 px). Always open: BMW says other things with it too, in other colours. BMW's speedometer rim
+     * passes right of it (x 160 at the window's foot, further right above) and stays covered.
+     */
+    laneWindow: { x: 54, y: 139, w: 71, h: 80, fade: 3 },
+    /**
      * BMW's recognized speed-limit sign (Speed Limit Info), drawn by the KOMBI at the foot of its speedometer: a round
      * window just left of the left rev bracket's foot, so it shows through. Two photos of the G21's own display, fitted
      * to the badge, AUTO H, the (P) and the gear letter (within 4 px; BMW's layout comes out mirror-symmetric to 3 px):
