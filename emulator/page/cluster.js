@@ -457,7 +457,7 @@
         const state = { night: car.dayNight === 'NACHT', cold: !!car.cold, tyreLow: !!car.tyreLow, kill: !!car.kill, noSign: car.sign === false, door: !!car.door };
         document.querySelectorAll('[data-t]').forEach((b) => { toggles[b.dataset.t] = !!state[b.dataset.t]; b.classList.toggle('on', toggles[b.dataset.t]); });
         if (car.anims !== undefined) document.getElementById('anims').checked = !!car.anims;
-        window.__emu.scene = scene; window.__emu.app = app; window.__emu.ready = true;
+        window.__emu.scene = scene; window.__emu.app = app; window.__emu.car = car; window.__emu.ready = true;
     };
     function frame() {
         drawBackdrop();

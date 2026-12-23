@@ -19,7 +19,7 @@ module.exports = {
             [{ enabled: false }, 'off'], [{ killed: true }, 'kill'], [{ tripped: true }, 'tripped'],
             [{ link: 'connecting' }, 'starting'], [{ link: 'down' }, 'renderer'], [{ link: 'unsupported' }, 'renderer'],
             [{ quarantined: true }, 'quarantine'], [{ layerError: true }, 'layerError'], [{ restore: true }, 'restore'],
-            [{ ccActive: true }, 'cc'], [{ ccWaiting: true }, 'ccSignal'], [{ target: 'unavailable' }, 'locked'],
+            [{ ccActive: true }, 'cc'], [{ warnAhead: true }, 'ahead'], [{ ccWaiting: true }, 'ccSignal'], [{ target: 'unavailable' }, 'locked'],
             [{ target: 'waiting' }, 'held'], [{ target: 'parked' }, 'held'], [{ heldUntil: now + 5000 }, 'held'],
             [{ speedAt: null }, 'nospeed'], [{ speedAt: now - 1500 }, 'nospeed'], [{ speedAt: now + 5000 }, 'nospeed'],
             [{ rpmAt: now - 2000 }, 'norpm'], [{ lastErrorAt: now - 500 }, 'error'], [{ bcPeek: true }, 'bcpeek'],
@@ -43,6 +43,7 @@ module.exports = {
         const now = 100000;
         assert.strictEqual(G.blocker(ok(now, { demo: true, speedAt: null, rpmAt: null, theme: 'factory' }), now), '');
         assert.strictEqual(G.blocker(ok(now, { demo: true, ccActive: true }), now), 'cc');
+        assert.strictEqual(G.blocker(ok(now, { demo: true, warnAhead: true }), now), 'ahead');
         assert.strictEqual(G.blocker(ok(now, { demo: true, target: 'waiting' }), now), 'held');
     },
     'supervisor: shows after the hold, drops at once'() {

@@ -309,6 +309,19 @@ for off, standby and active, `StatusSLA` for ASSIST, `dispLIMStatus` for the war
 the state, BMW's own window in the tyre block (`CAR.limWindow`, setting `carLim`) stays closed; an invalid or unknown
 value, or a provider that is gone, leaves it to that window.
 
+## The active cruise control (0.5.5)
+
+BMW draws it to the right of its speedometer: the car ahead from behind while there is one, a dark green surface in perspective under it with
+a bright bar for each step of the distance set, its symbol (a car, a gauge, ASSIST) at the left. In M Track's layout that place is behind the left rev bracket,
+so no window can show it: M Track draws its own, in the tyre block's place (`PANELS.acc`), as asked for. The proportions are from a photo of the G21's
+display: the surface 1.3 times the car's width at the top, the first bar a little wider than the car, the margin below the bars wider than the one above.
+With more steps the surface grows downwards, its sides going on (up to 98 px half a width at the top, 1 px more for every 3.3 down); how BMW draws two and more has not been photographed.
+
+The car is original artwork (`tools/art/car_ahead.svg`, a silver saloon without a maker's badge), 180 × 146 px, drawn 1:1. The symbol is redrawn in strokes from
+the same photo into the lower half of LIM ASSIST's sheet and shows in LIM ASSIST's place, with the set speed under it; where the limiter
+itself is on, its own symbol stays. Colours are LIM ASSIST's: green for `LDM_ACTIVE`, white for `LDM_STANDBY` and `LDM_PASSOVER`
+(docs/RESEARCH.md). `LDM_CRITICAL` hands the cluster to BMW (docs/SAFETY.md).
+
 ## BMW's lane symbol (0.5.4)
 
 BMW draws a small car between two lane lines at the top left, outside its speedometer; green while the lane assistance works. Two

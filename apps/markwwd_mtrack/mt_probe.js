@@ -14,11 +14,11 @@
  *                 first; via: found by what is in its type, not by its name: the member that says it)
  *   grouped(res, width) -> lines: each interface's full name, then its members
  *   new Live({ signals, targets, log }): start() / stop() / lines(width) -> each signal's latest value as it came,
- *                 limit(now) -> the limit M Track may draw, limiter(now) -> the limiter's state, providers(width) -> which of them this car has,
+ *                 limit(now) -> the limit M Track may draw, limiter(now) -> the limiter's state, cruise(now) -> the cruise control's, providers(width) -> which of them this car has,
  *                 limiterLines(width), limiterNames(res, width) -> all that may say the limiter's state: values, changes; names
  */
 const fs = require('fs');
-const { Sign, Limiter, bare } = require('./mt_sign');
+const { Sign, Limiter, Cruise, bare } = require('./mt_sign');
 const { about, aboutPath, membersAbout, flat, Changes, KEEP } = require('./mt_members');
 
 const CATALOG = process.env.MTRACK_SOMEIP_CATALOG || '/etc/oap/someip/someip-interfaces.json';
@@ -299,6 +299,7 @@ class Live {
         this.up = {};                              // iface -> when its provider was first seen there
         this.scale = null;                         // how displaySpeedLimit counts, once a sign told (mt_sign.js)
         this.byIface = {}; this.signSub = {}; this.lim = new Limiter();
+        this.acc = new Cruise(); this.accRow = null; this.accSeen = {}; this.accLast = '';   // the cruise control; what it said while on
         this.startAt = null; this.signSaid = false; // start()'s time; whether a valid value of the sign's came since
         this.gapMs = o.gapMs === undefined ? GAP_MS : o.gapMs;
         this.saving = 0; this.saveId = 0;          // saves under way; the newest one
@@ -329,6 +330,7 @@ class Live {
         r.n++; r.value = v;
         Object.keys(SIGN).forEach((k) => { if (r.name === SIGN[k][1] && r.iface === this.signSub[k]) { this.sign.feed(k, v, this.now()); if (!this.sign.src[k].v.invalid) this.signSaid = true; } });
         this._limiterFrom(r, v);
+        if (r.name === DISPLAY_GEAR[0] && this.acc.feed(v, this.now())) { this.accRow = r; this._accNote(this.acc.v); }
         // the gear as the cluster's display data numbers it: told on when it changes, logged once each
         if (this.onGear && r.name === DISPLAY_GEAR[0] && v && typeof v[DISPLAY_GEAR[1]] === 'number' && v[DISPLAY_GEAR[1]] !== this.gearNo) {
             const n = this.gearNo = v[DISPLAY_GEAR[1]];
@@ -351,6 +353,15 @@ class Live {
         this.lim = new Limiter();
         this.lim.feed(part, this.now());
         if (this.log) this.log.info('car signals: the limiter\'s state is in ' + r.iface + '.' + r.name);
+    }
+    /** What the cruise control's values were while it was on or warned: the last ones for Diagnostics, each new set logged once. */
+    _accNote(c) {
+        if (!(c.state || c.critical) || c.why === this.accLast) return;
+        this.accLast = c.why;
+        const key = c.why.replace(/, cruiseCtrlSpeedHUD.*/, '');
+        if (this.accSeen[key] || Object.keys(this.accSeen).length >= 40) return;
+        this.accSeen[key] = true;
+        if (this.log) this.log.info('car signals: cruise control: ' + key);
     }
     _settle() { this.rows.forEach((r) => { if (r.pending) { r.pending = false; this._note(r, r.value); } }); }
     _note(r, v) {
@@ -433,6 +444,12 @@ class Live {
         const up = !!this.limRow && this._there(this.limRow.iface);
         if (!up && this.limRow && this.byIface[this.limRow.iface]) this.lim.gone();
         return this.lim.read(now, up, this.speed() > 5);
+    }
+    /** The active cruise control's state now (mt_sign.js Cruise). */
+    cruise(now) {
+        const up = this.running && !!this.accRow && this._there(this.accRow.iface);
+        if (!up) this.acc.gone();
+        return this.acc.read(now, up, this.speed() > 5);
     }
     /** Whether an interface's provider is there now (one that sends values is, whatever the binding says). */
     _there(iface) { const s = this.byIface[iface]; return !!(s && !s.error && (s.available || !s.told && this.rows.some((r) => r.iface === iface && r.n > 0))); }

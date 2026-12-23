@@ -280,10 +280,14 @@ function gaugeSheet(kind, opts) {
     return { rect: r, sheet: sh };
 }
 
-/** M Track's LIM ASSIST symbol (PANELS.lim): the speedometer with its needle, LIM beside it, ASSIST under both. */
-function limRect() { const L = C.PANELS.lim; return { x: L.cx - L.w / 2, y: L.cy - L.h / 2, w: L.w, h: L.h }; }
+/**
+ * The two symbols of the place left of the tyre block (PANELS.lim), one above the other in one sheet: M Track's LIM ASSIST (the
+ * speedometer with its needle, LIM beside it, ASSIST under both) and the active cruise control's (a car from behind, the
+ * speedometer in front of it, ASSIST under both at the very same place).
+ */
+function limRect() { const L = C.PANELS.lim; return { x: L.cx - L.w / 2, y: L.cy - L.h / 2 - L.rise, w: L.w, h: L.h + L.rise }; }
 function limSheet() {
-    const L = C.PANELS.lim, r = limRect(), sh = new Sheet(r.w, r.h, r.x, r.y);
+    const L = C.PANELS.lim, r = limRect(), sh = new Sheet(r.w, r.h * 2, r.x, r.y);
     const x = L.cx - L.size[0] / 2, y = L.cy - L.size[1] / 2, g = L.gauge, cx = x + g[0], cy = y + g[1];
     const at = (deg, k) => [cx + g[2] * k * Math.cos(deg * G.RAD), cy - g[2] * k * Math.sin(deg * G.RAD)];
     const arc = [];
@@ -293,7 +297,26 @@ function limSheet() {
     const a = at(136, 0.68), b = at(-44, 0.2), n = [Math.SQRT1_2, -Math.SQRT1_2];
     sh.fill([[a[0] - n[0] * 1.7, a[1] - n[1] * 1.7], [a[0] + n[0] * 1.7, a[1] + n[1] * 1.7], [b[0] + n[0] * 3, b[1] + n[1] * 3], [b[0] - n[0] * 3, b[1] - n[1] * 3]]);
     sh.text(F.lbl, 'LIM', x + L.lim[0], y + L.lim[1], L.cap, { fit: L.lim[2], expand: 0.55 });
-    sh.text(F.lbl, 'ASSIST', x + L.assist[0], y + L.assist[1], L.cap, { fit: L.assist[2], expand: 0.55 });
+    const assist = () => sh.text(F.lbl, 'ASSIST', x + L.assist[0], y + L.assist[1], L.cap, { fit: L.assist[2], expand: 0.55 });
+    assist();
+    // the lower half: the sheet's origin one symbol higher. Points as measured on a photo of BMW's, in units of ASSIST's
+    // width / 420 from its lower left corner (x 50, y 485)
+    sh.oy -= r.h;
+    const k = L.assist[2] / 420, at2 = (a, b) => [x + L.assist[0] + (a - 50) * k, y + L.assist[1] + (b - 485) * k];
+    const part = (pts, w) => sh.poly(pts.map((p) => at2(p[0], p[1])), w * k);
+    part([[60, 132], [98, 57], [222, 57], [262, 132]], 24);                 // the roof and its pillars
+    part([[82, 106], [246, 106]], 22);                                    // the window's lower edge
+    part([[240, 112], [286, 148]], 24);
+    sh.fill([at2(37, 128), at2(88, 128), at2(84, 232), at2(37, 232)]);        // the left side and wheel; the right one is behind the gauge
+    part([[88, 122], [108, 144]], 20);
+    part([[136, 183], [212, 183]], 27);                                   // the number plate
+    const dial = [];
+    for (let d = 58; d <= 180; d += 6.1) dial.push([385 + 139 * Math.cos(d * G.RAD), 306 - 139 * Math.sin(d * G.RAD)]);
+    part(dial.concat([[246, 306], [276, 306]]), 27);
+    const n0 = at2(316, 226), n1 = at2(368, 304);
+    sh.line(n0[0], n0[1], n1[0], n1[1], 26 * k); sh.disc(n1[0], n1[1], 21 * k);
+    assist();
+    sh.oy += r.h;
     return { rect: r, sheet: sh };
 }
 

@@ -218,9 +218,17 @@ const PANELS = {
     // block (its cross is at x 350 at this size), its centre just above the contour (panel px; the wing's bottom edge is
     // at y 575 at this size). `ring`: the red ring's inner and outer radius as parts of r
     limit: { cx: 350, cy: 571, r: 41, ring: [0.77, 0.98], cap: 25, cap3: 20 },
+    // The active cruise control while it is on, in the tyre block's place (panel px): the car ahead (mt_art_car.js, drawn 1:1
+    // from its top left corner `car`) and the distance under it as BMW shows it: a dark surface in perspective from `top` down
+    // (half its width there, wider by `slope` a px), with one bright bar for each step of the distance the driver has set
+    // (`bars`: the first one's height, each next `grow` px higher, `gap` between them, `lead` above and `tail` below them, `inset`
+    // from the surface's sides)
+    acc: { rect: { x: 210, y: 202, w: 280, h: 288 }, cx: 350, car: [260, 208], top: 350, half: 98, slope: 0.30,
+        bars: { max: 4, h: 22, grow: 1, gap: 6, lead: 9, tail: 13, inset: 15 }, surface: 0.30 },
     // M Track's own LIM ASSIST: between the left wing's edge and the tyre pressures, level with the block's cross (panel
-    // px). BMW's symbol at 1.15 times its size: a gauge (centre, radius, stroke), LIM beside it, ASSIST under both
-    lim: { cx: 190, cy: 357, w: 72, h: 64, gauge: [22.2, 18.6, 16.1, 4.4], lim: [30.0, 34.6, 32.0], assist: [0.4, 55.4, 62.0], cap: 16.2,
+    // px). BMW's symbol at 1.15 times its size: a gauge (centre, radius, stroke), LIM beside it, ASSIST under both. The cruise
+    // control's symbol takes the same place (a car, a gauge, ASSIST), `rise` px taller
+    lim: { cx: 190, cy: 357, w: 72, h: 64, rise: 11, gauge: [22.2, 18.6, 16.1, 4.4], lim: [30.0, 34.6, 32.0], assist: [0.4, 55.4, 62.0], cap: 16.2,
         size: [62.5, 55.6], set: { cap: 22, baseline: 417 }, standby: [0.93, 0.94, 0.95], active: [0.27, 0.87, 0.30] },
     // the speed while BMW's door picture has the middle: small, above it (as BMW's own readout is, beside it)
     doorSpeed: { x: 960, baseline: 240, cap: 40, unitCap: 17, gap: 12 },
@@ -272,6 +280,7 @@ const TIMING = {
     ccBaseMs: 10000,         // the first newCCMessage this soon after start is the car's last one read back, not a new one
     ccRereadMs: 5000,        // the same one again this soon after its provider was away: read back too
     msgShowMs: 20000,        // then its name shows in the message bar this long; after that the triangle alone
+    accWarnMs: 3000,         // the cruise control's or the brakes' warning about the car ahead: BMW's own display until this long after it
     doorMovingKmh: 5,        // a door open above this speed: BMW's own display
     ccWaitMs: 10000,         // at start, wait at most this long for the Check Control list
     ccReadMs: 1500,          // ... or this long after its interface subscribed (an empty list may never come)
@@ -282,8 +291,13 @@ const TIMING = {
     slotWatchMs: 1000,       // the same for Diagnostics > Car signals > Display: while that is open, and ...
     slotDoorMs: 120000,      // ... for this long after a door moved
     flashMs: 125,            // shift flash half-period (app-switched: the KOMBI may not play animations)
-    watchdogArmMs: 150, watchdogHoldMs: 450, watchdogFadeMs: 40,
-    textArmMs: 1000, textHoldMs: 2500,   // text layers (their u_color) fade too, re-armed less often
+    // the fade the KOMBI plays if the app stops: long enough for a busy head unit (a hold of 450 ms, before 0.5.5, let the
+    // theme blink when the app came 0.3 s late), and gone within the time a missing speed is given
+    watchdogArmMs: 200, watchdogHoldMs: 1200, watchdogFadeMs: 300,
+    textArmMs: 1500, textHoldMs: 3000,   // text layers (their u_color) fade too, re-armed less often
+    stallMs: 300,            // the app later than this with a frame: noted in Diagnostics > Car signals > Display
+    gapHoldMs: 500,          // a readout the car marks invalid keeps its last value this long (never speed or rpm)
+    dayNightMs: 2000,        // the car's day or night must stay this long before M Track follows (a bridge, a tunnel's end)
     killPollMs: 1000,
     errorWindowMs: 10000, errorLimit: 5, errorHoldMs: 2000,
     bcPressMaxMs: 1200,      // a longer press is BMW's trip reset: not a BC click

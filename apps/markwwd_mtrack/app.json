@@ -2,7 +2,7 @@
   "id": "markwwd_mtrack",
   "title": "M Track",
   "description": "A digital cluster for iDrive 7 in the layout of BMW's M cluster: rev brackets, a large gear with km/h and optional mph, tyre pressures, fuel and oil dials, shift lights and a BC panel, per driving mode. By markwwd.",
-  "version": "0.5.4",
+  "version": "0.5.5",
   "vendor": "markwwd",
   "loggingId": "OAMT",
   "autostart": true,
@@ -545,6 +545,12 @@
     {
       "key": "limSymbol",
       "label": "LIM ASSIST (left of the tyre pressures)",
+      "type": "bool",
+      "default": true
+    },
+    {
+      "key": "accView",
+      "label": "Cruise control in the tyres' place while it is on",
       "type": "bool",
       "default": true
     },

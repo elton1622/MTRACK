@@ -41,6 +41,23 @@ function messageBar(cv, P, k, msg) {
     cv.polyline([[a[0] - b.r * k, a[1] + d], [a[0], a[1]], [e[0], e[1]], [e[0] + b.r * k, e[1] + d]], Math.max(1, 3 * k), INK);
     if (msg[1]) doorCar(cv, P, k, b.icon, msg[1], 3);
 }
+/** The cruise control in the tyre block's place, small: the distance's surface with its bars, and a simple car over it. */
+function cruise(cv, P, k, U) {
+    const A = C.PANELS.acc, B = A.bars, c = U.u_col, n = Math.max(1, c[3]), at = (y) => A.half + A.slope * y;
+    const strip = (y0, y1, inset, col) => cv.quad([P(A.cx - at(y0) + inset, A.top + y0), P(A.cx + at(y0) - inset, A.top + y0), P(A.cx + at(y1) - inset, A.top + y1), P(A.cx - at(y1) + inset, A.top + y1)], col);
+    strip(0, B.lead + B.tail - B.gap + n * (B.h + B.gap) + n * (n - 1) * B.grow / 2, 0, hex(c.slice(0, 3).map((v) => v * A.surface)));
+    for (let i = 0, y = B.lead; i < c[3]; i++) { strip(y, y + B.h + i * B.grow, B.inset, hex(c)); y += B.h + i * B.grow + B.gap; }
+    if (!U.u_car[0]) return;
+    // (half widths about the middle, heights from the picture's top)
+    const Q = (y0, w0, y1, w1, col) => cv.quad([P(A.cx - w0, A.car[1] + y0), P(A.cx + w0, A.car[1] + y0), P(A.cx + w1, A.car[1] + y1), P(A.cx - w1, A.car[1] + y1)], col);
+    const box = (x, y, w, h, col) => { const a = P(A.cx + x, A.car[1] + y); cv.fillRect(a[0], a[1], w * k, h * k, col); };
+    [-71, 53].forEach((x) => box(x, 110, 18, 30, '#17191d'));
+    [-74, 60].forEach((x) => box(x, 28, 14, 10, '#d9dde2'));
+    Q(9, 34, 66, 56, '#eef1f4'); Q(64, 56, 82, 66, '#c9ced5'); Q(82, 68, 128, 68, '#9aa2ac'); Q(94, 66, 108, 66, '#eef1f4'); Q(126, 62, 138, 54, '#14171b');
+    Q(33, 30, 61, 40, '#2a3038');
+    [-65, 35].forEach((x) => box(x, 84, 30, 11, '#e01c20'));
+    box(-19, 95, 38, 9, '#c4cad1');
+}
 /** Where BMW's own door picture shows through (styles 2 and 3): an outline, as for its badge; the miniature cannot show it. */
 function doorWindow(cv, P, k, bottom) {
     const t = C.CAR.doorWindow.top, y = t.y, a = P(t.x, y), c = P(t.x + t.w / 2, y + (bottom - y) / 2);
@@ -198,20 +215,26 @@ function draw(cv, x0, y0, k, m) {
             cv.circle(p[0], p[1], radius * sign.ring[0], '#f5f5f5');
         }
         if (view.show.lim) {
-            // LIM ASSIST: its speedometer, LIM beside it, ASSIST under both
-            const L = C.PANELS.lim, U = view.uniforms.lim, x = L.cx - L.size[0] / 2, y = L.cy - L.size[1] / 2, g = L.gauge, col = hex(U.u_col), arc = [];
+            // LIM ASSIST: its speedometer, LIM beside it, ASSIST under both; the cruise control's: a car in LIM's stead
+            const L = C.PANELS.lim, U = view.uniforms.lim, acc = U.u_row[0] > 0, x = L.cx - L.size[0] / 2 + (acc ? 27 : 0), y = L.cy - L.size[1] / 2 + (acc ? 6 : 0), g = L.gauge, col = hex(U.u_col), arc = [];
             for (let d = 43; d <= 226; d += 15.25) arc.push(P(x + g[0] + g[2] * Math.cos(d * G.RAD), y + g[1] - g[2] * Math.sin(d * G.RAD)));
             cv.polyline(arc, Math.max(1, g[3] * k), col);
             const a = P(x + g[0] - 8, y + g[1] - 8), b = P(x + g[0] + 2.5, y + g[1] + 2.5);
             cv.line(a[0], a[1], b[0], b[1], Math.max(1, 5 * k), col);
-            [['LIM', L.lim, true], ['ASSIST', L.assist, U.u_part[0] > 0]].forEach((w) => {
+            if (acc) {
+                const q = (pts) => cv.polyline(pts.map((v) => P(L.cx - L.size[0] / 2 + v[0], L.cy - L.size[1] / 2 + v[1])), Math.max(1, 3.5 * k), col);
+                q([[0.5, 18], [2, 3.5], [7, -7.5], [26, -7.5], [32, 5]]); q([[5, 0], [29, 0]]);
+            }
+            [['LIM', L.lim, !acc], ['ASSIST', L.assist, U.u_part[0] > 0]].forEach((w) => {
                 if (!w[2]) return;
+                const x = L.cx - L.size[0] / 2, y = L.cy - L.size[1] / 2;
                 const p = P(x + w[1][0] + w[1][2] / 2, y + w[1][1]);
                 cv.text(w[0], p[0], p[1], L.cap * k * 1.22, col, { align: 'center', font: 'bold', literal: true });
             });
             const s = P(L.cx, L.set.baseline);
             if (tx.limSet.text) cv.text(tx.limSet.text, s[0], s[1], L.set.cap * k * 1.42, col, { align: 'center', font: 'lbl', literal: true });
         }
+        if (view.show.acc) cruise(cv, P, k, view.uniforms.acc);
         const levels = view.uniforms.bg.u_setup;
         if (levels[0] >= 0) levels.forEach((v, i) => {
             for (let j = 0; j < (i === 3 ? 2 : 3); j++) {

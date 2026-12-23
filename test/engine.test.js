@@ -784,6 +784,114 @@ module.exports = {
             say('LDM_SYM_NONE', 'LDM_OFF', 65535); assert.deepStrictEqual(panel(), [false, 0, '']);
         } finally { live.stop(); }
     },
+    async 'the cruise control on the G21: from the cluster\'s display data to the picture in the tyre block\'s place, and its warning'() {
+        const { Live } = require(A + 'mt_probe');
+        const DDS = 'de.bmw.infotainment.displaydataserver.DisplayDataServer', r = rig(), logged = [];
+        r.show(80, 'D');
+        let notify = null;
+        const live = r.eng.probe = new Live({ now: r.now, log: { info: (x) => logged.push(x), warn() {} }, clock: () => 't', lookMs: 0, speed: () => 80, targets: [{ iface: DDS, instance: '1', fields: { functionalLibraryData: 'rs' }, events: [] }],
+            signals: { watch: (i, n, h) => { notify = h.functionalLibraryData; return Promise.resolve({ available: true, shutdown() {} }); } } });
+        const panel = () => { const v = r.eng.previewModel().view, U = v.uniforms; return [v.show.acc, U.acc.u_car[0], U.acc.u_col[3], v.show.lim && U.lim.u_row[0] === 1, v.texts.limSet.text]; };
+        const say = (car, color, bars, more) => notify(Object.assign({ speed: { kmH: 80 }, rpm: 1800, currentGear: 103, activeCruiseControl: { symbolACC: car, barsColorACC: color, accBarsHUD: bars },
+            ldmSym: color === 'LDM_OFF' ? 'LDM_SYM_NONE' : 'LDM_SYM_ACC_ASSIST', ldmSymColor: color, statusLimiter: 'STATUS_INACTIVE', cruiseCtrlSpeedHUD: color === 'LDM_OFF' ? 65535 : 90 }, more));
+        await live.start();
+        try {
+            const OFF = [false, 0, 0, false, ''];
+            assert.deepStrictEqual(panel(), OFF);
+            say('LDM_CAR_OFF', 'LDM_OFF', 0); assert.deepStrictEqual(panel(), OFF);
+            say('LDM_CAR_NORMAL', 'LDM_ACTIVE', 2); assert.deepStrictEqual(panel(), [true, 1, 2, true, '90']);
+            say('LDM_CAR_OFF', 'LDM_ACTIVE', 3); assert.deepStrictEqual(panel(), [true, 0, 3, true, '90'], 'no car ahead');
+            say('LDM_CAR_OFF', 'LDM_STANDBY', 3); assert.deepStrictEqual(r.eng.previewModel().view.uniforms.acc.u_col.slice(0, 3), C.PANELS.lim.standby);
+            assert.strictEqual(r.eng.status().acc.state, 1);
+            r.run(500, 80, 'D'); assert.strictEqual(r.eng.decision.show, true);
+            // what it said while on, each new set of values once, for Diagnostics
+            say('LDM_CAR_NORMAL', 'LDM_ACTIVE', 2); say('LDM_CAR_NORMAL', 'LDM_ACTIVE', 2, { cruiseCtrlSpeedHUD: 95 });
+            assert.strictEqual(logged.filter((x) => /cruise control: symbolACC LDM_CAR_NORMAL, barsColorACC LDM_ACTIVE, accBarsHUD 2/.test(x)).length, 1);
+            // the setting leaves the picture out, never the warning
+            r.st.set('accView', false); assert.deepStrictEqual(panel(), OFF);
+            say('LDM_CAR_CRITICAL', 'LDM_CRITICAL', 1); r.run(100, 80, 'D');
+            assert.deepStrictEqual([r.eng.decision.show, r.eng.decision.reason], [false, 'ahead'], 'BMW\'s display at once');
+            say('LDM_CAR_NORMAL', 'LDM_ACTIVE', 1); r.run(C.TIMING.accWarnMs - 200, 80, 'D');
+            assert.strictEqual(r.eng.decision.reason, 'ahead', 'and for a moment after it');
+            r.run(300 + C.TIMING.showHoldMs + 100, 80, 'D'); assert.strictEqual(r.eng.decision.show, true);
+            assert.ok(r.eng.slotLines().some((l) => /M Track hides: BMW warns about the car ahead/.test(l)));
+            r.st.set('accView', true); assert.strictEqual(panel()[0], true);
+            say('LDM_CAR_OFF', 'LDM_OFF', 0); assert.deepStrictEqual(panel(), OFF, 'off: the tyres are back');
+        } finally { live.stop(); }
+        assert.strictEqual(r.eng._acc(r.now()), null);
+        // the demo shows it as well: with a car ahead and without one
+        r.run(300, 0, 'P');
+        assert.strictEqual(r.eng.startDemo(), '');
+        const seen = {};
+        for (let k = 0; k < 24; k++) { r.run(1000, 0, 'P'); const p = panel(); seen[p[0] + ',' + p[1]] = true; }
+        r.eng.stopDemo();
+        assert.deepStrictEqual(Object.keys(seen).sort(), ['false,0', 'true,0', 'true,1']);
+    },
+    'a flicker leaves a trace: standstills, hiding and why, the panel lost, all in Car signals > Display'() {
+        const r = rig(), e = r.eng, T = C.TIMING;
+        r.show();
+        let t = 1000;
+        e.mono = () => t;
+        const tick = e._tick; e._tick = () => {};
+        const late = (ms) => { t += ms; e._loop(); };
+        assert.ok(/^# M Track has not stood still since the start/.test(e.slotLines()[1]));
+        for (let k = 0; k < 50; k++) late(k % 2 ? 33 : 90);
+        assert.strictEqual(e.still.n, 0);
+        late(640);
+        assert.ok(/^# M Track stood still once since the start, for 0\.6 s \(from 1\.2 s on it fades\)\.$/.test(e.slotLines()[1]), e.slotLines()[1]);
+        late(33); late(410); late(33); late(900);
+        const lines = () => e.slotLines().filter((l) => /^\d\d:/.test(l)).map((l) => l.slice(10));
+        assert.ok(/^M Track stood still 3 times since \d\d:\d\d:\d\d, for 0\.9 s at most$/.test(lines()[0]), lines()[0]);
+        assert.ok(!/stood still/.test(lines()[1]), 'one line for them all');
+        e._tick = tick;
+        e.out.emit('note', 'the panel is no longer shown: acquiring');
+        assert.strictEqual(lines()[0], 'the panel is no longer shown: acquiring');
+        // hidden and back: why, and for how long; while hidden no frame is late
+        r.drive(null, 'D'); r.go(100);
+        assert.strictEqual(lines()[0], 'M Track hides: No current vehicle speed: BMW\'s speedometer stays');
+        late(5000); assert.strictEqual(e.still.n, 3);
+        r.run(T.showHoldMs + 200, 52, 'D');
+        assert.ok(/^M Track shows again after \d\.\d s$/.test(lines()[0]), lines()[0]);
+        // an error too
+        e.guard.record('a test', new Error('x')); r.go(100);
+        assert.ok(lines().slice(0, 2).some((l) => l === 'an error in a test'), lines().slice(0, 2).join(' / '));
+    },
+    'a reading marked invalid for a moment: the readouts keep it for half a second; speed and rpm never'() {
+        const r = rig(), e = r.eng, hold = C.TIMING.gapHoldMs;
+        r.show();
+        const snap = () => e.previewModel().t, box = (s, g) => r.feed(VI, 'statusGearboxDrive', { statusActualStageDrive: s, statusActualGearDrive: g });
+        box('D', 'G3'); r.go(33);
+        assert.deepStrictEqual([snap().stage, snap().gear], ['D', 3]);
+        box('INVALID', 'INVALID');
+        r.go(hold - 100); assert.deepStrictEqual([snap().stage, snap().gear], ['D', 3]);
+        assert.strictEqual(e.tele.get('gear'), null, 'Diagnostics says what the car says');
+        r.go(200); assert.deepStrictEqual([snap().stage, snap().gear], [null, null]);
+        box('D', 'G4'); box('INVALID', 'INVALID'); box('R', 'R1'); assert.strictEqual(snap().stage, 'R', 'a new value at once');
+        // the drive mode: no fall back to BMW's display for one odd message
+        r.run(1200, 52, 'D'); assert.strictEqual(e.decision.show, true);
+        r.feed(FES, 'statusFESVehicleDynamicSwitchHMI', { actualValueModeDrivingExperience: 255 }); r.run(200, 52, 'D');
+        assert.strictEqual(e.decision.show, true);
+        r.feed(FES, 'statusFESVehicleDynamicSwitchHMI', { actualValueModeDrivingExperience: 1 }); r.run(hold + 200, 52, 'D');
+        assert.strictEqual(e.decision.show, true);
+        r.feed(FES, 'statusFESVehicleDynamicSwitchHMI', { actualValueModeDrivingExperience: 255 }); r.run(hold + 200, 52, 'D');
+        assert.deepStrictEqual([e.decision.show, e.decision.reason], [false, 'fallback']);
+        r.feed(FES, 'statusFESVehicleDynamicSwitchHMI', { actualValueModeDrivingExperience: 1 }); r.run(1300, 52, 'D');
+        assert.strictEqual(e.decision.show, true);
+        r.drive(null, 'D'); r.go(33); assert.strictEqual(e.decision.reason, 'nospeed', 'the speed: BMW\'s display at once');
+    },
+    'day and night: followed once the car has said it for two seconds, not under a bridge'() {
+        const r = rig(), e = r.eng, V1 = 'Vehicle', say = (x) => r.feed(V1, 'statusDayNightChangeOver', { dayNightChangeOver: x });
+        const views = []; const view = e._view.bind(e); e._view = (n, sc, s) => { const v = view(n, sc, s); views.push(v.bright); return v; };
+        say('TAG'); r.show(); assert.strictEqual(views[views.length - 1], 1);
+        views.length = 0;
+        say('NACHT'); r.run(1500, 52, 'D'); say('TAG'); r.run(1500, 52, 'D'); say('NACHT'); r.run(1500, 52, 'D');
+        assert.ok(views.length > 20 && views.every((b) => b === 1), 'no change in ' + views.length + ' frames');
+        r.run(700, 52, 'D'); assert.ok(views[views.length - 1] < 0.6);
+        assert.ok(e.slotLines().some((l) => /the car says night/.test(l)));
+        // at the start whatever it says holds at once
+        const q = rig(); q.feed(V1, 'statusDayNightChangeOver', { dayNightChangeOver: 'NACHT' }); q.show();
+        assert.strictEqual(q.eng._dayNight('night', q.now()), 'night');
+    },
     async 'the gearbox programme: S beside the gear while the lever is in S, however long ago the car said so; what it said in Diagnostics'() {
         const { Live } = require(A + 'mt_probe');
         const MD = 'de.bmw.infotainment.misc.MDrive', DDS = 'de.bmw.infotainment.displaydataserver.DisplayDataServer', r = rig();

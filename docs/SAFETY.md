@@ -25,6 +25,11 @@ it should, and never shows numbers it does not have.
   state M Track does not know, a value marked invalid, display data that stops for 5 s while driving and the loss of the
   provider take it away. The set speed under it goes with it; a number that is not plausible, that BMW's
   display does not show or that is the cruise control's is left out. It says nothing about whether the limiter will act; BMW's own messages do.
+- **The active cruise control's picture** is drawn only from the display data's `activeCruiseControl`, on the same terms: a word M Track does
+  not know, data that stops for 5 s while driving and the loss of the provider take it away, and the tyre pressures are back. It is a
+  notice of the state, not of the distance on the road: how far the car ahead is and whether the brakes will act, it does not say. When the
+  data has BMW's warning about the car ahead (`LDM_CRITICAL`, `LDM_CAR_CRITICAL`), M Track leaves the cluster to BMW at once, with the picture
+  switched off in the settings too. BMW's collision warning itself is not read; BMW's pop-ups and its lock of the panel come first as always.
 - **Diagnostics → Car signals** subscribes to the signals accepted by the head unit's build once M Track has
   shown for about a second, or 20 seconds after the start. The sign reader uses those same read-only subscriptions. Saved history, cruise settings, the navigation's and
   predicted limits never supply a sign. After the start, until the car has said its limit, neither sign shows (at most a minute
@@ -62,6 +67,7 @@ the conditions all hold again, it waits 1 s before showing.
 | The cluster refused part of the theme | an effect layer or asset in `error` (a shader the KOMBI did not compile, memory full) | no |
 | BMW display restored | Home → BMW display now, until Resume or the next driving-mode change | it is the switch |
 | A Check Control message | each new message (`newCCMessage`, the same message again too; not the last message read back, which is the first value after the app's start and its repeats within 10 s, or the same one again within 5 s after its provider was away; or an entry of `basicList` that becomes active: `activeState` AKTIV) gives way for 15 s; setting *While any is active* gives way as long as any entry is active (until the car reports it INAKTIV) | strict option only |
+| BMW warns about the car ahead | the display data's warning colour or symbol for the cruise control (`LDM_CRITICAL`, `LDM_CAR_CRITICAL`), and 3 s after it | no |
 | A door is open | a door switch reads open and the speed is above 5 km/h: BMW's display, until the door is closed. With *Diagnostics → While a door is open: BMW's whole display*, at any speed | the standstill part: setting |
 | Waiting for the Check Control signal | at start, until the Check Control list has come (at most 10 s, or 1.5 s after its interface subscribed) | no |
 | The cluster is showing a warning / BMW is using the cluster panel | the panel is locked, or parked behind BMW's content; M Track then waits 10 s before asking again. BMW's own list or dialog in the panel's place (the station list): M Track does not ask while it is open (at most 60 s, then the 10 s again), and is back when it has been gone for 0.2 s; every other reason in this table still comes first | no |
@@ -80,10 +86,12 @@ therefore released, not frozen on screen.
 - **Crash or exit:** the socket to cluster-render closes and the service drops every layer at once.
 - **Hang (the Node process alive but stuck):** every effect layer's alpha (the rev brackets, dials, shift lights, gear
   and speed) follows a shared value whose own value is 1. While showing, M Track restarts an animation every
-  150 ms that holds it at 1 for 450 ms and then fades it to 0. Text layers cannot follow a shared value, so each
-  one's colour gets a fade of its own, re-armed every second, holding for 2.5 s. If the app hangs, a KOMBI that
-  plays renderer animations fades the speed, gear and rpm out within about half a second and the panels within
-  2.5 to 3.5 s, and BMW's cluster shows. (A text layer's colour is premultiplied in the service, so its fade ends at
+  200 ms that holds it at 1 for 1.2 s and then fades it to 0 in 0.3 s. Text layers cannot follow a shared value, so the
+  colour of each one that shows something gets a fade of its own, re-armed every 1.5 s, holding for 3 s. If the app hangs, a KOMBI that
+  plays renderer animations has the speed, gear and rpm gone 1.3 to 1.5 s later and the texts within
+  1.5 to 3.3 s, and BMW's cluster shows. Until 0.5.5 the hold was 0.45 s: shorter than a busy head unit sometimes keeps an app waiting, so
+  the theme could blink with nothing wrong. A frozen speed can now stand for about as long as one the car stops sending (1 s) plus the
+  fade. (A text layer's colour is premultiplied in the service, so its fade ends at
   0,0,0,0: transparent, not a colour drawn added on top.) A G01's
   KOMBI was seen not to play renderer animations (adam_shiftlights, adam_mtrack). On such a car the own value 1
   keeps the theme drawn, so it never goes blank by mistake, and only a crash or exit removes it. Whether the

@@ -13,6 +13,7 @@
  */
 const C = require('./mt_config');
 const G = require('./mt_geom');
+const art = require('./mt_art_car');
 
 const f = (x) => { const s = Number(x).toFixed(5); return s.indexOf('.') < 0 ? s + '.0' : s; };
 
@@ -552,16 +553,52 @@ void main() {
 `;
 }
 
-/** A symbol in one colour from its own sheet (LIM ASSIST); under u_col.w of its height only when there is that part (u_part). */
+/**
+ * A symbol in one colour from its own sheet, which holds two of them, one above the other (u_row 0: LIM ASSIST, 1: the cruise
+ * control's); under u_col.w of its height only when there is that part (u_part: ASSIST).
+ */
 function symbol() {
     return HEAD + `
 uniform vec4 u_col;
 uniform float u_part;
+uniform float u_row;
 uniform sampler2D u_sheet;
 void main() {
-    float a = texture2D(u_sheet, v_uv).r;
+    float a = texture2D(u_sheet, vec2(v_uv.x, (v_uv.y + u_row) * 0.5)).r;
     if (v_uv.y > u_col.w) a *= u_part;
     gl_FragColor = vec4(u_col.rgb * u_bright, a * u_alive);
+}
+`;
+}
+
+/**
+ * The active cruise control in the tyre block's place (PANELS.acc): the distance to the car ahead as a dark surface in
+ * perspective with u_col.w bright bars on it, and the car itself (u_car) from its picture over them. The colour is u_col's.
+ */
+function acc() {
+    const A = C.PANELS.acc, B = A.bars, w = art.w, h = art.h, side = 1 / Math.sqrt(1 + A.slope * A.slope);
+    return HEAD + OVER + `
+uniform vec4 u_col;
+uniform float u_car;
+uniform sampler2D u_sheet;
+float edge(float d) { return 1.0 - smoothstep(-0.55, 0.55, d); }
+void main() {
+    vec2 p = u_rect.xy + v_uv * u_rect.zw;
+    float y = p.y - ${f(A.top)};
+    float dx = (abs(p.x - ${f(A.cx)}) - ${f(A.half)} - y * ${f(A.slope)}) * ${f(side)};     // from the surface's side, square to it
+    float n = max(u_col.w, 1.0);
+    float len = ${f(B.lead + B.tail - B.gap)} + n * ${f(B.h + B.gap)} + n * (n - 1.0) * ${f(B.grow / 2)};
+    vec4 acc = over(vec4(0.0), u_col.rgb * ${f(A.surface)}, edge(max(max(-y, y - len), dx)));
+    float at = ${f(B.lead)};
+    for (int i = 0; i < ${B.max}; i++) {
+        float tall = ${f(B.h)} + float(i) * ${f(B.grow)};
+        acc = over(acc, u_col.rgb, step(float(i) + 0.5, u_col.w) * edge(max(max(at - y, y - at - tall), dx + ${f(B.inset)})));
+        at += tall + ${f(B.gap)};
+    }
+    vec2 q = (p - vec2(${f(A.car[0])}, ${f(A.car[1])})) / vec2(${f(w)}, ${f(h)});
+    vec4 car = texture2D(u_sheet, clamp(q, 0.0, 1.0));
+    acc = over(acc, car.rgb, car.a * u_car * step(max(abs(q.x - 0.5), abs(q.y - 0.5)), 0.5));
+    gl_FragColor = vec4(acc.rgb / max(acc.a, 0.001) * u_bright, clamp(acc.a, 0.0, 1.0) * u_alive);
 }
 `;
 }
@@ -631,4 +668,4 @@ ${hood}    col = mix(col, vec3(1.0, 0.62, 0.1), 1.0 - smoothstep(1.0, 2.5, abs(p
 `;
 }
 
-module.exports = { background, bracket, centre, shift, gauge, symbol, testPattern };
+module.exports = { background, bracket, centre, shift, gauge, symbol, acc, testPattern };

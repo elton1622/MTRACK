@@ -32,6 +32,7 @@ from photos of the real cluster ([docs/DESIGN.md](docs/DESIGN.md)) and redrawn b
   and says `COLD` below 70 °C. The fuel pump turns amber in reserve. A missing reading hides the needle.
 - **LIM ASSIST** left of the tyre pressures, the limiter's set speed under it: white in standby,
   [green while it limits](screenshots/25-lim-assist.png).
+- **The active cruise control** in the tyre pressures' place while it is on: the car ahead and the distance you have set.
 - **Range, clock and outside temperature** along the bottom, BMW's gear letter left uncovered there.
 - **Shift lights** across the top, dark until they light: amber to red from the outside in, all red at the shift
   point (flashing), the gear turns red.
@@ -57,6 +58,17 @@ G21 it follows the cluster's own display data, which names BMW's symbol, its col
 limiter is on, white while it stands by, nothing when it is off. **Diagnostics → Car signals → Limiter** shows what the car
 sends. **Appearance → BMW's own LIM ASSIST** can open a window onto BMW's symbol
 [in the middle of the tyre block](screenshots/32-lim-assist-bmw.png) for a car that does not say the state.
+
+### Active cruise control
+
+![The active cruise control in the tyre pressures' place, with a car ahead](screenshots/38-cruise-control.png)
+
+While the active cruise control is on, its picture takes the place of the tyre pressures (or of the two readouts), and they
+are back when it is off. The car shows while one is ahead ([without one](screenshots/39-cruise-control-free.png) the distance stands
+alone), each bar is one step of the distance set, and BMW's symbol stands beside it with the set speed. Green while it holds the speed,
+white while it does not. When BMW warns about the car ahead, M Track gives way to BMW's own display at once.
+**Appearance → Cruise control in the tyres' place while it is on** turns the picture off. What the G21 sends while the cruise control is on
+has not been seen yet: M Track goes by the names of its values. **Diagnostics → Car signals → Limiter** keeps what the car sent.
 
 ### Door notice
 
@@ -149,9 +161,9 @@ Update, remove and recovery are covered in [docs/INSTALL.md](docs/INSTALL.md).
 
 ```sh
 npm install && npx playwright install chromium   # Playwright, for screenshots only
-npm test                                         # 164 unit and integration tests (also on Node 8.16.2)
+npm test                                         # 175 unit and integration tests (also on Node 8.16.2)
 npm run emu                                      # cluster http://localhost:8090, centre screen http://localhost:8077
-npm run shots                                    # 61 scenarios with expected decisions, screenshots/
+npm run shots                                    # 68 scenarios with expected decisions, screenshots/
 npm run build                                    # the Store's build, locally (inspection only: a placeholder SDK)
 ```
 

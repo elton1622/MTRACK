@@ -31,7 +31,7 @@ the parked test below.
 | Tyre pressures and temperatures (TPMS, read every 10 s) | decoded (the unit from an inflated tyre, then held; + 40 °C), amber 0.3 bar under the car's target, dashes when missing; the emulator answers only the getters | that a G21 answers the getters; the values against BMW's tyre page; how fresh they are while driving |
 | The M layout (brackets, dials, blocks) | traced from photos of BMW's cluster and overlaid on them ([DESIGN.md](DESIGN.md)) | how it looks on the G21's glass next to BMW's telltales; adjust nothing on the car, report photos |
 | Renderer restart, quarantine, kill file, switch-off | all release / recover as designed | — |
-| Watchdog (hang fade) | value animation sent; the emulator can play it or not | whether the G21's KOMBI plays renderer animations |
+| Watchdog (hang fade) | value animation sent; the emulator can play it or not; the app held up for 0.9 s does not make the theme fade | whether the G21's KOMBI plays renderer animations |
 | Night dimming | follows `statusDayNightChangeOver` | the signal on this car |
 | Centre screen (all 9 pages, touch targets) | drawn by the kit's centre-screen emulator with its GPU renderer | the real HMI; the iDrive knob on the pages needs the Controller gate |
 | Startup with the car, settings persistence | kit `autostart` and `data/settings.json` | the platform starting it |
@@ -67,7 +67,7 @@ the cluster with a phone. Write down what Diagnostics says at each step.
 9. **Demo.** Home → Play demo: the simulated drive with DEMO on the cluster. Releasing the parking brake is
    not needed: the demo stops as soon as the speed rises above 3 km/h or you leave P.
 10. **Watchdog test.** With M Track showing (SPORT, parked), Diagnostics → *Watchdog test*. If the gear, speed
-    and brackets fade out about half a second later (the panels within 2.5 to 3.5 s) and everything comes back after
+    and brackets fade out about one and a half seconds later (the texts within 3.5 s) and everything comes back after
     4 s, this KOMBI plays renderer animations and a hung app would fade out by itself. If nothing changes, it does not (as seen on a G01): note it, the theme is then
     removed only when the app ends (crash or exit closes its connection at once).
 11. **Switch off.** Home → M Track OFF: BMW's cluster at once.
@@ -75,8 +75,16 @@ the cluster with a phone. Write down what Diagnostics says at each step.
 Only after all of this works parked, try a short drive in SPORT on an empty road, with a passenger watching
 the cluster. Never change settings while driving.
 
-## After installing 0.5.4
+## After installing 0.5.5
 
+- **The flicker (0.5.5):** drive as usual with M Track on. If the cluster still flickers, note the time, and parked photograph
+  *Diagnostics → Car signals → Display*, page 1 (and 2). It lists with the time when M Track stood still, hid (and why), or lost the display. Whether the
+  whole theme goes or only a part of it is worth noting too. Nothing in the list at that time would mean that the cluster itself dropped a frame.
+- **The cruise control (0.5.5):** on a road for it, a passenger watching: switch the active cruise control on. The tyre pressures should make room
+  for the car ahead and the distance bars, BMW's symbol green beside them with the set speed. Change the distance once through all its
+  steps: one bar more each time? Without a car ahead only the bars; cancelled but not off: white; off: the tyre pressures again. If anything
+  differs from BMW's own display, photograph *Diagnostics → Car signals → Limiter*, page 1, when parked: its line about the cruise control says what the car
+  last sent while it was on.
 - **The lane symbol (0.5.4):** on a road with clear lane lines, with the lane assistance on, BMW's green symbol should show whole at the
   top left, with nothing of BMW's white speedometer rim beside it. If a side is cut off, photograph it with the whole cluster
   in the picture.

@@ -27,6 +27,7 @@ const REASONS = {
     restore: 'BMW display restored (until you resume or change mode)',
     cc: 'A Check Control message: BMW\'s display has priority',
     door: 'A door is open: BMW\'s display',
+    ahead: 'BMW warns about the car ahead: BMW\'s display',
     ccSignal: 'Waiting for the Check Control signal',
     locked: 'The cluster is showing a warning',
     held: 'BMW is using the cluster panel',
@@ -47,6 +48,7 @@ const CLOSE = { off: true, kill: true, tripped: true };
  *   link: 'ready' | 'connecting' | 'down' | 'unsupported', quarantined, layerError,
  *   restore (user: BMW display now), ccActive (a new message in its hold, or any active with 'active'),
  *   doorMoving (a door open above TIMING.doorMovingKmh),
+ *   warnAhead (the display data's warning about the car ahead, now or within TIMING.accWarnMs),
  *   ccWaiting (the CC signal has not settled and the guard requires it),
  *   target: the panel's last state ('idle' 'acquiring' 'shown' 'lingering' 'waiting' 'parked' 'unavailable' ...),
  *   heldUntil (ms: after BMW took the panel, wait before asking again),
@@ -67,6 +69,7 @@ function blocker(s, now) {
     if (s.restore) return 'restore';
     if (s.demo && s.moving) return 'demoMoving';
     if (s.ccActive) return 'cc';
+    if (s.warnAhead) return 'ahead';
     if (s.doorMoving) return 'door';
     if (s.ccWaiting) return 'ccSignal';
     if (s.target === 'unavailable') return 'locked';

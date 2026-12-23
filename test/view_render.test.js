@@ -574,6 +574,39 @@ module.exports = {
             assert.strictEqual(v.texts[n].x, t.x, n + ' at its place with the window closed');
         });
     },
+    'view: the active cruise control in the tyre block\'s place while it is on'() {
+        const A = C.PANELS.acc, L = C.PANELS.lim, on = (more, set, input) => build(T0, set, Object.assign({ acc: Object.assign({ state: 2, car: true, bars: 1, sym: 2, assist: true, set: 90 }, more) }, input));
+        const TYRES = ['tyreBar', 'tyreDeg', 'pFL', 'tFL', 'pFR', 'tFR', 'pRL', 'tRL', 'pRR', 'tRR'], texts = (v) => TYRES.map((n) => v.texts[n].text).join('');
+        const off = build(T0), v = on();
+        assert.deepStrictEqual([off.show.acc, on({ state: 0 }).show.acc, v.show.acc], [false, false, true]);
+        assert.ok(texts(off).length > 20 && texts(on({ state: 0 })) === texts(off), 'the tyres while it is off');
+        assert.strictEqual(texts(v), '', 'and none of their figures while it is on');
+        assert.ok(off.uniforms.bg.u_lines[3] > 0 && v.uniforms.bg.u_lines[3] === 0, 'nor their car and cross');
+        const eng = on({}, { leftBlock: 'engine' });
+        assert.strictEqual(['l1Label', 'l1Value', 'l1Unit', 'l2Label', 'l2Value', 'l2Unit'].map((n) => eng.texts[n].text).join(''), '', 'the engine readouts make room as well');
+        // green while it holds the speed, white while it does not; one bar for each step, none where the car says no step
+        assert.deepStrictEqual(v.uniforms.acc.u_col, L.active.concat([1]));
+        assert.deepStrictEqual(on({ state: 1, bars: 4 }).uniforms.acc.u_col, L.standby.concat([4]));
+        assert.deepStrictEqual([v.uniforms.acc.u_car, on({ car: false }).uniforms.acc.u_car, on({ bars: 0 }).uniforms.acc.u_col[3]], [[1], [0], 0]);
+        // its symbol and speed in LIM ASSIST's place, the limiter's own where that is on
+        assert.deepStrictEqual([v.show.lim, v.uniforms.lim.u_row, v.uniforms.lim.u_part, v.texts.limSet.text, v.uniforms.lim.u_col.slice(0, 3)], [true, [1], [1], '90', L.active]);
+        assert.deepStrictEqual([on({ sym: 1 }).uniforms.lim.u_col.slice(0, 3), on({ sym: 0 }).show.lim, on({ sym: 0 }).texts.limSet.text], [L.standby, false, '']);
+        const both = on({ sym: 0 }, {}, { lim: { state: 2, assist: true, set: 50, off: false } });
+        assert.deepStrictEqual([both.show.lim, both.uniforms.lim.u_row, both.texts.limSet.text, both.show.acc], [true, [0], '50', true]);
+        assert.deepStrictEqual(on({}, {}, { lim: { state: 0, assist: false, set: 0, off: false } }).uniforms.lim.u_row, [1]);
+        assert.strictEqual(on({}, { carLim: true }).uniforms.bg.u_fade[0], 1, 'BMW\'s window in the tyre block closed');
+        // all of it inside its layer, inside the wing, clear of the symbol, the sign and the bracket
+        const B = A.bars, n = B.max, len = B.lead + B.tail - B.gap + n * (B.h + B.gap) + B.grow * n * (n - 1) / 2, foot = A.half + A.slope * len, r = A.rect;
+        assert.ok(A.cx - foot >= r.x + 1 && A.cx + foot <= r.x + r.w - 1 && A.top + len <= r.y + r.h - 1, 'four steps: ' + foot + ' x ' + len);
+        const art = require('../apps/markwwd_mtrack/mt_art_car');
+        assert.ok(A.car[0] >= r.x && A.car[1] >= r.y && A.car[0] + art.w <= r.x + r.w && Math.abs(A.car[0] + art.w / 2 - A.cx) < 1, 'the car in the middle');
+        assert.strictEqual(art.pixels().length, art.w * art.h * 4);
+        const z = Geo.zoomOf('left'), wing = (x, y) => { const p = Geo.toDesign(z, x, y); return -Geo.wingDistance(p[0], p[1]); };
+        [[A.cx - A.half, A.top], [A.cx - foot, A.top + len]].forEach((p) => assert.ok(wing(p[0], p[1]) > 6, p + ': ' + wing(p[0], p[1]).toFixed(1) + ' px inside the wing'));
+        assert.ok(A.top + len < C.PANELS.limit.cy - C.PANELS.limit.r - 20, 'above the speed limit');
+        const half = F.width(F.lbl, '130', L.set.cap, 0.5) / 2;
+        assert.ok(L.cx + half < A.cx - A.half - A.slope * (L.set.baseline - A.top) - 8 && L.cx + L.size[0] / 2 < A.cx - A.half - A.slope * (L.cy + L.size[1] / 2 - A.top) - 8, 'beside the symbol and its speed');
+    },
     'view: M Track\'s own LIM ASSIST left of the tyre pressures, white in standby, green when active'() {
         const L = C.PANELS.lim, r = S.limRect(), e = V.EFFECTS.filter((x) => x.name === 'lim')[0];
         assert.deepStrictEqual(e.place, r, 'a panel place, not zoomed');
@@ -594,8 +627,10 @@ module.exports = {
         assert.ok(L.cx + half < Geo.toPanel(Geo.zoomOf('left'), C.PANELS.tyres.cols[0] - F.width(F.lbl, '2.5', C.PANELS.tyres.cap, 0) / 2, 0)[0] - 12, 'clear of the tyre values');
         // without Speed Limit Assist only LIM: the cut runs between the two words
         assert.deepStrictEqual([on(1).uniforms.lim.u_part, on(1, { assist: false }).uniforms.lim.u_part], [[1], [0]]);
-        const sh = S.limSheet().sheet, cut = on(1).uniforms.lim.u_col[3] * L.h, row = (y) => { let n = 0; for (let x = 0; x < sh.w; x++) n += sh.data[y * sh.w + x]; return n; };
+        const sh = S.limSheet().sheet, cut = on(1).uniforms.lim.u_col[3] * r.h, row = (y) => { let n = 0; for (let x = 0; x < sh.w; x++) n += sh.data[y * sh.w + x]; return n; };
         assert.ok(row(Math.round(cut)) < 300 && row(Math.round(cut) - 5) > 1000 && row(Math.round(cut) + 6) > 1000, 'the cut at ' + cut);
+        assert.deepStrictEqual([sh.w, sh.h], [r.w, 2 * r.h], 'the cruise control\'s symbol in its lower half');
+        assert.ok(row(r.h - 1) === 0 && row(r.h) === 0, 'with nothing where the two meet');
         // BMW's window in the tyre block stays closed while M Track knows the state, open (when set) while it does not
         [0, 1, 2].forEach((state) => assert.strictEqual(on(state, {}, { carLim: true }).uniforms.bg.u_fade[0], 1));
         assert.strictEqual(build(T0, { carLim: true }).uniforms.bg.u_fade[0], 3);

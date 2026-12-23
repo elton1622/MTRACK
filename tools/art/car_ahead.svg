@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 640 540" width="640" height="540">
+<!-- The car ahead, for the cruise control's picture (mt_config PANELS.acc): original artwork, a silver saloon from behind and a
+     little above, no maker's badge. Baked into apps/markwwd_mtrack/mt_art_car.js by tools/bake_car.js. -->
+<defs>
+  <linearGradient id="roof" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f6f8"/><stop offset=".25" stop-color="#cfd4da"/><stop offset="1" stop-color="#aab1ba"/></linearGradient>
+  <linearGradient id="pillar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e9edf1"/><stop offset="1" stop-color="#f8fafb"/></linearGradient>
+  <linearGradient id="side" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8d959f"/><stop offset=".45" stop-color="#59616b"/><stop offset="1" stop-color="#262b32"/></linearGradient>
+  <linearGradient id="sideglass" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#1b2027"/><stop offset="1" stop-color="#4a525c"/></linearGradient>
+  <linearGradient id="glass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#14181d"/><stop offset=".55" stop-color="#2a3038"/><stop offset="1" stop-color="#474f59"/></linearGradient>
+  <linearGradient id="sheen" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b9c6d4" stop-opacity=".42"/><stop offset="1" stop-color="#b9c6d4" stop-opacity="0"/></linearGradient>
+  <linearGradient id="deck" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#aeb5bd"/><stop offset=".6" stop-color="#dde1e6"/><stop offset="1" stop-color="#ffffff"/></linearGradient>
+  <linearGradient id="lid" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7c848e"/><stop offset=".35" stop-color="#a2a9b2"/><stop offset="1" stop-color="#c3c9d0"/></linearGradient>
+  <linearGradient id="bumper" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".30" stop-color="#e6eaee"/><stop offset=".44" stop-color="#a6adb6"/><stop offset=".72" stop-color="#7b838d"/><stop offset="1" stop-color="#4c535c"/></linearGradient>
+  <linearGradient id="hip" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffffff" stop-opacity="0"/><stop offset=".72" stop-color="#6d757f" stop-opacity=".55"/><stop offset="1" stop-color="#1c2026" stop-opacity=".95"/></linearGradient>
+  <linearGradient id="lamp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff4a3e"/><stop offset=".45" stop-color="#e3141a"/><stop offset="1" stop-color="#8c0710"/></linearGradient>
+  <linearGradient id="tyre" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#1a1c20"/><stop offset=".5" stop-color="#2d3036"/><stop offset="1" stop-color="#0a0b0d"/></linearGradient>
+  <linearGradient id="lower" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#23272d"/><stop offset="1" stop-color="#0d0f12"/></linearGradient>
+  <linearGradient id="pipe" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#8b929b"/><stop offset="1" stop-color="#dfe3e7"/></linearGradient>
+  <filter id="b2" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="2"/></filter>
+  <filter id="b5" x="-30%" y="-60%" width="160%" height="220%"><feGaussianBlur stdDeviation="5"/></filter>
+  <filter id="b9" x="-20%" y="-90%" width="140%" height="280%"><feGaussianBlur stdDeviation="9"/></filter>
+  <clipPath id="glassclip"><path id="glassp" d="M182 118 Q320 106 458 118 Q465 119 467 126 L484 206 Q486 215 476 216 Q320 228 164 216 Q154 215 156 206 L173 126 Q175 119 182 118 Z"/></clipPath>
+</defs>
+<!-- the shadow on the road -->
+<ellipse cx="320" cy="502" rx="262" ry="20" fill="#000" opacity=".75" filter="url(#b9)"/>
+<!-- one half, drawn right of the middle, and its mirror image -->
+<g id="half">
+  <!-- tyre -->
+  <path d="M506 398 L572 380 L574 480 Q573 500 556 501 L522 501 Q508 500 507 484 Z" fill="url(#tyre)"/>
+  <path d="M514 494 Q540 500 566 494" stroke="#4b4f56" stroke-width="2.5" fill="none" opacity=".7"/>
+  <!-- mirror -->
+  <g transform="translate(6 4)"><path d="M500 132 L528 122 L528 134 L503 148 Z" fill="#59616b"/>
+  <path d="M524 104 Q528 97 540 96 L574 97 Q588 98 587 112 L584 126 Q581 138 566 139 L536 138 Q523 137 522 124 Z" fill="#d9dde2"/>
+  <path d="M530 107 Q533 102 542 102 L570 103 Q580 104 579 113 L577 122 Q575 131 564 132 L540 131 Q530 130 529 122 Z" fill="#323840"/>
+  <path d="M533 108 Q537 104 543 104 L568 105 L548 129 L540 129 Q531 128 531 122 Z" fill="#8fa0b2" opacity=".5"/></g>
+  <!-- flank: side glass, door, wheel arch -->
+  <path d="M482 66 Q504 72 511 98 L531 180 Q545 206 550 246 L578 300 Q586 330 584 392 L578 446 L500 460 L470 250 Z" fill="url(#side)"/>
+  <path d="M484 78 Q501 82 506 102 L524 176 L508 192 L490 116 Z" fill="url(#sideglass)"/>
+  <path d="M531 184 Q543 208 549 244" stroke="#c4cad1" stroke-width="4" fill="none" opacity=".8"/>
+  <path d="M556 262 Q580 300 581 344 L579 420" stroke="#8b939d" stroke-width="3.5" fill="none" opacity=".7"/>
+</g>
+<use xlink:href="#half" transform="translate(640 0) scale(-1 1)"/>
+<!-- roof and pillars in one -->
+<path d="M166 46 Q320 25 474 46 Q489 49 494 64 L527 226 Q530 236 519 238 Q320 258 121 238 Q110 236 113 226 L146 64 Q151 49 166 46 Z" fill="url(#pillar)"/>
+<path d="M174 60 Q320 43 466 60 Q472 62 474 70 L481 100 Q320 84 159 100 L166 70 Q168 62 174 60 Z" fill="url(#roof)"/>
+<path d="M174 53 Q320 35 466 53" stroke="#ffffff" stroke-width="5" fill="none" opacity=".9" filter="url(#b2)"/>
+<!-- the aerial fin -->
+<path d="M311 84 Q320 60 327 84 Z" fill="#8c949e"/><path d="M318 82 Q321 66 326 84 Z" fill="#5f6770"/>
+<!-- rear window -->
+<use xlink:href="#glassp" fill="url(#glass)"/>
+<g clip-path="url(#glassclip)">
+  <!-- head restraints and the far screen through the glass -->
+  <path d="M184 134 Q320 124 456 134 L461 160 Q320 150 179 160 Z" fill="#6c7986" opacity=".35"/>
+  <path transform="translate(-20 0)" d="M232 214 L236 186 Q238 176 250 176 L276 176 Q287 176 288 186 L291 216 Z" fill="#0d1014" opacity=".75"/>
+  <path transform="translate(20 0)" d="M349 216 L352 186 Q353 176 364 176 L390 176 Q402 176 404 186 L408 214 Z" fill="#0d1014" opacity=".75"/>
+  <path d="M150 224 L226 100 L316 100 L228 224 Z" fill="url(#sheen)"/>
+  <path d="M362 224 L440 100 L462 100 L394 224 Z" fill="url(#sheen)" opacity=".7"/>
+  <rect x="286" y="116" width="68" height="6" rx="3" fill="#7d0f14"/>
+</g>
+<use xlink:href="#glassp" fill="none" stroke="#0a0c0f" stroke-width="4"/>
+<!-- boot: its top, the lip, the back -->
+<path d="M140 226 Q320 246 500 226 Q516 228 522 240 L532 268 Q320 292 108 268 L118 240 Q124 228 140 226 Z" fill="url(#deck)"/>
+<path d="M172 240 Q320 256 468 240" stroke="#8f97a1" stroke-width="3" fill="none" opacity=".7"/>
+<path d="M106 266 Q320 290 534 266 L548 300 L552 372 L538 420 L102 420 L88 372 L92 300 Z" fill="url(#lid)"/>
+<path d="M106 269 Q320 294 534 269" stroke="#3f464f" stroke-width="6" fill="none" opacity=".75" filter="url(#b2)"/>
+<path d="M106 265 Q320 289 534 265" stroke="#ffffff" stroke-width="5" fill="none"/>
+<!-- bumper: a bright shoulder, a darker face -->
+<path d="M90 336 L184 352 Q198 356 205 368 L212 384 Q216 392 228 392 L412 392 Q424 392 428 384 L435 368 Q442 356 456 352 L550 336 Q556 380 548 424 Q544 448 524 454 L116 454 Q96 448 92 424 Q84 380 90 336 Z" fill="url(#bumper)"/>
+<path d="M205 366 L213 384 Q217 391 228 391 L412 391 Q423 391 427 384 L435 366" stroke="#2f353c" stroke-width="4.5" fill="none"/>
+<!-- number plate, blank, in its recess -->
+<path d="M226 318 L414 318 Q420 318 418 326 L410 376 Q409 382 402 382 L238 382 Q231 382 230 376 L222 326 Q220 318 226 318 Z" fill="#7a828c"/>
+<path d="M226 318 L414 318 Q420 318 418 326 L417 330 Q320 324 223 330 L222 326 Q220 318 226 318 Z" fill="#333940"/>
+<rect x="254" y="336" width="132" height="31" rx="4" fill="#c4cad1"/><rect x="254" y="336" width="10" height="31" rx="3" fill="#33538f"/>
+<rect x="254" y="336" width="132" height="31" rx="4" fill="none" stroke="#59616b" stroke-width="2"/>
+<!-- lamps -->
+<g id="lampr">
+  <path d="M424 326 Q424 316 436 314 L486 306 Q510 300 520 286 L533 279 Q543 276 546 288 L549 318 Q550 332 538 336 L470 348 Q438 353 430 344 Q424 338 424 326 Z" fill="#2a0609"/>
+  <path d="M430 327 Q430 320 439 318 L490 310 Q514 304 524 290 L534 285 Q540 283 542 291 L544 317 Q545 328 535 331 L470 342 Q442 347 435 340 Q430 335 430 327 Z" fill="url(#lamp)"/>
+  <path d="M438 334 Q486 330 512 318 Q528 309 533 293" stroke="#ff8a78" stroke-width="5" fill="none" stroke-linecap="round"/>
+  <path d="M438 334 Q486 330 512 318 Q528 309 533 293" stroke="#ffd9cf" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+  <path d="M440 322 L488 314" stroke="#ff6d5e" stroke-width="3" stroke-linecap="round" opacity=".8"/>
+</g>
+<use xlink:href="#lampr" transform="translate(640 0) scale(-1 1)"/>
+<!-- body corners turn away -->
+<path d="M470 262 L534 266 L550 300 Q560 380 548 424 Q544 448 524 454 L470 454 Z" fill="url(#hip)" opacity=".55"/>
+<path d="M470 262 L534 266 L550 300 Q560 380 548 424 Q544 448 524 454 L470 454 Z" fill="url(#hip)" opacity=".55" transform="translate(640 0) scale(-1 1)"/>
+<!-- a second look at the lamps over the shade -->
+<use xlink:href="#lampr" opacity=".85"/><use xlink:href="#lampr" transform="translate(640 0) scale(-1 1)" opacity=".85"/>
+<!-- the bright shoulder under the lamps -->
+<path d="M110 352 Q150 360 176 366 L188 388 Q140 384 106 376 Z" fill="#ffffff" opacity=".85" filter="url(#b2)"/>
+<path d="M530 352 Q490 360 464 366 L452 388 Q500 384 534 376 Z" fill="#ffffff" opacity=".85" filter="url(#b2)"/>
+<path d="M112 399 Q320 414 528 399" stroke="#ffffff" stroke-width="7" fill="none" opacity=".78" filter="url(#b2)"/>
+<!-- reflectors, the lower trim, tail pipes -->
+<path d="M116 428 L186 434 L184 443 L118 438 Z" fill="#7d1218"/><path d="M524 428 L454 434 L456 443 L522 438 Z" fill="#7d1218"/>
+<path d="M120 440 Q320 446 520 440 L508 482 Q500 492 486 492 L154 492 Q140 492 132 482 Z" fill="url(#lower)"/>
+<path d="M124 451 Q320 467 516 451" stroke="#a9b0b8" stroke-width="3" fill="none" opacity=".85"/>
+<path d="M236 484 Q320 470 404 484 L396 492 L244 492 Z" fill="#6c747e"/>
+<g id="pipes"><path d="M428 491 Q428 471 446 470 L476 470 Q494 471 494 491 L484 495 L438 495 Z" fill="url(#pipe)"/><path d="M438 491 Q438 479 449 478 L473 478 Q484 479 484 491 L478 494 L444 494 Z" fill="#090a0c"/></g>
+<use xlink:href="#pipes" transform="translate(640 0) scale(-1 1)"/>
+</svg>

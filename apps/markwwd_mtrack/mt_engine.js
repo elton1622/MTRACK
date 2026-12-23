@@ -76,7 +76,7 @@ class Engine extends EventEmitter {
         this.guard = Gd.createErrorGuard({ log: this.log, now: this.now });
         this.guard.onTrip(() => { if (this.stopped) return; this.log.error('M Track stopped after repeated errors'); this._tick(); });
         // any error: the theme goes at once (the 'error' hold keeps BMW's display for a moment after)
-        this.guard.onError(() => { if (this.out) { try { this.out.setShown(false); this.out.testPattern(false); } catch (e) { /* hiding anyway */ } } });
+        this.guard.onError((name) => { this._noteSlots('an error in ' + name); if (this.out) { try { this.out.setShown(false); this.out.testPattern(false); } catch (e) { /* hiding anyway */ } } });
         this.loopGuarded = this.guard.guard('tick', () => this._loop());
         this.out = null;
         this.sig = null;
@@ -104,6 +104,10 @@ class Engine extends EventEmitter {
         this.table = null;         // the cluster's slots as last reported, and what changed in them ({ at (clock), text })
         this.tableLog = [];
         this.doorNames = ''; this.doorMoveAt = null;
+        this.hid = null;           // while hidden after having shown: { at, reason }
+        this.still = { n: 0, max: 0, last: null };     // the app late with a frame while M Track shows: how often, the longest (ms)
+        this.loopAt = null;
+        this.nightNow = null; this.nightNext = null;   // the car's day or night as M Track follows it, and a new one with since when
         this.tableQuiet = null;    // the contents that were there while M Track showed, and ...
         this.tableRest = {};       // ... those reported for longer than a list stays open: no reason to wait
         this.slotAskAt = -1e12; this.slotWatch = -1e12; this.slotQuietAt = null;
@@ -116,6 +120,7 @@ class Engine extends EventEmitter {
         this.tickAt = null;        // the last whole tick, and when the next frame is due (monotonic ms)
         this.due = null;
         this.lastArm = 0;
+        this.warnAt = null;       // when BMW last warned about the car ahead
         this.decision = { show: false, reason: 'starting', close: false };
         this.ticks = 0;
         this.rate = { msgs: new Rate(), frames: new Rate(), sent: new Rate(), read: new Rate() };
@@ -248,7 +253,34 @@ class Engine extends EventEmitter {
     /** One frame: the whole tick (signals, safety, every readout) every T.tickMs, the rev pointers alone in between. */
     _loop() {
         const t = this.mono(), f = this._frameMs();
+        if (this.loopAt !== null && this.decision.show && t - this.loopAt >= T.stallMs) this._stoodStill(t - this.loopAt);
+        this.loopAt = t;
         if (this.due === null || this.tickAt === null || t - this.tickAt >= T.tickMs - f / 2) { this.tickAt = t; this._tick(); } else this._motion();
+    }
+
+    /**
+     * The app came late with a frame (the head unit busy): the cluster stood still, and from watchdogHoldMs on it faded.
+     * Kept for Diagnostics > Car signals > Display, several in a row as one line.
+     */
+    _stoodStill(ms) {
+        const s = this.still, at = this._clock(new Date()), sec = (x) => (x / 1000).toFixed(1) + ' s';
+        s.n++; s.max = Math.max(s.max, ms);
+        const l = this.tableLog[this.tableLog.length - 1];
+        if (l && l === s.last) { l.n++; l.max = Math.max(l.max, ms); l.at = at; l.text = 'M Track stood still ' + l.n + ' times since ' + l.from + ', for ' + sec(l.max) + ' at most'; return; }
+        this._noteSlots('M Track stood still for ' + sec(ms));
+        s.last = Object.assign(this.tableLog[this.tableLog.length - 1], { n: 1, max: ms, from: at });
+    }
+    /** M Track gone or back: with the reason, and for how long. (BMW taking the display is noted by _giveWay.) */
+    _noteShown(was, d, now) {
+        if (was && !d.show) {
+            this.hid = { at: now, reason: d.reason };
+            const why = Gd.REASONS[d.reason] || d.reason, o = d.reason === 'layerError' && this.out ? this.out.state().layerError : '';
+            if (d.reason !== 'held') this._noteSlots('M Track hides: ' + why + (o ? ' (' + o + ')' : ''));
+        } else if (!was && d.show) {
+            const h = this.hid;
+            this.hid = null;
+            if (!h || h.reason !== 'held') this._noteSlots(h ? 'M Track shows again after ' + ((now - h.at) / 1000).toFixed(1) + ' s' : 'M Track shows');
+        }
     }
 
     /* ---------------- the car's signals ---------------- */
@@ -460,9 +492,34 @@ class Engine extends EventEmitter {
      */
     _lim(now) {
         if (this.get('limSymbol') === false) return null;
-        if (this.demo) return { state: 1 + Math.floor(Math.max(0, now - this.demo.start) / 6000) % 2, assist: true, set: 80, off: false };
+        if (this.demo) {      // (standing by, active, then off for the cruise control's two samples: _acc)
+            const n = Math.floor(Math.max(0, now - this.demo.start) / 6000) % 4;
+            return { state: this.get('accView') === false ? 1 + n % 2 : n < 2 ? 1 + n : 0, assist: true, set: 80, off: false };
+        }
         const r = this.probe ? this.probe.limiter(now) : null;
         return r && r.known ? { state: r.state, assist: r.assist, set: r.set, off: r.warn && flashOff(1, now) } : null;
+    }
+
+    /**
+     * The active cruise control as M Track draws it in the tyre block's place while it is on: { state: 1 on, not holding the
+     * speed | 2 active, car: one ahead, bars: the distance set (1..4, 0 not known), sym: its symbol's colour, assist, set },
+     * or null: off, not known, or left out by the setting. The demo has samples.
+     */
+    _acc(now) {
+        if (this.get('accView') === false) return null;
+        if (this.demo) {
+            const n = Math.floor(Math.max(0, now - this.demo.start) / 6000) % 4;
+            return n < 2 ? null : { state: 2, car: n === 3, bars: 2, sym: 2, assist: true, set: 90 };
+        }
+        const r = this.probe ? this.probe.cruise(now) : null;
+        return r && r.known && r.state ? { state: r.state, car: r.car, bars: r.bars, sym: r.sym, assist: r.assist, set: r.set } : null;
+    }
+    /** Whether BMW warns about the car ahead (LDM_CRITICAL), or did a moment ago: its own display then, whatever the settings say. */
+    _warnAhead(now) {
+        const r = this.probe ? this.probe.cruise(now) : null;
+        if (r && r.critical) { if (this.warnAt === null) this.log.warn('BMW warns about the car ahead: ' + r.why); this.warnAt = now; }
+        if (this.warnAt !== null && !(now - this.warnAt >= 0 && now - this.warnAt < T.accWarnMs)) this.warnAt = null;
+        return this.warnAt !== null;
     }
 
     /**
@@ -504,7 +561,7 @@ class Engine extends EventEmitter {
 
     _state(now) {
         const t = this.tele, get = this.get;
-        const mode = t.get('mode');
+        const mode = t.held('mode', T.gapHoldMs);
         // "BMW display now" lasts until the driver picks another mode: a mode missing for a moment is no change
         if (mode !== null && mode !== this.lastMode) {
             if (this.lastMode !== undefined && this.restoreOn) { this.restoreOn = false; this.log.info('drive mode changed: BMW display restore ends'); }
@@ -539,6 +596,7 @@ class Engine extends EventEmitter {
             restore: this.restoreOn,
             ccActive,
             ccWaiting,
+            warnAhead: this._warnAhead(now),
             doorMoving,
             target: o.target,
             heldUntil: this.heldUntil,
@@ -621,8 +679,10 @@ class Engine extends EventEmitter {
     /** Diagnostics > Car signals > Display: read again while it is open. */
     slotLines() {
         this.slotWatch = this.now();
-        const a = this.away || this.lastAway, L = (l) => (l ? 'BMW\'s list, ' + Slots.hex(l.id) + ' in slot ' + Slots.hex(l.slot) : 'not its list');
-        return [this.away ? '# BMW has the display now: ' + L(a.list) : a ? '# BMW last took the display at ' + a.at + ' for ' + Math.round(a.ms / 100) / 10 + ' s: ' + L(a.list) : '# BMW has not taken the display from M Track since the start.']
+        const s = this.still, a = this.away || this.lastAway, L = (l) => (l ? 'BMW\'s list, ' + Slots.hex(l.id) + ' in slot ' + Slots.hex(l.slot) : 'not its list');
+        return [this.away ? '# BMW has the display now: ' + L(a.list) : a ? '# BMW last took the display at ' + a.at + ' for ' + Math.round(a.ms / 100) / 10 + ' s: ' + L(a.list) : '# BMW has not taken the display from M Track since the start.',
+            s.n ? '# M Track stood still ' + (s.n === 1 ? 'once' : s.n + ' times') + ' since the start, for ' + (s.max / 1000).toFixed(1) + ' s' + (s.n === 1 ? '' : ' at most') + ' (from ' + (T.watchdogHoldMs / 1000).toFixed(1) + ' s on it fades).'
+                : '# M Track has not stood still since the start (' + T.stallMs / 1000 + ' s or more).']
             .concat(this.table ? Slots.lines(this.table) : ['Nothing from cluster-render yet (it answers while M Track is on).'], ['> What changed, the newest first'],
                 this.tableLog.length ? this.tableLog.slice().reverse().map((h) => h.at + '  ' + h.text) : ['Nothing yet.']);
     }
@@ -648,14 +708,18 @@ class Engine extends EventEmitter {
             }
         }
         const s = this._state(now);
-        const d = this.decision = this.sup.decide(s, now);
+        const was = this.decision.show, d = this.decision = this.sup.decide(s, now);
+        this._noteShown(was, d, now);
         // the connection: closed for off / kill / error trip, else kept (hidden layers stay loaded)
         if (d.close) {
             if (this.out) { this.out.stop(); this.out = null; this.log.info('renderer connection closed: ' + d.reason); }
         } else if (!this.out) {
             this.out = new this.OutClass({ log: this.log, now: this.now, socket: this.socketPath || undefined });
             this.away = null; this.table = null;
-            if (this.out.on) this.out.on('slots', this.guard.guard('slots', () => this._gotSlots()));
+            if (this.out.on) {
+                this.out.on('slots', this.guard.guard('slots', () => this._gotSlots()));
+                this.out.on('note', (text) => this._noteSlots(text));
+            }
             this.out.start();
         }
         if (this.out) {
@@ -711,7 +775,7 @@ class Engine extends EventEmitter {
 
     /** The car's values now; the clock run on from when the cluster last sent it. */
     _snap(now) {
-        const t = this.tele.snapshot(), c = t.clock;
+        const t = this.tele.snapshot(T.gapHoldMs), c = t.clock;
         if (c && num(c.at)) {
             const ms = ((c.h * 60 + c.m) * 60 + (c.s || 0)) * 1000 + Math.max(0, now - c.at);
             const min = Math.floor(ms / 60000) % 1440;
@@ -732,13 +796,21 @@ class Engine extends EventEmitter {
         const cold = R.coldLimit(t.oil, sc, this._coldOpts());
         const shift = this.lights.update(rpmLead, sc, cold, now, this.get('shiftFlash') !== false);
         const dn = this.get('nightDim') || 'auto';
-        const night = dn === 'on' || (dn === 'auto' && t.dayNight === 'night');
+        const night = dn === 'on' || (dn === 'auto' && this._dayNight(t.dayNight, now) === 'night');
         this.lastShift = shift; this.lastCold = cold; this.lastScale = sc;
         return V.build({
             t, sc, cold, rpm: rpmShown, shift, mode: this.demo ? (t.mode || 'sport') : s.mode,
             bc: { page: this.pages.current(), index: this.pages.index(), count: this.pages.count() },
-            demo: !!this.demo, night, get: this.get, message: this._message(now), sign: this._limit(now), lim: this._lim(now),
+            demo: !!this.demo, night, get: this.get, message: this._message(now), sign: this._limit(now), lim: this._lim(now), acc: this._acc(now),
         });
+    }
+
+    /** The car's day or night, a new one once it has stayed dayNightMs: passing under a bridge does not dim the cluster and back. */
+    _dayNight(x, now) {
+        if (this.nightNow === null || x === this.nightNow || x === null) { if (x !== null) this.nightNow = x; this.nightNext = null; return this.nightNow; }
+        if (!this.nightNext || this.nightNext.x !== x || now < this.nightNext.at) this.nightNext = { x, at: now };
+        if (now - this.nightNext.at >= T.dayNightMs) { this.nightNow = x; this.nightNext = null; this._noteSlots('the car says ' + x); }
+        return this.nightNow;
     }
 
     _count(n, now) { this.rate.msgs.add(n, now); }
@@ -778,7 +850,7 @@ class Engine extends EventEmitter {
     simulateBc() { this._bcClick(); this._tick(); }
     /**
      * Parked check of the watchdog on this car: stops re-arming for 4 s. A KOMBI that plays renderer animations
-     * fades the gear, speed and blades out about half a second later and the panels within about 3.5 s, and shows
+     * fades the gear, speed and blades out about one and a half seconds later and the texts within about 3.5 s, and shows
      * them again when re-arming resumes; one that plays none keeps them drawn (then only a crash or exit removes a
      * hung app's theme).
      */
@@ -801,7 +873,7 @@ class Engine extends EventEmitter {
         const shift = this.prevLights.update(t.rpm, sc, cold, now, this.get('shiftFlash') !== false);
         const mode = this.demo ? (t.mode || 'sport') : t.mode;
         const view = V.build({ t, sc, cold, rpm: t.rpm, shift, mode, bc: { page: this.pages.current(), index: this.pages.index(), count: this.pages.count() },
-            demo: !!this.demo, night: false, get: this.get, message: this._message(now), sign: this._limit(now), lim: this._lim(now) });
+            demo: !!this.demo, night: false, get: this.get, message: this._message(now), sign: this._limit(now), lim: this._lim(now), acc: this._acc(now) });
         return { view, t, sc, cold, rpm: t.rpm, shift, mode, get: this.get, speedText: require('./mt_format').speed(t.speed, this.get('speedCal')) };
     }
 
@@ -827,7 +899,7 @@ class Engine extends EventEmitter {
             msgRate: Math.round(this.rate.msgs.per(now)),
             // frames sent a second and the longest wait between two; new rpm values a second, as the car sent them and as read
             motion: { fps: Math.round(this.rate.frames.per(now)), gap: this.rate.frames.gap(now), sent: Math.round(this.rate.sent.per(now) * 10) / 10, read: Math.round(this.rate.read.per(now) * 10) / 10 },
-            engine: this.tele.get('engine'), sign: this._limit(now), lim: this._lim(now),
+            engine: this.tele.get('engine'), sign: this._limit(now), lim: this._lim(now), acc: this._acc(now),
         };
     }
     _status(now, s) {

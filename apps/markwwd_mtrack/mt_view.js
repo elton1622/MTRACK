@@ -49,7 +49,8 @@ const EFFECTS = [
     { name: 'revR', shader: 'bracket', rect: S.bracketRect(1), zoom: 'centre', z: 10, sheet: 'revR' },
     { name: 'centre', shader: 'centre', rect: CE.rect, zoom: 'centre', z: 20, atlas: 'num' },
     { name: 'shift', shader: 'shift', rect: C.SHIFT.rect, zoom: null, z: 20 },
-    { name: 'lim', shader: 'symbol', rect: S.limRect(), zoom: null, z: 20, sheet: 'lim' },
+    { name: 'lim', shader: 'symbol', rect: S.limRect(), zoom: null, z: 20, sheet: 'lim', rows: 2 },
+    { name: 'acc', shader: 'acc', rect: P.acc.rect, zoom: null, z: 20, art: 'car' },
 ];
 EFFECTS.forEach((e) => { if (!e.place) e.place = G.placeRect(G.zoomOf(e.zoom), e.rect); });
 
@@ -223,7 +224,9 @@ function build(input) {
     const atPoint = !!(input.shift && (input.shift.atPoint || input.shift.flash));
     const lightsOn = atPoint && (input.shift.on || get('shiftFlash') === false);
     const flashU = [atPoint ? 1 : 0, lightsOn ? 1 : 0];
-    const tyres = (get('leftBlock') || 'tyres') === 'tyres';
+    // the active cruise control, while it is on, has the left block's place: tyres or readouts make room
+    const acc = input.acc && input.acc.state > 0 ? input.acc : null;
+    const tyres = !acc && (get('leftBlock') || 'tyres') === 'tyres', engine = !acc && !tyres;
     // the recognized speed limit as a figure to show, when M Track knows it; signOn: not in the dark part of a warning's flash
     const sign = input.sign || {}, ownLimit = num(sign.limit) && sign.limit >= 5 && sign.limit <= 160 ? Math.round(sign.limit) : 0;
     const signOn = ownLimit && !sign.off;
@@ -249,11 +252,18 @@ function build(input) {
     const hw = C.CAR.holdWindow, pw = C.CAR.parkWindow;
     // LIM ASSIST: M Track's own symbol once the car sends the limiter's state; else, with carLim on, a window onto BMW's
     // in the tyre block, whose car and cross make room
-    const own = input.lim || null, lim = get('carLim') === true && !own;
-    show.lim = !!own && own.state > 0 && !own.off;
+    // the cruise control's symbol takes LIM ASSIST's place unless the limiter's own is there: BMW's display has one of them
+    const own = input.lim || null, lim = get('carLim') === true && !own && !acc;
+    const limOn = !!own && own.state > 0, cruise = acc && acc.sym > 0 && !limOn ? acc : null;
+    const sym = cruise ? { green: cruise.sym === 2, assist: cruise.assist, set: cruise.set } : { green: limOn && own.state === 2, assist: !!own && own.assist, set: own ? own.set : 0 };
+    show.lim = !!cruise || (limOn && !own.off);
     const LS = P.lim, lr = S.limRect();
-    U.lim = { u_rect: [lr.x, lr.y, lr.w, lr.h], u_bright: [bright], u_part: [own && own.assist ? 1 : 0],
-        u_col: (own && own.state === 2 ? LS.active : LS.standby).concat([Math.round(((LS.h - LS.size[1]) / 2 + LS.lim[1] + 2) / LS.h * 1000) / 1000]) };
+    U.lim = { u_rect: [lr.x, lr.y, lr.w, lr.h], u_bright: [bright], u_part: [sym.assist ? 1 : 0], u_row: [cruise ? 1 : 0],
+        u_col: (sym.green ? LS.active : LS.standby).concat([Math.round((LS.rise + (LS.h - LS.size[1]) / 2 + LS.lim[1] + 2) / lr.h * 1000) / 1000]) };
+    show.acc = !!acc;
+    const AC = P.acc.rect;
+    U.acc = { u_rect: [AC.x, AC.y, AC.w, AC.h], u_bright: [bright], u_car: [acc && acc.car ? 1 : 0],
+        u_col: (acc && acc.state === 2 ? LS.active : LS.standby).concat([acc ? acc.bars : 0]) };
     U.bg = {
         u_rect: [0, 0, C.PANEL.w, C.PANEL.h], u_bright: [bright], u_base: [black, black, black * 1.15],
         u_line: pal.silver, u_gearWin: dwin(strip, { x: gx, y: gw.y, w: gw.w, h: gw.h }), u_strip: [strip ? 1 : 0],
@@ -359,8 +369,8 @@ function build(input) {
     X_.doorSpeed = Math.round(DS.x - (dsW + DS.gap + duW) / 2);
     X_.doorUnit = Math.round(X_.doorSpeed + dsW + DS.gap);
     TX.limit = { text: signOn ? String(ownLimit) : '', color: [0.07, 0.07, 0.08, 1], scale: ownLimit >= 100 ? P.limit.cap3 / P.limit.cap : 1, mid: true };
-    // the limiter's set speed under its symbol, in its colour
-    TX.limSet = { text: show.lim && num(own.set) && own.set > 0 ? String(own.set) : '', color: rgba(own && own.state === 2 ? P.lim.active : P.lim.standby, bright) };
+    // the set speed under the symbol, in its colour: the limiter's or the cruise control's
+    TX.limSet = { text: show.lim && num(sym.set) && sym.set > 0 ? String(sym.set) : '', color: rgba(sym.green ? P.lim.active : P.lim.standby, bright) };
     TX.mode = { text: get('modeTag') === false || msgText || doorStyle ? '' : (ms && ms.track ? 'TRACK' : M.LABEL[input.mode] || ''), color: value };
     TX.scaleUnit = { text: '1/min x1000', color: label };
     TX.demo = { text: input.demo ? 'DEMO' : '', color: accent };
@@ -384,9 +394,9 @@ function build(input) {
     });
     [get('leftTop') || 'oil', get('leftBottom') || 'coolant'].forEach((id, i) => {
         const rd = readout(id), p = 'l' + (i + 1), v = rd.value(t);
-        TX[p + 'Label'] = { text: tyres ? '' : rd.label, color: label };
-        TX[p + 'Value'] = { text: tyres ? '' : v, color: valueCol(v) };
-        TX[p + 'Unit'] = { text: tyres ? '' : rd.unit, color: unit };
+        TX[p + 'Label'] = { text: engine ? rd.label : '', color: label };
+        TX[p + 'Value'] = { text: engine ? v : '', color: valueCol(v) };
+        TX[p + 'Unit'] = { text: engine ? rd.unit : '', color: unit };
         X_[p + 'Unit'] = Math.round(EN.x + F.width(F.num, v, EN.valueCap, 0) + 8);
     });
     // right: the odometer, then the BC page (or two readouts with the BC off)

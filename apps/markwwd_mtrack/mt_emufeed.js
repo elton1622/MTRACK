@@ -62,6 +62,7 @@ function create(path, log) {
         const act = {
             demo: () => e.startDemo(), stopDemo: () => e.stopDemo('stopped'), restore: () => e.restore(), resume: () => e.resume(),
             test: () => e.testPattern(true), untest: () => e.testPattern(false), bc: () => e.simulateBc(), watchdog: () => e.watchdogTest(),
+            stall: () => { const end = Date.now() + (Number(u.ms) || 0); while (Date.now() < end) { /* the head unit busy: the app stands still */ } },
             set: () => s && s.set(u.key, u.value), tab: () => attached.page && attached.page.goTab && attached.page.goTab(u.value),
             carSignals: () => { if (attached.page && attached.page.carSignals) { attached.page.carSignals(u.value); attached.page.kick(); } },
         }[u.do];
@@ -93,7 +94,7 @@ function create(path, log) {
         const st = e.status();
         send({ status: { reason: st.reason, text: st.reasonText, showing: st.showing, mode: st.mode, theme: st.theme, demo: st.demo, test: st.test,
             parked: st.parked, bc: st.bc, scale: st.scale, cold: st.cold, renderer: st.renderer && { link: st.renderer.link, target: st.renderer.target, errors: st.renderer.errors, layerError: st.renderer.layerError },
-            msgRate: st.msgRate, motion: st.motion, errors: st.errors, killed: st.killed, limit: st.sign ? st.sign.limit : 0, lim: st.lim ? st.lim.state : null, limSet: st.lim ? st.lim.set : null, program: e.tele.get('program') || '' } });
+            msgRate: st.msgRate, motion: st.motion, errors: st.errors, killed: st.killed, limit: st.sign ? st.sign.limit : 0, lim: st.lim ? st.lim.state : null, limSet: st.lim ? st.lim.set : null, acc: st.acc ? st.acc.state : 0, accCar: !!(st.acc && st.acc.car), program: e.tele.get('program') || '' } });
     };
     return {
         targets: TARGETS,

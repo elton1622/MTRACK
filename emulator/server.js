@@ -77,6 +77,8 @@ const Car = {
     limit: 90,               // the recognized limit the car sends (km/h); 0: no provider for it
     lim: 1, limAssist: true, // the limiter: 0 off, 1 standby, 2 active, null not said; with Speed Limit Assist
     limSet: 80,              // the speed it is set to, km/h (0: BMW's display shows none)
+    acc: 0,                  // the active cruise control: 0 off, 1 standby, 2 active; 3: BMW warns about the car ahead
+    accCar: true, accBars: 1, accSet: 90,    // a car ahead of it, the distance set (1 to 4), the set speed
     program: '',             // the gearbox programme, by the lever: '' D, 'S' or 'M'
     lane: false,             // BMW's lane symbol on its display (under M Track)
 };
@@ -137,9 +139,11 @@ function sendFast() {
  * limiter's symbol, its colour and set speed among them. Car.lim null: a car that does not say them.
  */
 function displayData(d) {
-    const on = Car.lim > 0;
+    const acc = Car.acc > 0, on = Car.lim > 0 && !acc;       // (the cruise control and the limiter: one of them at a time)
     const v = { speed: { kmH: Math.round(d.speed), mlsH: Math.round(d.speed / 1.609344) },
-        activeCruiseControl: { symbolACC: 'LDM_CAR_OFF', barsColorACC: 'LDM_OFF', accBarsHUD: 0 },
+        // (off as seen in the car; on by the names in its own list)
+        activeCruiseControl: { symbolACC: !acc || !Car.accCar ? 'LDM_CAR_OFF' : Car.acc === 3 ? 'LDM_CAR_CRITICAL' : 'LDM_CAR_NORMAL',
+            barsColorACC: ['LDM_OFF', 'LDM_STANDBY', 'LDM_ACTIVE', 'LDM_CRITICAL'][Car.acc], accBarsHUD: acc ? Car.accBars : 0 },
         trafficJamAssist: { steeringWheel: 'LDM_STW_OFF', laneMarkingLeft: 'LDM_LINE_OFF', laneMarkingRight: 'LDM_LINE_OFF', arrowRight: 'LDM_SWA_ARROW_OFF', arrowLeft: 'LDM_SWA_ARROW_OFF',
             ldmHandsSymbol: 'LDM_HANDS_OFF', staESA: 'LDM_ESA_WARNING_OFF', usingHUD: 'NO_HUD' },
         xSpeedLimitAssist: { vSLISymbol: 'LDM_VZA_VSLI_NO_SYMBOL', statusVZA: 'STATUS_INACTIVE', countryCode: 'LDM_CCODE_ECE', ldmAdditionalSign: 'NO_TAKEOVER_OFFER', statusCascade: 'STATUS_INACTIVE',
@@ -147,6 +151,7 @@ function displayData(d) {
         warnBrakeCoordinator: { modeWBK: 'LDM_WBK_MODE_OFF', symbolWBK: 'LDM_WBK_OFF' }, system: { modeHUD: 'PSM_INDIVIDUAL', statusHUD: 'HUDSTATUS_OFF' },
         rpm: Math.round(d.rpm), currentGear: { P: 1, R: 2, N: 3 }[d.stage] || 4, brakeAssist: 'M_IBRAKE_GAP_DISP_OFF', hilDescentControlEnable: 0,
         pia: { piaSliNpi: 8, piaHUDSliNpi: 0, piaPreselect: 2 } };
+    if (acc) return Object.assign(v, { ldmSym: 'LDM_SYM_ACC_ASSIST', ldmSymColor: Car.acc === 1 ? 'LDM_STANDBY' : 'LDM_ACTIVE', statusLimiter: 'STATUS_INACTIVE', cruiseCtrlSpeedHUD: Car.accSet });
     return Car.lim === null ? v : Object.assign(v, { ldmSym: on ? 'LDM_SYM_SLD' + (Car.limAssist ? '_ASSIST' : '') : 'LDM_SYM_NONE', ldmSymColor: ['LDM_OFF', 'LDM_STANDBY', 'LDM_ACTIVE'][Car.lim],
         statusLimiter: Car.lim === 2 ? 'STATUS_ACTIVE' : 'STATUS_INACTIVE', cruiseCtrlSpeedHUD: on && Car.limSet ? Car.limSet : 65535 });
 }
@@ -328,6 +333,7 @@ function control(m) {
     else if (a === 'lane') Car.lane = !!m.value;        // BMW's lane symbol, at the top left under the panel
     else if (a === 'noSign') Car.sign = !m.value;       // BMW recognizes no speed limit: no sign under the panel
     else if (a === 'limit') speedLimit(m.value, m.more);
+    else if (a === 'acc') { Car.acc = Number(m.value) || 0; Car.accCar = m.car !== false; Car.accBars = m.bars === undefined ? 1 : m.bars; Car.accSet = m.set === undefined ? 90 : m.set; }
     else if (a === 'lim') limiter(m.value === null ? null : Number(m.value), m.assist, m.set);
     // what stands open: true the driver's door, or 'FL RR'; gone: BMW has taken its picture of the car away again (true), or its bar too ('bar'), or has its seat-belt overview as the bar ('belts')
     else if (a === 'door') { Car.door = m.value === true ? 'FL' : m.value || ''; Car.doorGone = m.gone === 'belts' ? 3 : m.gone === 'bar' ? 2 : m.gone ? 1 : 0; doors(); }
@@ -345,18 +351,20 @@ function control(m) {
         if (m.on) fs.writeFileSync(f, 'emulator kill switch\n'); else { try { fs.unlinkSync(f); } catch (e) { /* none */ } }
     } else if (a === 'app') {
         // the app's own actions, as its centre-screen buttons would (demo, restore, test pattern, settings)
+        if (m.value && m.value.do === 'stall') aliveLow = 1;
         feedClients.forEach((s) => s.write(JSON.stringify({ ui: m.value }) + '\n'));
     }
     log('control: ' + JSON.stringify(m));
 }
 
 const streams = new Set();
-let lastPush = '';
+let lastPush = '', aliveLow = 1;      // the lowest the theme's watchdog value was since the app was last told to stand still
 setInterval(() => {
     if (!streams.size) return;
     const snap = cr.snapshot();
+    snap.clients.forEach((c) => c.layers.forEach((l) => { if (l.visible && l.links.u_alive) aliveLow = Math.min(aliveLow, Number(l.links.u_alive[0])); }));
     const msg = JSON.stringify({ t: 'scene', scene: snap, car: { scenario: Car.scenario, mode: Car.mode, at: Car.at, dayNight: Car.dayNight, lost: Car.lost, cold: Car.cold,
-        tyreLow: !!Car.tyreLow, sign: Car.sign !== false, limit: Car.limit || 90, lim: Car.lim, limAssist: Car.limAssist, program: Car.program, lane: Car.lane, door: Car.door || '', doorGone: Car.doorGone || 0, kill: fs.existsSync(killFile()), anims: cr.playAnims !== false, ccShown: Date.now() < (Car.ccPopupUntil || 0),
+        tyreLow: !!Car.tyreLow, sign: Car.sign !== false, limit: Car.limit || 90, lim: Car.lim, limAssist: Car.limAssist, acc: Car.acc, program: Car.program, lane: Car.lane, door: Car.door || '', doorGone: Car.doorGone || 0, kill: fs.existsSync(killFile()), anims: cr.playAnims !== false, aliveLow, ccShown: Date.now() < (Car.ccPopupUntil || 0),
         sim: raw() }, app: appStatus, logs: logs.slice(-40), centre: NO_CENTRE ? null : 'http://localhost:' + CENTRE_PORT });
     if (msg === lastPush) return;
     lastPush = msg;

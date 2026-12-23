@@ -35,13 +35,14 @@
 | `mt_slots.js` | what BMW's cluster shows, slot by slot, from cluster-render's status text: whether its list has the panel's place |
 | `mt_shaders.js` | GLSL ES 1.00 effect shaders |
 | `mt_sheets.js`, `mt_raster.js` | static art (ticks, numerals, icons) drawn once into R8 coverage sheets |
+| `mt_art_car.js` | the car ahead for the cruise control's picture, RGBA (`tools/art/car_ahead.svg`, baked by `tools/bake_car.js`) |
 | `mt_fonts.js`, `mt_font_*.js` | the two distance-field faces (baked by `tools/bake_font.py`) |
 | `mt_engine.js` | ties it together; demo, restore, test pattern, watchdog test, status |
 | `mt_page.js`, `mt_preview.js` | the centre-screen app and its live miniature |
 | `mt_smooth.js` | the rev pointers' glide between the car's rpm messages, and the shift lights' optional look-ahead |
 | `mt_format.js`, `mt_readouts.js` | how each readout is written (speed, clock, units) and the BC / side-block readouts |
 | `mt_sim.js` | the deterministic diesel model (demo and emulator) |
-| `mt_sign.js` | M Track's own speed-limit sign and LIM ASSIST: which of the car's limits may be drawn, how its figure counts, and the limiter's state, from the display data (G21) or its own signal |
+| `mt_sign.js` | M Track's own speed-limit sign and LIM ASSIST: which of the car's limits may be drawn, how its figure counts, and the limiter's state, from the display data (G21) or its own signal; the active cruise control's state from the display data |
 | `mt_members.js` | looks into the car's big signals member by member: names about the limiter or the cruise control, and the members that change seldom, with the time of each change |
 | `mt_probe.js`, `mt_probe_targets.js` | Diagnostics → Car signals: the names in the head unit's own interface list that may carry the speed limit, how the car gives each (its type: members and value names), and the values of those the build found, read in the background and each change recorded with the time and the car's speed (read-only) |
 | `tools/build_app.py` | the Store's build entry. `app.json` "signals" holds only what a car installed with. On a head unit this tries each candidate (`app.json` "signalsToTry", and the car's speed-limit and limiter signals it finds by name or by type) against BMW's interface generator, adds those that generate, writes the outcome into `mt_probe_targets.js`, then runs the kit's build. A trial that cannot run, or that takes what 0.3.2 was refused for, adds nothing |
@@ -62,11 +63,12 @@ in brackets).
 | revL, revR | effect + R8 sheet | 300 × 540 each (330 × 594) | the mirrored rev brackets: per cross-section the outer contour, band width and scale position (a cubic per half, `mt_geom.bracketFit`), zones, trail, red pointer, contours, cold-limit hatching; ticks and numerals from the sheet |
 | centre | effect + num atlas | 448 × 256 (493 × 282) | the gear, its shifter letter and the km/h speed as distance-field glyph cells, the three setup bars, the rule |
 | shift | effect | 740 × 50 | 2 × 10 slanted shift lights, dark until lit |
-| lim | effect + R8 sheet | 72 × 64 | LIM ASSIST, left of the tyre pressures: the symbol in one colour (white in standby, green when active), its second line only with Speed Limit Assist; hidden while the car does not say its state |
+| lim | effect + R8 sheet | 72 × 64 | LIM ASSIST, left of the tyre pressures: the symbol in one colour (white in standby, green when active), its second line only with Speed Limit Assist; hidden while the car does not say its state. The sheet's lower half is the cruise control's symbol, shown in the same place |
+| acc | effect + RGBA picture | 280 × 288 | the active cruise control in the tyre block's place while it is on: the car ahead from its picture (`mt_art_car.js`), the distance surface and its bars from the shader; hidden otherwise |
 | 49 text layers | text (SDF fonts) | mode, DEMO, km/h, mph, OFF, the limiter's set speed, tyre block, engine block, odometer, BC block, drive overview, bottom row | cluster-render lays the strings out; the unused block's layers hold empty strings |
 
-59 layers (of 64 per client; 60 with the parked test pattern), 8 assets (2 font atlases, the 192 × 320 panel art,
-5 sheets: about 1.4 MB of cluster-render's 16 MB pixel memory), 8 distinct shaders (under the 16-shader burst). The speed and gear are drawn by M Track's shader, not text
+60 layers (of 64 per client; 61 with the parked test pattern), 9 assets (2 font atlases, the 192 × 320 panel art, the car ahead,
+5 sheets: about 1.6 MB of cluster-render's 16 MB pixel memory), 9 distinct shaders (under the 16-shader burst). The speed and gear are drawn by M Track's shader, not text
 layers, so the watchdog value can fade them. An rpm change costs two uniform messages per bracket (its scale
 position and its pointer's place, about 100 bytes each).
 

@@ -47,7 +47,7 @@ const TABS = [
     ['home', 'Home'], ['preview', 'Theme preview'], ['look', 'Appearance'], ['rpm', 'RPM'], ['shift', 'Shift lights'],
     ['bc', 'BC widgets'], ['modes', 'Driving modes'], ['diag', 'Diagnostics'], ['about', 'About'],
 ];
-const LOOK_KEYS = ['palette', 'brightness', 'nightDim', 'nightLevel', 'blackLevel', 'revFill', 'frameRate', 'scaleLabels', 'modeTag', 'speed2', 'speedCal', 'strip', 'gearWindowX', 'carBadge', 'badgeWindowX', 'badgeWindowY', 'carHold', 'carSign', 'limSymbol', 'carLim', 'clock24', 'tankLitres'];
+const LOOK_KEYS = ['palette', 'brightness', 'nightDim', 'nightLevel', 'blackLevel', 'revFill', 'frameRate', 'scaleLabels', 'modeTag', 'speed2', 'speedCal', 'strip', 'gearWindowX', 'carBadge', 'badgeWindowX', 'badgeWindowY', 'carHold', 'carSign', 'limSymbol', 'accView', 'carLim', 'clock24', 'tankLitres'];
 const RPM_KEYS = ['engineProfile', 'rpmMax', 'redline', 'warnBand', 'coldEngine', 'coldLimit', 'coldWarmC'];
 const SHIFT_KEYS = ['shiftLights', 'shiftStart', 'shiftPoint', 'shiftFlash', 'gearFlash', 'shiftStyle', 'shiftLead'];
 const BC_KEYS = ['bcMode', 'bcPeekSec', 'bcPage_setup', 'bcPage_trip', 'bcPage_range', 'bcPage_dist', 'bcPage_temps', 'leftBlock', 'leftTop', 'leftBottom', 'rightTop', 'rightBottom'];
@@ -237,9 +237,11 @@ class Page {
         const off = this.eng && this.eng.probeOff ? ['! ' + this.eng.probeOff] : [];
         // what M Track's own sign and LIM ASSIST say now and why, and which of the sources this car has at all
         const about = () => {
-            const s = live.limit(live.now()), l = live.limiter(live.now());
+            const s = live.limit(live.now()), l = live.limiter(live.now()), a = live.cruise(live.now());
             return ['# M Track\'s sign: ' + (s.limit ? s.limit + ' km/h, ' + s.why + (s.warn ? ', with BMW\'s speed warning' : '') : 'BMW\'s own instead - ' + s.why),
-                '# M Track\'s LIM ASSIST: ' + (l.known ? (l.assist ? 'LIM ASSIST ' : 'LIM ') + ['off', 'standby (white)', 'active (green)'][l.state] + (l.state ? l.set ? ', set to ' + l.set : ', no set speed' : '') + ', from ' : 'not shown - ') + l.why].concat(live.providers(CH));
+                '# M Track\'s LIM ASSIST: ' + (l.known ? (l.assist ? 'LIM ASSIST ' : 'LIM ') + ['off', 'standby (white)', 'active (green)'][l.state] + (l.state ? l.set ? ', set to ' + l.set : ', no set speed' : '') + ', from ' : 'not shown - ') + l.why,
+                '# M Track\'s cruise control: ' + (a.known ? ['off', 'on, not holding (white)', 'active (green)'][a.state] + (a.state ? (a.car ? ', a car ahead' : ', no car ahead') + (a.bars ? ', distance ' + a.bars : ', distance not known') : '')
+                    + ', from ' : 'not shown - ') + a.why, live.accLast && !a.state ? '# ... while it was on last: ' + live.accLast : ''].filter(Boolean).concat(live.providers(CH));
         };
         if (o.mode === 'live') {
             const n = live.targets.length;
@@ -253,7 +255,8 @@ class Page {
             // read again while its first page is open; the later pages stay as they were then, to be photographed one by one
             if (!o.lines || (o.page === 0 && Date.now() - o.at >= 1000)) {
                 o.at = Date.now();
-                o.lines = off.concat([about()[1], live.limiter(live.now()).known ? '# If M Track\'s symbol differs from BMW\'s own, photograph every page of this list while parked.'
+                const all = about().filter((l) => /^# (M Track's (LIM|cruise)|\.\.\. while)/.test(l));
+                o.lines = off.concat(all, [live.limiter(live.now()).known ? '# If M Track\'s symbol differs from BMW\'s own, photograph every page of this list while parked.'
                     : '# Switch the limiter on, set a speed and switch it off again: what changes is kept below. Then, parked, photograph every page of this list.'], live.limiterLines(CH), o.names);
             }
             title = 'Car signals, what may say the limiter\'s state';

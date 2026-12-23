@@ -33,7 +33,7 @@ const reset = [{ action: 'fault', value: 'stock', on: false }, { action: 'fault'
     app({ do: 'set', key: 'bcMode', value: 'mtrack' }), app({ do: 'set', key: 'enabled', value: true }), app({ do: 'set', key: 'shiftFlash', value: true }),
     { action: 'tyreLow', value: false }, app({ do: 'set', key: 'leftBlock', value: 'tyres' }),
     { action: 'noSign', value: false }, { action: 'program', value: '' }, { action: 'lane', value: false }, app({ do: 'set', key: 'modeComfortPlus', value: 'comfort' }), app({ do: 'set', key: 'carLim', value: false }), { action: 'door', value: '' },
-    app({ do: 'set', key: 'doorView', value: 'window' }), { action: 'limit', value: 90 }, { action: 'lim', value: 1 }];
+    app({ do: 'set', key: 'doorView', value: 'window' }), { action: 'limit', value: 90 }, { action: 'lim', value: 1 }, { action: 'acc', value: 0 }];
 
 // Return to the drive overview even if the previous scenario advanced the BC page.
 const otherPages = ['trip', 'range', 'dist', 'temps'];
@@ -62,6 +62,11 @@ const SCENARIOS = [
     ['lim-assist', [{ action: 'lim', value: 2 }, { action: 'at', value: 26.3 }, wait(2400)], { showing: true, lim: 2, limSet: 80 }, '25-lim-assist.png', 'LIM ASSIST limiting the speed: M Track\'s own symbol left of the tyre pressures, green (white while it stands by, as in the other pictures)'],
     ['lim-no-speed', [{ action: 'lim', value: 1, set: 0 }, wait(1500)], { showing: true, lim: 1, limSet: 0 }, null, 'The limiter without a set speed: the symbol alone'],
     ['lim-off', [{ action: 'lim', value: 0 }, wait(1500)], { showing: true, lim: 0 }, null, 'The limiter off: no symbol'],
+    ['acc-car', [{ action: 'acc', value: 2, bars: 1, set: 90 }, { action: 'at', value: 26.3 }, wait(2400)], { showing: true, acc: 2, accCar: true, lim: 0 }, '38-cruise-control.png', 'The active cruise control on, in the tyre pressures\' place: the car ahead, the distance under it (step 1), its symbol with the set speed where LIM ASSIST stands'],
+    ['acc-free', [{ action: 'acc', value: 2, bars: 3, set: 120, car: false }, { action: 'at', value: 26.3 }, wait(2400)], { showing: true, acc: 2, accCar: false }, '39-cruise-control-free.png', 'The same with no car ahead: the distance set (step 3) alone'],
+    ['acc-standby', [{ action: 'acc', value: 1, bars: 4, set: 90 }, wait(1500)], { showing: true, acc: 1, accCar: true }, null, 'The cruise control standing by: white'],
+    ['acc-off', [{ action: 'acc', value: 2 }, wait(1200), { action: 'acc', value: 0 }, wait(1200)], { showing: true, acc: 0, lim: 1 }, null, 'The cruise control switched off: the tyre pressures are back'],
+    ['acc-warning', [{ action: 'acc', value: 2 }, wait(1200), { action: 'acc', value: 3 }, wait(1200)], { showing: false, reason: 'ahead' }, '40-cruise-control-warning.png', 'BMW warns about the car ahead: its own display at once'],
     ['lim-assist-bmw', [{ action: 'lim', value: null }, app({ do: 'set', key: 'carLim', value: true }), { action: 'at', value: 26.3 }, wait(2400)], { showing: true, lim: null }, '32-lim-assist-bmw.png', 'A car that does not say the limiter\'s state, with the setting "BMW\'s own LIM ASSIST" on: its window in the tyre block (BMW\'s dial face shows grey around the symbol), the block\'s car and cross gone'],
     ['door-open', [{ action: 'scenario', value: 'parked' }, wait(1200), { action: 'door', value: true }, wait(2000)], { showing: true }, '26-door-open.png', 'Parked, the driver\'s door just opened: BMW\'s own picture of the car (here a stand-in) through M Track\'s middle, BMW\'s own bar "Door open." under it (a stand-in too), the speed small above'],
     ['door-open-long', [{ action: 'scenario', value: 'parked' }, wait(1200), { action: 'door', value: 'FL RL RR' }, wait(6500), { action: 'door', value: 'FL RL RR', gone: 'belts' }, wait(3500)], { showing: true }, '29-door-open-long.png', 'Three doors open for a while: BMW has taken its picture of the car away (its map is there again, under the panel) and shows its seat-belt overview as the bar; M Track\'s gear and speed are back in the middle, and BMW\'s own bar stays under them, its bright line whole'],
@@ -94,10 +99,12 @@ const SCENARIOS = [
     ['kill-file', [{ action: 'kill', on: true }, wait(2500)], { showing: false, reason: 'kill' }, null, 'DISABLE file in the data folder: connection closed, every layer dropped'],
     ['switched-off', [app({ do: 'set', key: 'enabled', value: false }), wait(1500)], { showing: false, reason: 'off' }, null, 'M Track switched off: BMW cluster at once'],
     ['restore', [app({ do: 'restore' }), wait(1200)], { showing: false, reason: 'restore' }, null, '"BMW display now" on the centre screen'],
-    ['night', [{ action: 'night', value: true }, { action: 'at', value: 26.3 }, wait(2200)], { showing: true }, '14-night.png', 'Night (the car\'s light sensor): dimmed to 55 %'],
+    ['night-short', [{ action: 'night', value: true }, wait(900), { action: 'night', value: false }, wait(600)], { showing: true, bright: 1 }, null, 'Under a bridge: the car says night for 0.9 s, the brightness stays'],
+    ['night', [{ action: 'night', value: true }, { action: 'at', value: 26.3 }, wait(3200)], { showing: true }, '14-night.png', 'Night (the car\'s light sensor): dimmed to 55 %'],
     ['petrol', [{ action: 'engine', value: 'petrol' }, { action: 'manual', value: { rpm: 5600, speed: 96, gear: 3, stage: 'D', oil: 98, coolant: 90, fuelL: 30, range: 380 } }, { action: 'scenario', value: 'manual' }, wait(2500)], { showing: true }, '15-petrol-profile.png', 'Petrol profile (engine type from the car): the M scale 0 2 4 6 8, redline 6,500'],
     ['demo', [{ action: 'scenario', value: 'parked' }, wait(1500), app({ do: 'demo' }), { action: 'mode', value: 4 }, wait(9000)], { showing: true }, '16-demo.png', 'Parked demo (simulated diesel telemetry, marked DEMO), shown even in COMFORT; with M Track\'s own speed-limit sign where the M cluster has it, on the left wing\'s bottom edge (BMW\'s window closed)'],
     ['test-pattern', [{ action: 'scenario', value: 'parked' }, wait(1500), app({ do: 'test' }), wait(2500)], { showing: true }, '17-test-pattern.png', 'Parked test pattern: grid, hood line (X3 measurement), BMW strip, gear window, seat-belt light'],
+    ['short-standstill', [{ action: 'at', value: 26.3 }, wait(1200), app({ do: 'stall', ms: 900 }), wait(1800)], { showing: true, aliveLow: 1 }, null, 'The head unit busy, the app 0.9 s late with its next frame: the theme stays as it is, no flicker'],
     ['watchdog-fade', [{ action: 'scenario', value: 'parked' }, wait(2500), app({ do: 'watchdog' }), wait(3700)], { showing: true }, '18-watchdog-fade.png', 'Diagnostics > Watchdog test, parked: re-arming paused, so a KOMBI that plays renderer animations fades the theme out (the app still decides to show)'],
     ['check-control', [{ action: 'cc' }, wait(1200)], { showing: false, reason: 'cc' }, '11-check-control.png', 'A new Check Control message: M Track hides at once, the KOMBI\'s pop-up (drawn under the panel) shows'],
     ['check-control-after', [{ action: 'cc' }, wait(17800)], { showing: true }, '27-check-control-after.png', 'After giving way for 15 s: M Track is back with the message\'s own name under the line and the amber triangle (the triangle stays while the message is active)'],
@@ -137,8 +144,14 @@ async function main() {
         const scene = await page.evaluate(() => window.__emu.scene && window.__emu.scene.panel);
         const bmw = await page.evaluate(() => { const s = window.__emu.scene; return s ? { list: !!s.faults.list, pushed: !!s.listPushed } : {}; });
         const exp = sc[2];
-        let ok = !!app && app.showing === exp.showing && (!exp.reason || app.reason === exp.reason) && (exp.limit === undefined || app.limit === exp.limit) && (exp.lim === undefined || app.lim === exp.lim) && (exp.limSet === undefined || app.limSet === exp.limSet) && (exp.program === undefined || app.program === exp.program) && (exp.list === undefined || (bmw.list === exp.list && !bmw.pushed));
-        if (!ok) fails.push(sc[0] + ': expected ' + JSON.stringify(exp) + ', app says ' + JSON.stringify(app && { showing: app.showing, reason: app.reason, text: app.text, limit: app.limit, lim: app.lim, limSet: app.limSet, program: app.program }));
+        // the background's brightness as the cluster has it, and the lowest the watchdog's value was
+        const drawn = await page.evaluate(() => {
+            const s = window.__emu.scene, l = s && [].concat.apply([], s.clients.map((c) => c.layers)).filter((x) => x.links && x.links.u_alive)[0];
+            const n = (v) => Number(Array.isArray(v) ? v[0] : v && v.v !== undefined ? [].concat(v.v)[0] : v);
+            return { bright: l ? n(l.uniforms.u_bright) : null, aliveLow: window.__emu.car ? window.__emu.car.aliveLow : null };
+        });
+        let ok = !!app && app.showing === exp.showing && (!exp.reason || app.reason === exp.reason) && (exp.aliveLow === undefined || drawn.aliveLow === exp.aliveLow) && (exp.bright === undefined || drawn.bright === exp.bright) && (exp.limit === undefined || app.limit === exp.limit) && (exp.lim === undefined || app.lim === exp.lim) && (exp.limSet === undefined || app.limSet === exp.limSet) && (exp.program === undefined || app.program === exp.program) && (exp.acc === undefined || app.acc === exp.acc) && (exp.accCar === undefined || app.accCar === exp.accCar) && (exp.list === undefined || (bmw.list === exp.list && !bmw.pushed));
+        if (!ok) fails.push(sc[0] + ': expected ' + JSON.stringify(exp) + ', app says ' + JSON.stringify(app && { showing: app.showing, reason: app.reason, text: app.text, limit: app.limit, lim: app.lim, limSet: app.limSet, acc: app.acc, accCar: app.accCar, program: app.program }) + ', drawn ' + JSON.stringify(drawn));
         if (sc[3]) await page.screenshot({ path: path.join(OUT, sc[3]) });
         report.push({ name: sc[0], ok, file: sc[3], note: sc[4], app: app ? app.text : '-', reason: app ? app.reason : '-', panel: scene ? scene.state : '-' });
         console.log((ok ? 'ok   ' : 'FAIL ') + sc[0] + ' - ' + (app ? app.text : 'no status') + ' (panel ' + (scene ? scene.state : '-') + ')');

@@ -24,6 +24,14 @@
  *   the first signal's neighbour, TrafficSignDisplayControl.displayDriverAssistanceLongitudinal: dispSLD.dispSLDStatus off,
  *     standby or active, and StatusSLA not off for ASSIST. The G21 has no such signal: its names say what each means
  *
+ * The active cruise control comes from the same display data: activeCruiseControl { symbolACC: the car ahead, barsColorACC: the
+ * distance's colour, accBarsHUD } with ldmSym and the set speed. Its values' names are from the G21's own interface list; only
+ * those with it off were seen (docs/RESEARCH.md).
+ *
+ *   const c = new Cruise(); c.feed(value, now); c.gone();
+ *   c.read(now, up, moving) -> { known, state: 0 off | 1 on, not holding the speed | 2 active, car, bars: 1..4 or 0, sym: 0 | 1 | 2,
+ *                      assist, set, critical, why }
+ *
  *   const l = new Limiter(); l.feed(value, now); l.gone();
  *   l.read(now, up, moving) -> { known, state: 0 off | 1 standby | 2 active, assist, warn, set, why }; set: the speed it is set
  *                      to, in the car's own unit, 0 when there is none to show
@@ -173,6 +181,55 @@ class Limiter {
     }
 }
 
+/** The names of the cruise control's values, each at its number (the G21's interface list). */
+const ACC_CAR = ['LDM_CAR_OFF', 'LDM_CAR_NORMAL', 'LDM_CAR_CRITICAL', 'LDM_CAR_ANIMATION', 'LDM_CAR_FLASH_OFF'];
+const LDM_COLOR = ['LDM_OFF', 'LDM_ACTIVE', 'LDM_PASSOVER', 'LDM_STANDBY', 'LDM_CRITICAL'];
+const named = (v, list) => (num(v) ? list[v] || '' : list.indexOf(v) >= 0 ? v : '');
+const noCruise = (known, why) => ({ known, state: 0, car: false, bars: 0, sym: 0, assist: false, set: 0, critical: false, why });
+/**
+ * The active cruise control as the display data has it. On: its distance has a colour, or the symbol beside the speed is named
+ * as its own (ACC) and has one. Active (green) only by LDM_ACTIVE; on standby, overridden by the accelerator or critical it does
+ * not hold the speed: white, as the limiter's. The car ahead: only by the names that say one. accBarsHUD is taken for the steps
+ * of the distance (1 to 4); any other number shows none. `sym`: the symbol's own colour (0: the limiter's is there instead).
+ * `critical`: BMW warns about the car ahead, whether or not the cruise control is on.
+ */
+function cruise(v) {
+    const a = v && typeof v.activeCruiseControl === 'object' ? v.activeCruiseControl : null;
+    if (!a) return noCruise(false, 'a value of another form');
+    const s = v.ldmSym, car = named(a.symbolACC, ACC_CAR), color = named(a.barsColorACC, LDM_COLOR), c = named(v.ldmSymColor, LDM_COLOR);
+    const why = 'symbolACC ' + a.symbolACC + ', barsColorACC ' + a.barsColorACC + ', accBarsHUD ' + a.accBarsHUD + ', ldmSym ' + s
+        + ', ldmSymColor ' + v.ldmSymColor + ', cruiseCtrlSpeedHUD ' + v.cruiseCtrlSpeedHUD;
+    const critical = car === 'LDM_CAR_CRITICAL' || color === 'LDM_CRITICAL';
+    if (!color) return Object.assign(noCruise(false, why), { critical });
+    const named_ = typeof s === 'string' && /(^|_)ACC(_|$)/.test(s) && c !== '' && c !== 'LDM_OFF';
+    if (color === 'LDM_OFF' && !named_) return Object.assign(noCruise(true, why), { critical });
+    const state = (color === 'LDM_OFF' ? c : color) === 'LDM_ACTIVE' ? 2 : 1;
+    const limiters = typeof s === 'string' && /_(SLD|LIM)(_|$)/.test(s) && c !== 'LDM_OFF';
+    return { known: true, state, critical, why,
+        car: car === 'LDM_CAR_NORMAL' || car === 'LDM_CAR_CRITICAL' || car === 'LDM_CAR_ANIMATION',
+        bars: num(a.accBarsHUD) && a.accBarsHUD >= 1 && a.accBarsHUD <= 4 && a.accBarsHUD === Math.round(a.accBarsHUD) ? a.accBarsHUD : 0,
+        sym: limiters ? 0 : c === '' || c === 'LDM_OFF' ? state : c === 'LDM_ACTIVE' ? 2 : 1,
+        assist: typeof s === 'string' && /(^|_)(ASSIST|SLA|ISA)(_|$)/.test(s), set: settable(v.cruiseCtrlSpeedHUD) };
+}
+/** Its last state, for as long as the display data comes: over 5 s after it stops while the car moves (as the limiter's). */
+class Cruise {
+    constructor() { this.gone(); }
+    gone() { this.at = null; this.v = null; }
+    /** A value came -> whether it has the cruise control in it. */
+    feed(value, now) {
+        const d = holder(value, 'activeCruiseControl');
+        if (!d) return false;
+        this.at = now; this.v = cruise(d);
+        return true;
+    }
+    read(now, up, moving) {
+        if (up !== true) return noCruise(false, 'no source for it on this car so far');
+        if (this.at === null) return noCruise(false, 'the car has sent no state yet');
+        const age = now - this.at;
+        return age < 0 || (moving === true && age > CYCLE.movingMs) ? noCruise(false, 'the last state is too old') : this.v;
+    }
+}
+
 class Sign {
     constructor(o) {
         this.scale = o && (o.scale === 'kmh' || o.scale === 'class') ? o.scale : null;
@@ -235,4 +292,4 @@ class Sign {
 /** While BMW asks for its speed warning its sign flashes: whether M Track's is in the dark part of that now. */
 function flashOff(warn, now) { return warn === 2 ? now % 500 >= 300 : warn === 1 ? now % 1000 >= 700 : false; }
 
-module.exports = { Sign, Limiter, display, recognition, limiter, scaleOf, flashOff, bare };
+module.exports = { Sign, Limiter, Cruise, display, recognition, limiter, cruise, scaleOf, flashOff, bare };

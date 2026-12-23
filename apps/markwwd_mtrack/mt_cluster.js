@@ -19,13 +19,15 @@
  *   out.stop()                  close: the service drops every layer and asset at once
  *   out.state()                 { link, target, holder, quarantine, layerError, errors, features, budget, layers }
  *
- * Events: 'change' whenever the state above changes, 'slots' when the service has answered.
+ * Events: 'change' whenever the state above changes, 'slots' when the service has answered, 'note' (text) for what may be
+ * seen as a flicker: the panel or the connection lost, a smaller budget (Diagnostics > Car signals > Display lists them).
  */
 const EventEmitter = require('events');
 const C = require('./mt_config');
 const F = require('./mt_fonts');
 const SH = require('./mt_shaders');
 const S = require('./mt_sheets');
+const carArt = require('./mt_art_car');
 const V = require('./mt_view');
 const G = require('./mt_geom');
 const Slots = require('./mt_slots');
@@ -90,8 +92,9 @@ class ClusterOut extends EventEmitter {
         this.connectAt = 0;
         this.sheetKey = '';      // the scale the bracket sheets hold (a new connection's sheets are empty)
         this.gaugeWord = null;      // the word on the fuel dial's sheet once the dials are sent
-        this.textAnims = {};
-        this.textArmAt = 0;
+        this.textAnims = {};     // text layer -> its fade while the watchdog is armed, and when that was last armed
+        this.textArmAt = {};
+        this.lostAt = null;      // since when the panel is lost while M Track means to show
         this.slots = null;       // { at, table }: what the cluster showed when last asked
     }
 
@@ -115,7 +118,8 @@ class ClusterOut extends EventEmitter {
             this.emit('change');
         });
         cr.on('disconnected', () => {
-            this.link = 'connecting'; this.target = 'idle'; this.connectAt = this.now();
+            if (this.link === 'ready') this.emit('note', 'the connection to cluster-render was lost');
+            this.link = 'connecting'; this.target = 'idle'; this.connectAt = this.now(); this.lostAt = null;
             // the client makes every layer again: their errors and refusals are judged afresh
             this.effectErrors = {}; this.refusal = ''; this._layerError();
             this.log.warn('cluster-render connection lost: reconnecting');
@@ -139,6 +143,9 @@ class ClusterOut extends EventEmitter {
         });
         cr.on('target', (name, state, holder, reason) => {
             if (name !== C.PANEL.target) return;
+            // the panel lost and back while M Track means to show: what a flicker of the whole theme would be
+            if (this.shown && this.target === 'shown' && state !== 'shown') { this.lostAt = this.now(); this.emit('note', 'the panel is no longer shown: ' + state + (reason ? ' (' + reason + ')' : '')); }
+            else if (state === 'shown' && this.lostAt !== null) { this.emit('note', 'the panel is shown again after ' + Math.round((this.now() - this.lostAt) / 10) / 100 + ' s'); this.lostAt = null; }
             this.target = state; this.holder = holder || ''; this.targetReason = reason || '';
             this.emit('change');
         });
@@ -147,7 +154,10 @@ class ClusterOut extends EventEmitter {
             const table = Slots.parse(text);
             if (table) { this.slots = { at: this.now(), table }; this.emit('slots'); }
         });
-        cr.on('budget', (cap, max, reason) => { this.budget = { cap, max, reason }; });
+        cr.on('budget', (cap, max, reason) => {
+            if (this.budget && this.budget.cap !== cap) this.emit('note', 'cluster-render may send ' + cap + ' of ' + max + ' kB a second' + (reason ? ' (' + reason + ')' : ''));
+            this.budget = { cap, max, reason };
+        });
         cr.on('refused', (op, ref, reason) => {
             const name = this.names[ref] || '';
             this._err(op + (name ? ' ' + name : ''), reason);
@@ -205,8 +215,11 @@ class ClusterOut extends EventEmitter {
         cr.pixels(art, null, panel.data);
         // sheets (filled by sheets())
         V.EFFECTS.forEach((e) => {
-            if (e.sheet) add('sheet:' + e.sheet, cr.asset({ target, format: 'r8', w: e.rect.w, h: e.rect.h * (e.shader === 'gauge' ? 2 : 1), sampling: 'bilinear' }));
+            if (e.sheet) add('sheet:' + e.sheet, cr.asset({ target, format: 'r8', w: e.rect.w, h: e.rect.h * (e.shader === 'gauge' ? 2 : e.rows || 1), sampling: 'bilinear' }));
         });
+        // the car ahead: a picture in colour (RGBA, straight alpha as the shaders give theirs)
+        const car = add('art:car', cr.asset({ target, format: 'rgba8', w: carArt.w, h: carArt.h, sampling: 'bilinear' }));
+        cr.pixels(car, null, carArt.pixels());
         // the watchdog: one shared value every layer's u_alive follows; its own value 1
         this.alive = add('value:alive', cr.value({ target, type: 'float', v: 1 }));
         const shaders = {}, source = (e) => { const k = e.shader + (e.part || ''); return shaders[k] || (shaders[k] = SH[e.shader](e.part)); };
@@ -218,6 +231,7 @@ class ClusterOut extends EventEmitter {
             cr.uniform(ref, 'u_alive', [1]);
             cr.uniform(ref, 'u_bright', [1]);
             if (e.sheet) cr.bind(ref, 'u_sheet', this.refs['sheet:' + e.sheet]);
+            if (e.art) cr.bind(ref, 'u_sheet', this.refs['art:' + e.art]);
             if (e.shader === 'background') cr.bind(ref, 'u_panel', art);
             if (e.of) this.takes[e.name] = declared(source(e));
             if (e.atlas) cr.bind(ref, 'u_atlas', fn.asset);
@@ -293,7 +307,7 @@ class ClusterOut extends EventEmitter {
     apply(view) {
         if (!this.cr) return 0;
         const U = view.uniforms;
-        let n = this.move(U);
+        let n = this.move(U), texts = false;
         // the test pattern's boxes follow the windows
         this.bg = U.bg;
         if (this.refs.test && U.bg) n += this._testWindows(U.bg);
@@ -304,7 +318,7 @@ class ClusterOut extends EventEmitter {
             if (!want || !ref) return;
             const sent = this.sent[spec.name] || (this.sent[spec.name] = {});
             const text = F.covers(F[spec.face], want.text) ? want.text : String(want.text).replace(/[^\x20-\x7e\u00b0\u00b7\u00d7]/g, '?');
-            if (sent.text !== text) { this.cr.setText(ref, text); sent.text = text; n++; }
+            if (sent.text !== text) { if (!sent.text !== !text) texts = true; this.cr.setText(ref, text); sent.text = text; n++; }
             if (!sameNums(sent.color, want.color)) {
                 this.cr.textStyle(ref, { color: want.color.map((c) => Math.round(c * 1000) / 1000) });
                 sent.color = want.color.slice(); n++;
@@ -331,11 +345,13 @@ class ClusterOut extends EventEmitter {
         const en = Object.assign({}, this.enabled);
         en.shift = view.show.shift !== false;
         en.lim = view.show.lim === true;
+        en.acc = view.show.acc === true;
         en.centre = view.show.centre !== false;          // BMW's door picture has the middle
         V.STRIP_TEXTS.forEach((k) => { en[k] = view.show.strip !== false; });
         let changed = false;
         Object.keys(en).forEach((k) => { if (this.enabled[k] !== en[k]) { this.enabled[k] = en[k]; changed = true; } });
         if (changed) this._visibility();
+        if (changed || texts) this._armChanged();
         return n;
     }
 
@@ -375,6 +391,8 @@ class ClusterOut extends EventEmitter {
      * that holds 1 for watchdogHoldMs and then fades to 0. If the app hangs, a KOMBI that plays renderer
      * animations fades the theme out and BMW's cluster shows. A KOMBI that plays none keeps the own value 1
      * (seen on a G01): then only the connection closing (crash, exit) removes the theme, at once.
+     * Text layers cannot follow the shared value: the colour of each one that shows something gets a fade of its own,
+     * re-armed every textArmMs, a few at a time (the KOMBI makes every one of them anew).
      */
     watchdog(arm) {
         if (!this.cr || !this.alive || !this.features.values) return;
@@ -382,24 +400,38 @@ class ClusterOut extends EventEmitter {
         if (arm) {
             this.aliveAnim = this.cr.animate(this.alive, { property: 'value', anim: this.aliveAnim || undefined,
                 keys: '0:1 ' + T.watchdogHoldMs + ':1 ' + (T.watchdogHoldMs + T.watchdogFadeMs) + ':0' });
-            // text layers cannot follow the shared value: each one's colour gets a fade of its own, re-armed every second
-            if (this.now() - (this.textArmAt || 0) >= T.textArmMs) {
-                this.textArmAt = this.now();
-                V.TEXTS.forEach((t) => this._armText(t.name));
-            }
+            const now = this.now();
+            let i = 0;
+            V.TEXTS.forEach((t) => {
+                const at = this.textArmAt[t.name];
+                if (!this._textUp(t.name) || (at !== undefined && now >= at && now - at < T.textArmMs)) return;
+                this._armText(t.name);
+                // the first time: the next ones spread out, sooner than need be
+                if (at === undefined && this.textAnims[t.name]) this.textArmAt[t.name] = now - (i++ % 5) * T.textArmMs / 5;
+            });
         } else {
             if (this.aliveAnim) { this.cr.stop(this.alive, this.aliveAnim); this.aliveAnim = 0; }
             Object.keys(this.textAnims).forEach((name) => { if (this.textAnims[name]) this.cr.stop(this.refs[name], this.textAnims[name]); });
             this.textAnims = {};
-            this.textArmAt = 0;
+            this.textArmAt = {};
         }
+    }
+    /** Whether a text layer shows anything. */
+    _textUp(name) { return this.enabled[name] !== false && !!(this.sent[name] && this.sent[name].text); }
+    /** Texts that came or went while the watchdog is armed: a fade for each new one, none left on one that is empty or hidden. */
+    _armChanged() {
+        if (!this.aliveAnim) return;
+        V.TEXTS.forEach((t) => {
+            const up = this._textUp(t.name), a = this.textAnims[t.name];
+            if (up && !a) this._armText(t.name);
+            else if (!up && a) { this.cr.stop(this.refs[t.name], a); delete this.textAnims[t.name]; delete this.textArmAt[t.name]; }
+        });
     }
     /**
      * One text layer's fade: its colour held for textHoldMs, then to transparent (the KOMBI plays it, if it plays
      * any). The keys go into the text shader's u_color as they are, and that colour is premultiplied (the service
      * premultiplies only a text message's colour): so the keys are premultiplied, and transparent is 0,0,0,0 (a
-     * colour with alpha 0 alone would be drawn added on top, at full strength). Every text layer is armed, empty
-     * or hidden ones too, so a string that appears or a layer shown again is never left on an ended fade.
+     * colour with alpha 0 alone would be drawn added on top, at full strength).
      */
     _armText(name) {
         const ref = this.refs[name], sent = this.sent[name];
@@ -407,6 +439,7 @@ class ClusterOut extends EventEmitter {
         const T = C.TIMING, a = sent.color[3];
         const on = [sent.color[0] * a, sent.color[1] * a, sent.color[2] * a, a].map((x) => Math.round(x * 1000) / 1000).join(',');
         const off = '0,0,0,0';
+        this.textArmAt[name] = this.now();
         this.textAnims[name] = this.cr.animate(ref, { property: 'uniform', name: 'u_color', anim: this.textAnims[name] || undefined,
             keys: '0:' + on + ' ' + T.textHoldMs + ':' + on + ' ' + (T.textHoldMs + T.watchdogFadeMs) + ':' + off });
     }

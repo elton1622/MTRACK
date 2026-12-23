@@ -1,5 +1,23 @@
 # Changelog
 
+## M Track 0.5.5 (2026-12-23)
+
+- **The active cruise control shows in the tyre pressures' place while it is on**: the car ahead, the distance under it with a bar
+  for each step you have set, and BMW's symbol with the set speed in LIM ASSIST's place. Green while it holds the speed, white while
+  it does not. Switched off, the tyre pressures are back. M Track draws all of it: BMW's own picture lies under the left
+  rev bracket, so no window can show it. *Appearance → Cruise control in the tyres' place while it is on* turns it off.
+- **BMW warns about the car ahead: BMW's own display at once**, whatever that setting says.
+- **No more flicker when the head unit is busy.** If the app came a third of a second late with a frame, the cluster began to
+  fade M Track out, as it should when an app hangs, and had it back a moment later. It now waits 1.2 s. That this is the flicker seen on the
+  G21 while driving is likely, not proven.
+- **Far less work for the cluster beside the picture**: M Track renewed that fade for each of its 49 texts every second, all at once. Now only for
+  those that show something, a few at a time.
+- **Readouts keep their value for half a second** when the car marks it invalid for a moment (a gear between two gears, the driving
+  mode), and day or night must last two seconds before M Track dims or brightens (a bridge). Without a speed or engine speed BMW's display
+  comes at once, as before.
+- ***Diagnostics → Car signals → Display* says what a flicker was**: when M Track stood still and for how long, when and why it hid, and
+  when the display or the connection was lost.
+
 ## M Track 0.5.4 (2026-12-23)
 
 - **BMW's green lane symbol shows at the top left.** M Track covered it. It is BMW's own symbol, through a window at its place

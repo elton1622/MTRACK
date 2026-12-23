@@ -172,7 +172,7 @@ module.exports = {
         out.setShown(false);
         assert.ok(c.sent.some((x) => x[0] === 'stop'), 'stopped when hidden: the value is its own 1 again');
     },
-    'the watchdog fades text layers too: armed with their colours, re-armed once a second, stopped when hidden'() {
+    'the watchdog fades text layers too: those that show something, with their colours, a few at a time, stopped when hidden'() {
         let t = 5000;
         const out = new ClusterOut({ log: quiet, now: () => t, Client: MockClient });
         out.start();
@@ -185,19 +185,54 @@ module.exports = {
         c.sent = [];
         out.watchdog(true);
         const textAnims = c.sent.filter((x) => x[0] === 'animate' && x[2].property === 'uniform' && x[2].name === 'u_color');
-        assert.strictEqual(textAnims.length, V.TEXTS.length, 'every text layer, empty or hidden ones too');
+        const up = V.TEXTS.filter((x) => out.sent[x.name].text), T = require(A + 'mt_config').TIMING;
+        assert.ok(up.length > 15 && up.length < V.TEXTS.length && textAnims.length === up.length, 'the ' + up.length + ' texts there are, none for an empty one');
         // the text shader's u_color is premultiplied: the keys are, and the end is all zeros (alpha 0 alone would add)
-        textAnims.forEach((a) => assert.ok(/^0:([\d.]+,[\d.]+,[\d.]+,[\d.]+) 2500:\1 2540:0,0,0,0$/.test(a[2].keys), a[2].keys));
+        textAnims.forEach((a) => assert.ok(/^0:([\d.]+,[\d.]+,[\d.]+,[\d.]+) 3000:\1 3300:0,0,0,0$/.test(a[2].keys), a[2].keys));
         const dim = textAnims.map((a) => a[2].keys.split(' ')[0].slice(2).split(',').map(Number)).filter((c) => c[3] < 1);
         dim.forEach((c) => assert.ok(c[0] <= c[3] + 1e-9 && c[1] <= c[3] + 1e-9 && c[2] <= c[3] + 1e-9, 'premultiplied ' + c));
         c.sent = [];
-        t += 150; out.watchdog(true);
-        assert.strictEqual(c.sent.filter((x) => x[0] === 'animate').length, 1, 'within the second: only the shared value');
-        t += 1000; c.sent = []; out.watchdog(true);
-        assert.ok(c.sent.filter((x) => x[0] === 'animate').length > 15, 'a second later: the texts again');
+        // from then on spread out: never all of them at once, each one again long before its fade would begin
+        const at = {}, most = []; let all = 0;
+        textAnims.forEach((a) => { at[a[1]] = t; });
+        for (let k = 0; k < 45; k++) {
+            t += T.watchdogArmMs; c.sent = []; out.watchdog(true);
+            const a = c.sent.filter((x) => x[0] === 'animate' && x[2].property === 'uniform');
+            most.push(a.length); all += a.length;
+            a.forEach((x) => { assert.ok(t - at[x[1]] <= T.textArmMs + T.watchdogArmMs, 'again after ' + (t - at[x[1]])); at[x[1]] = t; });
+            Object.keys(at).forEach((k2) => assert.ok(t - at[k2] < T.textHoldMs / 2 + T.watchdogArmMs));
+        }
+        assert.ok(Math.max.apply(null, most) <= Math.ceil(up.length / 5) + 1, 'at most ' + Math.max.apply(null, most) + ' in one go');
+        assert.ok(all / (45 * T.watchdogArmMs / 1000) < 25, Math.round(all / 9) + ' a second');
+        // a text that goes: its fade goes with it; one that comes gets its own
+        const name = up.filter((x) => /^p(FL|FR)$/.test(x.name))[0].name, ref = out.refs[name];
+        const V2 = (acc) => V.build({ t: { speed: 50, rpm: 2000, oil: 90, coolant: 90, stage: 'D', gear: 3, mode: 'sport', clock: { h: 7, m: 5 } }, sc, cold: null, rpm: 2000,
+            shift: { lit: 0, flash: false, on: true }, mode: 'sport', bc: { page: 'trip', index: 0, count: 4 }, demo: false, night: false, get, acc });
+        c.sent = []; out.apply(V2({ state: 2, car: true, bars: 1, sym: 2, assist: true, set: 90 }));
+        assert.ok(c.sent.some((x) => x[0] === 'stop' && x[1] === ref) && c.sent.some((x) => x[0] === 'animate' && x[1] === out.refs.limSet));
+        c.sent = []; out.apply(V2(null));
+        assert.ok(c.sent.some((x) => x[0] === 'animate' && x[1] === ref) && c.sent.some((x) => x[0] === 'stop' && x[1] === out.refs.limSet));
         c.sent = [];
         out.setShown(false);
         assert.ok(c.sent.filter((x) => x[0] === 'stop').length > 15, 'hidden: every fade stopped');
+    },
+    'what a flicker of the whole theme could be is noted: the panel or the connection lost, a smaller budget'() {
+        let t = 0;
+        const notes = [], out = new ClusterOut({ log: quiet, now: () => t, Client: MockClient });
+        out.on('note', (x) => notes.push(x));
+        out.start();
+        const c = MockClient.last, panel = (s, why) => c.emit('target', 'panel', s, '', why);
+        c.texts = true; c.values = true; c.emit('ready');
+        panel('acquiring'); panel('shown'); panel('lingering'); panel('idle');
+        c.emit('budget', 2000, 2000, '');
+        assert.deepStrictEqual(notes, [], 'nothing while M Track means to be hidden');
+        out.setShown(true); panel('acquiring'); panel('shown');
+        assert.deepStrictEqual(notes, []);
+        panel('acquiring', 'scene removed'); t += 240; panel('acquiring'); panel('shown');
+        c.emit('budget', 500, 2000, 'the display falls behind'); c.emit('budget', 500, 2000, 'the display falls behind');
+        c.emit('disconnected'); c.emit('disconnected');
+        assert.deepStrictEqual(notes, ['the panel is no longer shown: acquiring (scene removed)', 'the panel is shown again after 0.24 s',
+            'cluster-render may send 500 of 2000 kB a second (the display falls behind)', 'the connection to cluster-render was lost']);
     },
     'a string made to fit: its size and spacing go with one text message, the layer lower so the baseline stays'() {
         const out = new ClusterOut({ log: quiet, now: () => 0, Client: MockClient });
@@ -229,7 +264,7 @@ module.exports = {
         out.stop(); out.start();
         const c = MockClient.last;
         out.sheets(sc, {});
-        assert.strictEqual(c.sent.filter((x) => x[0] === 'pixels').length, 2 + 1 + 2 + 2 + 1, 'two font atlases, the panel art, both brackets, both dials and LIM ASSIST');
+        assert.strictEqual(c.sent.filter((x) => x[0] === 'pixels').length, 2 + 1 + 1 + 2 + 2 + 1, 'two font atlases, the panel art, the car ahead, both brackets, both dials and LIM ASSIST');
     },
     'the test pattern: an error of its own does not stop the theme; its boxes follow the windows'() {
         const out = new ClusterOut({ log: quiet, now: () => 0, Client: MockClient });
