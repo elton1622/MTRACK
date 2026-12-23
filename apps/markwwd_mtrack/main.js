@@ -4,7 +4,8 @@
  * instrument cluster's 1920 x 720 panel through cluster-render, with its settings on the centre screen.
  *
  * The platform starts the app with the car (app.json "autostart"): background() starts the engine without any
- * screen. Opening the app's tile runs start(): the centre-screen pages (mt_page.js) over the same engine.
+ * screen. The app's screens run start(): the centre-screen pages (mt_page.js) over the same engine. The platform makes
+ * the screens at the car's start too, so with "Start with the car" off the engine waits until they are first looked at.
  * Plain Node 8 (the car's 8.16.2). An exit here would count as a crash on the car (the platform wipes the
  * app's data after one and uninstalls it after a second), so a failed start logs and stays idle.
  */
@@ -39,11 +40,21 @@ mgu.run({
         return startEngine(bg);
     },
     start(ctx) {
-        const eng = ctx.background || startEngine(ctx);
+        const wait = !ctx.background && ctx.settings.get('autoStart') === false;
+        let eng = ctx.background || (wait ? null : startEngine(ctx));
         try {
             const page = new Page(ctx, eng);
             page.start();
-            if (emuFeed && eng) emuFeed.attach({ engine: eng, settings: ctx.settings, page });
+            const ready = () => { if (emuFeed && eng) emuFeed.attach({ engine: eng, settings: ctx.settings, page }); };
+            ready();
+            const opened = () => {
+                if (eng || !ctx.ui.isVisible('MAIN')) return;
+                ctx.log.info('opened: M Track starts');
+                eng = startEngine(ctx);
+                page.attach(eng);
+                ready();
+            };
+            if (wait) { ctx.ui.onVisible(opened); opened(); }
         } catch (e) {
             ctx.log.error('M Track page failed: ' + (e && e.stack || e));
         }

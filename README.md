@@ -146,7 +146,7 @@ not send and never invents values. It is read-only: no coding, no diagnostics, n
 Home, Theme preview (a live miniature), Appearance, RPM, Shift lights, BC widgets, Driving modes, Diagnostics
 (the decision and its reason, renderer state, every signal, a test pattern and a watchdog test for the car),
 and About. Use touch, or the iDrive knob (with the optional Controller gate; every setting is also in the kit's
-All settings list). Parked only: **Play demo** (a simulated diesel drive, marked DEMO) and the **test pattern**.
+own list, **SETTINGS** at the top). Parked only: **Play demo** (a simulated diesel drive, marked DEMO) and the **test pattern**.
 
 | RPM | BC widgets | Driving modes |
 |---|---|---|
@@ -162,9 +162,9 @@ Update, remove and recovery are covered in [docs/INSTALL.md](docs/INSTALL.md).
 
 ```sh
 npm install && npx playwright install chromium   # Playwright, for screenshots only
-npm test                                         # 177 unit and integration tests (also on Node 8.16.2)
+npm test                                         # 201 unit and integration tests (also on Node 8.16.2)
 npm run emu                                      # cluster http://localhost:8090, centre screen http://localhost:8077
-npm run shots                                    # 68 scenarios with expected decisions, screenshots/
+npm run shots                                    # 68 scenarios: the decision and what is drawn, screenshots/
 npm run build                                    # the Store's build, locally (inspection only: a placeholder SDK)
 ```
 

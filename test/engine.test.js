@@ -28,7 +28,7 @@ class FakeOut extends EventEmitter {
     start() {}
     stop() { this.stopped = true; }
     // the panel: taken from M Track (`taken`: until it has let go), else its own
-    state() { if (!this.shown) this.taken = false; return { link: 'ready', target: this.taken ? 'waiting' : this.shown ? 'shown' : 'idle', layerError: '', quarantine: '' }; }
+    state() { const on = this.shown || this.test; if (!on) this.taken = false; return { link: 'ready', target: this.taken ? 'waiting' : on ? 'shown' : 'idle', layerError: '', quarantine: '' }; }
     // what the cluster shows: `content`, the slot lines; the service answers at once, when the test has made it one that does
     askSlots() {
         this.asked = (this.asked || 0) + 1;
@@ -84,6 +84,29 @@ function rig(over, dataDir) {
 
 const FREE = ['slot 0x202 status 1: 0x1000351 class 512 map 0', 'slot 0x203 status 1: 0x10004f8 class 0 map 0'];
 const LIST = ['slot 0x202 status 2: 0x1000351 class 512 map 1', 'slot 0x203 status 1: 0x10004f8 class 0 map 0'];
+/**
+ * The real subscriptions over a stand-in for the car: set.up[iface] = false takes a provider away (its getters fail then),
+ * set.val[field] is what a getter answers (a function: its promise), set.asked counts the reads of each field.
+ */
+async function carRig(over) {
+    const { Signals } = require(A + 'mt_signals'), r = rig(over), e = r.eng, subs = {}, set = { val: {}, asked: {} };
+    const source = { watch: (iface, inst, h) => {
+        subs[iface] = { available: true, h, error: null, shutdown() {}, proxy: { getValue: (f) => {
+            set.asked[f] = (set.asked[f] || 0) + 1;
+            const v = set.val[f];
+            return typeof v === 'function' ? v() : v === undefined || !subs[iface].available ? Promise.reject(new Error('not available')) : Promise.resolve(v);
+        } } };
+        return Promise.resolve(subs[iface]);
+    } };
+    e.sig = new Signals({ source, log: quiet, guard: e.guard.guard, now: r.now, onSignal: (i, f, v, p) => e._signal(i, f, v, p) });
+    await e.sig.start();
+    const drive = async (ms, kmh, step) => { for (let i = 0; i < ms; i += step || 100) { r.drive(kmh); r.go(step || 100); await 0; await 0; await 0; } await sleep(2); };
+    const text = (name) => e._view(r.now(), e._scale(), e._state(r.now())).texts[name].text;
+    return Object.assign(r, { subs, set, driveAsync: drive, text });
+}
+const TPMS = 'de.bmw.infotainment.vehicle.TPMS';
+const tyres = (field, n) => { const v = {}; ['FL', 'FR', 'RL', 'RR'].forEach((c, i) => { v[field + c + 'H'] = Array.isArray(n) ? n[i] : n; }); return v; };
+
 /** M Track showing, with a service that says what the cluster shows; take(lines): BMW takes the panel. */
 function slotRig() {
     const r = rig();
@@ -361,7 +384,7 @@ module.exports = {
         // the provider away and back: the same message read again is not new, another one is; later the same one is too
         const back = rig();
         let up = true;
-        back.eng.sig = { up: () => up, status: () => ({}), poll() {} };
+        back.eng.sig = { subs: {}, up: () => up, since: () => 0, tells: () => true, status: () => ({}), poll() {} };
         back.show();
         back.feed(KI2, 'newCCMessage', { ccId: 5 });
         back.run(C.TIMING.ccBaseMs, 52);
@@ -1170,6 +1193,196 @@ module.exports = {
         p.feed(P, 'statusTyrePressure', { actualValuePressureTyreFLH: 360 });           // 36 psi
         p.feed(P, 'statusTyreTemperature', { actualValueTemperatureTyreFLH: 120 });      // 80 F
         assert.ok(Math.abs(p.eng.tele.get('tyreT').FL - 26.67) < 0.01);
+    },
+    'every age is counted on a clock nobody sets: no module of the app takes the time of day for it'() {
+        const dir = path.join(__dirname, '..', 'apps', 'markwwd_mtrack');
+        fs.readdirSync(dir).filter((f) => /^(mt_|main).*\.js$/.test(f) && f !== 'mt_emufeed.js').forEach((f) => {
+            const code = fs.readFileSync(path.join(dir, f), 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '').replace(/new Date\(Date\.now\(\) - [^)]*\)\)/g, '');
+            assert.ok(!/Date\.now/.test(code), f);
+        });
+        // the head unit sets its time while M Track shows: nothing it does changes
+        const real = Date.now, { mono } = require(A + 'mt_clock'), Gd = require(A + 'mt_guard');
+        const eng = new Engine({ log: quiet, settings: { get: () => undefined }, signals: null, dataDir: os.tmpdir(), Out: FakeOut });
+        try {
+            eng._signal(V2, 'statusCarSpeed2', { speedVehicleCentreOfGravity: 3200 });
+            eng._signal(CDS, 'statusEngineSpeed2', { actualValueRPMEngineCrankshaft: 7200 });
+            [-3600e3, -20, 1500, 3600e3].forEach((step) => {
+                Date.now = () => real() + step;
+                const s = { enabled: true, link: 'ready', target: 'shown', theme: 'mtrack', speedAt: eng.tele.validAt('speed'), rpmAt: eng.tele.validAt('rpm') };
+                assert.strictEqual(Gd.blocker(s, eng.now()), '', 'the clock moved by ' + step + ' ms');
+            });
+            const a = mono();
+            assert.ok(mono() >= a);
+        } finally { Date.now = real; }
+    },
+    async 'what a provider said last is dropped once it has gone: dashes, not an old gear, tyre pressure or temperature'() {
+        const r = await carRig({ leftBlock: 'tyres' }), e = r.eng;
+        r.set.val = { statusTyrePressure: tyres('actualValuePressureTyre', 24), statusTargetTyrePressure: tyres('targetPressureTyre', 24), statusTyreTemperature: tyres('actualValueTemperatureTyre', 65) };
+        r.show(52, 'D');
+        r.feed(V2, 'statusVehiclePartType', { statusEngineType: 1 });
+        r.feed(CDS, 'statusEngineTemperature', { actualValueTemperatureEngineCoolant: 140, actualValueTemperatureEngineOil: 140 });
+        const engine = e.tele.get('engine');
+        await r.driveAsync(15000, 52);
+        assert.deepStrictEqual([r.text('pFL'), e.tele.get('stage')], ['2.4', 'D']);
+        // TPMS answers no more, though it is there: gone after two and a half reads
+        r.set.val = {};
+        await r.driveAsync(C.TIMING.tyreStaleMs - 11000, 52);
+        assert.strictEqual(r.text('pFL'), '2.4', 'one read missed is no reason');
+        await r.driveAsync(12000, 52);
+        assert.strictEqual(r.text('pFL'), '--');
+        // the gearbox's provider away for a moment: as before; for longer: no letter
+        r.subs[VI].available = false;
+        await r.driveAsync(1000, 52);
+        assert.strictEqual(e.tele.get('stage'), 'D');
+        r.subs[VI].available = true; await r.driveAsync(300, 52); r.subs[VI].available = false;
+        await r.driveAsync(C.TIMING.goneMs + 300, 52);
+        assert.deepStrictEqual([e.tele.get('stage'), e.tele.get('gear'), e.decision.show], [null, null, true]);
+        r.subs[VI].available = true; r.feed(VI, 'statusGearboxDrive', { statusActualStageDrive: 'D', statusActualGearDrive: 'G5' });
+        assert.strictEqual(e.tele.get('stage'), 'D', 'and back with its next word');
+        // a door that was open: unknown once its switches' provider is gone; a warning that was active stays one
+        r.feed(DOORS, 'CentralLockingSystemAndPanelStatus', door({ PSD: 'TUERKONTAKT_OFFEN' }));
+        r.feed(CCM, 'basicList', [{ ccmId: 5, activeState: 'AKTIV' }]);
+        assert.ok(e._message(r.now()).doors > 0);
+        r.subs[DOORS].available = r.subs[CCM].available = r.subs[V2].available = false;
+        await r.driveAsync(C.TIMING.goneMs + 300, 52);
+        assert.deepStrictEqual([e._message(r.now()).doors, e.tele.get('ccCount')], [0, 1]);
+        assert.strictEqual(e.tele.get('engine'), engine, 'which engine it has does not change');
+        // a binding that says "gone" while values keep coming is not believed
+        r.subs[VI].available = false;
+        await r.driveAsync(500, 52);
+        for (let i = 0; i < 60; i++) { r.feed(VI, 'statusGearboxDrive', { statusActualStageDrive: 'D', statusActualGearDrive: 'G5' }); await r.driveAsync(100, 52); }
+        assert.strictEqual(e.tele.get('stage'), 'D');
+    },
+    async 'a failed subscription is tried again; a read the car never answers does not end the reading'() {
+        const { Signals } = require(A + 'mt_signals'), saved = C.TIMING.resubMs, tries = {}, st = { speed: [] };
+        C.TIMING.resubMs = 30;
+        try {
+            let n = 0, late = null;
+            const closed = [];
+            const source = { watch: (i, inst, h) => {
+                tries[i] = (tries[i] || 0) + 1;
+                if (i === CCM && tries[i] < 3) return Promise.resolve({ available: false, error: 'busy', shutdown() { closed.push(i); } });
+                if (i === V2 && tries[i] < 2) return Promise.reject(new Error('timeout'));
+                return Promise.resolve({ available: true, error: null, h, shutdown() {}, proxy: { getValue: () => { n++; return n === 1 ? new Promise((ok) => { late = ok; }) : Promise.resolve({ v: n }); } } });
+            } };
+            const sig = new Signals({ source, log: quiet, onSignal: (i, f, v) => st.speed.push(v.v) });
+            await sig.start();
+            assert.ok(/^error/.test(sig.status()[CCM]) && /^error/.test(sig.status()[V2]) && sig.since(CCM) !== null);
+            for (let i = 0; i < 40 && sig.status()[CCM] !== 'available'; i++) await sleep(20);
+            assert.deepStrictEqual([sig.status()[CCM], sig.status()[V2], tries[CCM], tries[V2], tries[CDS]], ['available', 'available', 3, 2, 1]);
+            assert.deepStrictEqual(closed, [CCM, CCM], 'what a failed one left is closed');
+            sig.poll('speed', 1000); sig.poll('speed', 1100);
+            assert.strictEqual(n, 1, 'one at a time');
+            sig.poll('speed', 1000 + C.TIMING.readMs); await sleep(1);
+            assert.deepStrictEqual([n, st.speed], [2, [2]]);
+            late({ v: 'old' }); await sleep(1);
+            assert.deepStrictEqual(st.speed, [2], 'an answer after that is too old to be shown');
+            sig.stop();
+            // stopped while one is waiting to be tried again: no more of it
+            const s2 = new Signals({ source: { watch: () => Promise.reject(new Error('no')) }, log: quiet, onSignal() {} });
+            await s2.start(); s2.stop();
+            const k = tries[CCM]; await sleep(60); assert.strictEqual(tries[CCM], k);
+        } finally { C.TIMING.resubMs = saved; }
+    },
+    async 'a message that is there when its provider comes up late is an old one; a new one, and one after an empty value, is new'() {
+        const r = await carRig(), msg = (id) => ({ cCIdentifer: id, cCShortName: 'Tyre pressure', cCColor: 'YELLOW' });
+        r.subs[KI2].available = false;
+        r.show();
+        await r.driveAsync(40000, 52);
+        r.subs[KI2].available = true;
+        r.feed(KI2, 'newCCMessage', msg(77)); r.feed(KI2, 'newCCMessage', msg(77));
+        await r.driveAsync(300, 52);
+        assert.strictEqual(r.eng.decision.show, true, 'read back when the provider came, 40 s after the start');
+        await r.driveAsync(C.TIMING.ccBaseMs, 52);
+        // a message taken back is none
+        [{}, null, [], { cCIdentifer: 0, cCShortName: '', cCColor: 0 }, { newMessage: {} }].forEach((v) => r.feed(KI2, 'newCCMessage', v));
+        await r.driveAsync(300, 52);
+        assert.strictEqual(r.eng.decision.show, true, 'an empty value is no message');
+        r.feed(KI2, 'newCCMessage', msg(77)); r.go(10);
+        assert.strictEqual(r.eng.decision.reason, 'cc', 'the same one again after it is');
+        // one of a form not known: never taken for nothing
+        const D = require(A + 'mt_decode');
+        assert.deepStrictEqual([{ text: 'x' }, { ccId: 5 }, [{ a: 1 }]].map(D.ccEmpty), [false, false, false]);
+        // nothing read at first, the provider there all along: the first one is new, and hides
+        const n = await carRig(); n.show(); await n.driveAsync(C.TIMING.ccBaseMs, 52);
+        n.feed(KI2, 'newCCMessage', msg(5)); n.go(10);
+        assert.strictEqual(n.eng.decision.reason, 'cc');
+    },
+    'the demo\'s needles are the demo\'s: the car\'s own revs do not pull at them, and are back at once after it'() {
+        [800, 0].forEach((idle) => {
+            const r = rig(), rpm = () => r.feed(CDS, 'statusEngineSpeed2', { actualValueRPMEngineCrankshaft: idle * 4 });
+            r.show(0, 'P'); r.eng.startDemo();
+            let worst = 0;
+            for (let i = 0; i < 1200; i++) {
+                r.drive(0, 'P'); rpm(); r.go(33);
+                if (i > 60) worst = Math.max(worst, Math.abs(r.eng.glide.x - r.eng.demo.sim.at((r.now() - r.eng.demo.start) / 1000).rpm));
+            }
+            assert.ok(worst < 450, 'engine at ' + idle + ': ' + Math.round(worst) + ' off at most');
+            r.eng.stopDemo(''); rpm(); r.go(33);
+            assert.strictEqual(r.eng.glide.x, idle);
+        });
+    },
+    'the demo and the test pattern show also after "BMW display now", which counts again after them; pressed during them it ends them'() {
+        const r = rig(), hold = C.TIMING.showHoldMs + 200;
+        r.show(0, 'P'); r.eng.restore(); r.run(hold, 0, 'P');
+        assert.strictEqual(r.eng.decision.reason, 'restore');
+        assert.strictEqual(r.eng.startDemo(), ''); r.run(hold, 0, 'P');
+        assert.strictEqual(r.eng.decision.show, true, 'the demo asked for is seen');
+        r.eng.stopDemo(''); r.run(100, 0, 'P');
+        assert.strictEqual(r.eng.decision.reason, 'restore', 'then BMW\'s display again');
+        r.eng.testPattern(true); r.run(hold, 0, 'P');
+        assert.strictEqual(r.eng.out.test, true);
+        r.eng.restore();
+        assert.deepStrictEqual([r.eng.out.test, r.eng.decision.reason], [false, 'restore']);
+        r.eng.startDemo(); r.run(hold, 0, 'P'); r.eng.restore();
+        assert.deepStrictEqual([!!r.eng.demo, r.eng.decision.reason], [false, 'restore']);
+    },
+    'the test pattern waits for BMW\'s list as the theme does'() {
+        const r = rig();
+        r.show(0, 'P'); r.eng.testPattern(true); r.run(C.TIMING.showHoldMs + 200, 0, 'P');
+        const out = r.eng.out;
+        out.clock = r.now; out.content = ['slot 0x202 status 1: 0x1000351 class 512 map 0', 'slot 0x203 status 2: 0x10004f8 class 0 map 1'];
+        r.run(3000, 0, 'P');
+        assert.strictEqual(out.test, true);
+        out.content = LIST; out.taken = true;
+        let on = 0;
+        for (let i = 0; i < 80; i++) { r.run(100, 0, 'P'); if (out.test) on++; }
+        assert.deepStrictEqual([on, r.eng.decision.reason], [0, 'held'], 'not over the open list');
+        out.content = FREE; r.run(1500, 0, 'P');
+        assert.strictEqual(out.test, true, 'back once it has closed');
+    },
+    'tyres: the driver changes the unit: read in the new one at once, and a flat tyre is still no change'() {
+        [[350, 24], [24, 350], [24, 2400], [2400, 24]].forEach((x) => {
+            const r = rig(); r.show();
+            r.feed(TPMS, 'statusTyrePressure', tyres('actualValuePressureTyre', x[0]));
+            r.feed(TPMS, 'statusTyrePressure', tyres('actualValuePressureTyre', x[1]));
+            assert.ok(['FL', 'FR', 'RL', 'RR'].every((c) => Math.abs(r.eng.tele.get('tyreP')[c] - 2.4) < 0.05), x.join(' -> ') + ': ' + JSON.stringify(r.eng.tele.get('tyreP')));
+        });
+        const f = rig(); f.show();
+        f.feed(TPMS, 'statusTyrePressure', tyres('actualValuePressureTyre', 360));
+        f.feed(TPMS, 'statusTyrePressure', tyres('actualValuePressureTyre', [40, 360, 65535, 360]));      // 4 psi in one, no sensor on another
+        assert.ok(Math.abs(f.eng.tele.get('tyreP').FL - 0.276) < 0.01 && f.eng.tyreUnit === 'psi');
+        f.feed(TPMS, 'statusTyrePressure', tyres('actualValuePressureTyre', [24, 65535, 65535, 65535]));
+        assert.strictEqual(f.eng.tyreUnit, 'psi', 'one tyre alone does not change it');
+    },
+    async 'a car with the recognized sign alone (the G21): no BMW sign first, at the rev bracket, before M Track\'s own'() {
+        const TSR = 'de.x.TrafficSignRecognition';
+        const sign = (c, more) => Object.assign({ presentWithdrawalLimitSpeed: 1, recognitionNoPassing: 0, presentClassLimitSpeed: c, countryCodingTrafficSign: 0, unitOfMeasurementSpeedLimit: 0, displaySupplementalSign: 0, controlSLIWarning: 0 }, more);
+        for (const period of [1000, 500, 200]) {
+            const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mt-en-')), h = {};
+            fs.writeFileSync(path.join(dir, C.FILES.history), JSON.stringify({ v: 1, rows: {}, up: { [TSR]: '08:00:00' } }));
+            const r = rig({}, dir);
+            r.eng.source = { watch: () => Promise.resolve({ available: true, error: null, proxy: {}, shutdown: () => Promise.resolve() }), on: (p, name, fn) => { h[name] = fn; return Promise.resolve(); } };
+            r.eng.probeTargets = [{ iface: TSR, instance: '1', fields: {}, events: ['TrafficSignRecognition'] }];
+            r.eng._probeSetup(); r.show(); r.run(1300, 52, 'D'); await sleep(20);
+            const seen = [], look = () => { const l = r.eng._limit(r.now()), s = l === null ? 'BMW' : l.limit || 'none'; if (s !== seen[seen.length - 1]) seen.push(s); };
+            for (let k = 0; k < 100; k++) { if (k >= 20 && (k - 20) % (period / 100) === 0) h.TrafficSignRecognition(sign(10)); r.run(100, 52, 'D'); look(); }
+            assert.deepStrictEqual(seen, ['none', 50], 'every ' + period + ' ms: ' + seen);
+            // it stops: BMW's own after 3 s; back again: M Track's with the first message
+            r.run(4000, 52, 'D'); look(); h.TrafficSignRecognition(sign(10)); look();
+            assert.deepStrictEqual(seen, ['none', 50, 'BMW', 50]);
+            r.eng.stop(); fs.readdirSync(dir).forEach((f) => fs.unlinkSync(path.join(dir, f))); fs.rmdirSync(dir);
+        }
     },
     'status() shows the scale the settings give now, also while M Track is off'() {
         const r = rig({ enabled: false });

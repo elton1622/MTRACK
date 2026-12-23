@@ -14,7 +14,7 @@ it adds nothing to the head unit's system partition and codes nothing in the car
   M Track's centre-screen pages with touch. The Store installs it with M Track.
 - Optional: the **Controller gate** (`mgu-inputgate`, same source) for the iDrive knob on M Track's own pages. It
   loads into BMW's HMI at the next head-unit start, behind a boot guard that leaves it out if the HMI does not
-  start healthy. Without it, use the knob in the bar's **All settings** list, which has every setting.
+  start healthy. Without it, use the knob in the **SETTINGS** list at the top (without the GPU renderer: **All settings** in the bar), which has every setting.
 
 ## Install
 
@@ -28,7 +28,7 @@ it adds nothing to the head unit's system partition and codes nothing in the car
 4. Open **M Track** from the Apps menu once, parked. Then follow the parked test in
    [VERIFICATION.md](VERIFICATION.md).
 
-M Track starts with the car by itself from then on (Diagnostics → *Start with the car* turns that off).
+M Track starts with the car by itself from then on. With Diagnostics → *Start with the car* off it starts when you open it.
 
 ## Update
 

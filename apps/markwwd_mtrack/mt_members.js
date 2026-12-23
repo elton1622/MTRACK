@@ -8,9 +8,11 @@
  * change seldom, with the time of each change.
  *
  *   about(name)                  whether a name is about the limiter or the cruise control
- *   membersAbout(ref, datatypes) -> the paths in a type of the head unit's interface list whose names are
+ *   membersAbout(ref, datatypes, max, held) -> the paths in a type of the head unit's interface list whose names are
+ *   holding(datatypes)           -> held: the types in which such a name stands at all (the others need no look inside)
  *   flat(value)                  -> [[path, text]] of a value, without counters and checksums
- *   const c = new Changes(hist); c.feed(value, at, sp)   hist: [{ at, sp, text, p }], the seldom ones only
+ *   const c = new Changes(hist, often); c.feed(value, at, sp)   hist: [{ at, sp, text, p }], the seldom ones only;
+ *                                often: { path: true } of the measurements found so far, kept from drive to drive
  */
 const ABOUT = /limiter|cruise|tempomat|limit.?assist|(request|target|desired|wunsch|soll|(^|[^f])set)(ed)?_?(speed|geschwindigkeit)|speed_?(target|setpoint|request)|longitudinal(?!.*(accel|beschl))|laengs(?!.*beschl)/i;
 /** The assistants' short names as a word of a camelCase name: "dispSLDStatus", not "GRAPH", "LIMIT" or "ACCompressor". */
@@ -19,12 +21,35 @@ const NOT = /NavGraph|Ncap|Tpeg|Gantry|Charging|SmartAccess|Account|Accel/i;
 const about = (name) => (ABOUT.test(name) || ABOUT_WORD.test(name)) && !NOT.test(name);
 const aboutPath = (path) => String(path).split('.').some(about);
 
+/**
+ * The types in which a name about the limiter stands, at any depth: found from those names up, each type once. A walk down
+ * from every signal goes through the same few hundred types again and again (seconds on the head unit, whose list has
+ * thousands of signals).
+ */
+function holding(datatypes) {
+    const users = Object.create(null), held = Object.create(null), queue = [], seen = Object.create(null);
+    const says = (name) => (seen[name] === undefined ? (seen[name] = about(name)) : seen[name]);
+    const hold = (t) => { if (!held[t]) { held[t] = true; queue.push(t); } };
+    const uses = (r, t) => { if (typeof r === 'string') (users[r] || (users[r] = [])).push(t); };
+    Object.keys(datatypes).forEach((t) => {
+        const d = datatypes[t];
+        if (!d || typeof d !== 'object') return;
+        (Array.isArray(d.members) ? d.members : []).forEach((m) => {
+            if (!m || typeof m.name !== 'string') return;
+            if (says(m.name)) hold(t); else uses(m.dataRef, t);
+        });
+        [d.extends, d.dataRef, d.elementDataRef, d.valueDataRef].forEach((r) => uses(r, t));
+    });
+    while (queue.length) (users[queue.pop()] || []).forEach(hold);
+    return held;
+}
+
 /** What a type says about the limiter: [{ path, ref }], the paths of the members with such a name (their own members left out). */
-function membersAbout(ref, datatypes, max) {
+function membersAbout(ref, datatypes, max, held) {
     const out = [], top = max || 6;
     let steps = 0;
     const walk = (r, path, above) => {
-        if (typeof r !== 'string' || out.length >= top || above.length > 8 || above.indexOf(r) >= 0 || ++steps > 4000) return;
+        if (typeof r !== 'string' || out.length >= top || above.length > 8 || above.indexOf(r) >= 0 || (held && !held[r]) || ++steps > 4000) return;
         const d = Object.prototype.hasOwnProperty.call(datatypes, r) ? datatypes[r] : null;
         if (!d || typeof d !== 'object') return;
         const next = above.concat([r]);
@@ -69,9 +94,11 @@ const KEEP = 40;
 /**
  * The changes of a big signal's members, kept in `hist` ([{ at, sp, text, p }], oldest first; p: the member). A member that
  * changes often is left out, its changes before too; when there are too many, the oldest of the member with the most goes.
+ * Which ones those are is kept (`often`): else each start would learn it anew, and what they push out of the list meanwhile
+ * is what it is kept for. One about the limiter or the cruise control is never written off for good.
  */
 class Changes {
-    constructor(hist) { this.hist = hist; this.last = null; this.n = {}; }
+    constructor(hist, often) { this.hist = hist; this.often = often || {}; this.last = null; this.n = {}; }
     /** -> whether anything was kept or left out (the list is another one now). */
     feed(value, at, sp) {
         const now = {}, was = this.last;
@@ -80,10 +107,10 @@ class Changes {
         this.last = Object.assign({}, was, now);
         if (!was) return false;
         Object.keys(now).forEach((p) => {
-            if (was[p] === now[p] || this.n[p] > OFTEN) return;
+            if (was[p] === now[p] || this.n[p] > OFTEN || this.often[p]) return;
             this.n[p] = (this.n[p] || 0) + 1;
             changed = true;
-            if (this.n[p] > OFTEN) { this._drop((h) => h.p === p); return; }
+            if (this.n[p] > OFTEN) { if (!aboutPath(p)) this.often[p] = true; this._drop((h) => h.p === p); return; }
             this.hist.push({ at, sp, text: p + ': ' + (was[p] === undefined ? '-' : was[p]) + ' -> ' + now[p], p });
             if (this.hist.length > KEEP) this._thin();
         });
@@ -98,4 +125,4 @@ class Changes {
     }
 }
 
-module.exports = { about, aboutPath, membersAbout, flat, Changes, OFTEN, KEEP };
+module.exports = { about, aboutPath, holding, membersAbout, flat, Changes, OFTEN, KEEP };

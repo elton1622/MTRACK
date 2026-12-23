@@ -10,10 +10,11 @@ car's signals this build asks for, so that BMW's app manager accepts the app:
     and limiter signals (found in the unit's interface list by name, and by what is in their types): M Track's own
     speed-limit sign and LIM ASSIST are read from three of them (mt_sign.js), Diagnostics > Car signals lists them all.
     A few more that may say whether the limiter is on are read for a car without BMW's own signal for it.
-  - Each candidate is tried against BMW's own interface generator, the one the app manager runs at install (the
-    kit's oapgen/gen.js loads it from the unit's firmware): the app's manifest with that candidate added must
-    generate. What does is added to "signals"; what does not is left out and named in mt_probe_targets.js, so
-    Diagnostics can say so.
+  - The candidates are tried against BMW's own interface generator, the one the app manager runs at install (the
+    kit's oapgen/gen.js loads it from the unit's firmware): the app's manifest with them added must generate. All of
+    them at once first (a run takes the head unit some 3 s), and only where that is refused in halves, down to the one
+    refused. What generates is added to "signals"; what does not is left out and named in mt_probe_targets.js, so
+    Diagnostics can say so. A run that gives no answer (too slow, cut off) is no refusal, and adds nothing either.
   - If that trial cannot be run at all, or does not refuse what the app manager refused (0.3.2 added the speed-limit
     signals untried and the update failed: the trial must fail for all of them together too), no candidate is added.
 
@@ -39,7 +40,8 @@ CATALOG = os.environ.get('MTRACK_PROBE_CATALOG', '/etc/oap/someip/someip-interfa
 GEN = os.environ.get('MTRACK_DRYRUN', os.path.join(ROOT, 'kit', 'tools', 'oapgen', 'gen.js'))
 WHY = "Diagnostics > Car signals: live values of the car's speed-limit and limiter signals"
 BUDGET_S = 300          # the Store gives a build 10 minutes: the trials take at most half
-TRIAL_S = 60
+TRIAL_S, SPARE_S = 60, 10            # one run at most; no new one with less than this left
+ORIGINAL = '.app.json.original'       # in the app's folder, from a build that changed app.json (never packed: the kit's build takes .js files and folders)
 
 # names that say it outright; the limiter's and cruise control's; what is never wanted (bulk map data, settings of
 # other things that only share a word)
@@ -263,21 +265,47 @@ def candidates(spec):
     return base, cands
 
 
+class Refused(Exception):
+    """The generator says no."""
+
+
+class Unanswered(Exception):
+    """The generator did not say: it could not be started, or took too long."""
+
+
+class Reads:
+    """json for the kit's build, with the interface list read once: it is several MB, and every trial needs it."""
+
+    def __init__(self, path, db):
+        self.path, self.db = os.path.abspath(path), db
+
+    def __getattr__(self, name):
+        return getattr(json, name)
+
+    def load(self, f, *args, **kw):
+        return self.db if os.path.abspath(str(getattr(f, 'name', ''))) == self.path else json.load(f, *args, **kw)
+
+
 class Trial:
     """BMW's interface generator, run on a manifest before the app manager does it at install."""
 
-    def __init__(self, catalog):
-        self.catalog, self.kit, self.runs, self.t0 = catalog, None, 0, time.time()
+    def __init__(self, catalog, db):
+        self.catalog, self.kit, self.runs, self.t0, self.longest = catalog, None, 0, time.monotonic(), 0
         spec = importlib.util.spec_from_file_location('kit_build', os.path.join(ROOT, 'kit', 'tools', 'build.py'))
         self.kit = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(self.kit)
+        self.kit.json = Reads(catalog, db)
         self.dir = tempfile.mkdtemp(prefix='mt-trial-')
 
     def left(self):
-        return BUDGET_S - (time.time() - self.t0)
+        return BUDGET_S - (time.monotonic() - self.t0)
 
-    def ok(self, app_spec):
-        """(True, '') when the app's manifest generates; (False, why) when not."""
+    def time_for_more(self):
+        """Whether another run would end in time, going by the longest so far."""
+        return self.left() > max(SPARE_S, 1.5 * self.longest)
+
+    def run(self, app_spec):
+        """Returns when the app's manifest generates; raises Refused (why) or Unanswered (why) when not."""
         s = copy.deepcopy(app_spec)
         manifest = self.kit.manifest_for(s)
         self.kit.fit_to_unit(manifest, copy.deepcopy(app_spec), self.catalog)
@@ -286,95 +314,148 @@ class Trial:
             json.dump(manifest, f)
         shutil.rmtree(out, ignore_errors=True)
         self.runs += 1
+        t = time.monotonic()
         try:
             r = subprocess.run(['node', GEN, self.catalog, mf, '12239', out], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                               timeout=max(5, min(TRIAL_S, self.left())))
+                               timeout=max(1, min(TRIAL_S, self.left())))
         except Exception as e:   # no node, or it hung
-            return False, 'the trial did not run: %s' % e
+            raise Unanswered('the trial did not run: %s' % e)
+        finally:
+            self.longest = max(self.longest, time.monotonic() - t)
         if r.returncode == 0:
-            return True, ''
+            return
         text = (r.stderr or r.stdout or b'').decode('utf-8', 'replace').strip().splitlines()
         why = next((l.strip() for l in text if 'Error' in l or 'error' in l), text[-1].strip() if text else 'exit %d' % r.returncode)
-        return False, why[:160]
+        if r.returncode < 0:     # ended by a signal (out of memory, say): no answer either
+            raise Unanswered('the trial was cut off (%s)' % why[:120])
+        raise Refused(why[:160])
 
     def close(self):
         shutil.rmtree(self.dir, ignore_errors=True)
 
 
+def steps_of(cands, targets):
+    """What there is to add, in the order that matters: [(label, add(spec), kind, item)]."""
+    return [(label, add, 'try', label) for label, add in cands] + \
+        [(t['iface'], (lambda x: lambda s: add_to(s, [x]))(t), 'target', t) for t in targets]
+
+
+def members_of(t):
+    """A target's members: [(kind, name, access)]."""
+    return [('fields', n, a) for n, a in t['fields'].items()] + [('events', n, None) for n in t['events']]
+
+
 def settle(spec, db, catalog):
     """-> (the spec to build, the speed-limit targets in it, [{what, why}] left out, how the trial went, the
-    "signalsToTry" candidates added)."""
+    "signalsToTry" candidates added).
+
+    Each run of the generator takes the head unit some seconds (3.4 s on the G21), so everything is tried at once first:
+    where the unit takes it all, that is one run, and one more that shows the trial can be believed. Only where it does
+    not is the list halved, and halved again, down to what is refused. Every step that is kept has been tried together
+    with all that was kept before it, so what is built is always something that generated as a whole."""
     base, cands = candidates(spec)
     extra = spec.get('signalsToTry')
     have = set(spec.get('signals', {})) | set(extra if isinstance(extra, dict) else ())
     targets, refused = pick(db, have), pick(db, have, as_032=True)
     targets += pick_about(db, have, targets)            # after the sign's: they matter more if the time runs out
-    rejected = []
-    labels = [c[0] for c in cands] + [t['iface'] for t in targets]
+    steps = steps_of(cands, targets)
+    untried = lambda why='not tried': [{'what': s[0], 'why': why} for s in steps]
     try:
-        trial = Trial(catalog)
+        trial = Trial(catalog, db)
     except Exception as e:
-        return base, [], [{'what': l, 'why': 'not tried'} for l in labels], 'the trial could not be set up: %s' % e, []
+        return base, [], untried(), 'the trial could not be set up: %s' % e, []
+    cur, kept, added, rejected = base, [], [], []
+
+    def with_all(group):
+        nxt = copy.deepcopy(cur)
+        for s in group:
+            s[1](nxt)
+        return nxt
+
+    def keep(group, nxt):
+        nonlocal cur
+        cur = nxt
+        for _, _, kind, item in group:
+            (added if kind == 'try' else kept).append(item)
+
+    def one_by_one(step, why):
+        """An interface that does not generate as a whole: its members one at a time."""
+        nonlocal cur
+        t, out = step[3], []
+        part, singles = dict(t, fields={}, events=[]), members_of(t)
+        for kind, name, access in singles if len(singles) > 1 else []:
+            if not trial.time_for_more():
+                out.append({'what': t['iface'] + '.' + name, 'why': 'not tried (no time left)'})
+                continue
+            one = copy.deepcopy(part)
+            if kind == 'fields':
+                one['fields'][name] = access
+            else:
+                one['events'].append(name)
+            nxt = add_to(copy.deepcopy(cur), [one])
+            try:
+                trial.run(nxt)
+                part, best = one, nxt
+            except (Refused, Unanswered) as e:
+                out.append({'what': t['iface'] + '.' + name, 'why': str(e)})
+        if part['fields'] or part['events']:
+            cur = best
+            kept.append(part)
+            rejected.extend(out)
+        else:
+            rejected.append({'what': t['iface'], 'why': why})       # none of it: the interface, once
+
+    def sift(group):
+        """Adds what generates of a group known not to generate as a whole."""
+        half = len(group) // 2
+        for g in (group[:half], group[half:]):
+            if not trial.time_for_more():
+                rejected.extend({'what': s[0], 'why': 'not tried (no time left)'} for s in g)
+                continue
+            nxt = with_all(g)
+            try:
+                trial.run(nxt)
+                keep(g, nxt)
+            except (Refused, Unanswered) as e:
+                narrow(g, str(e))
+
+    def narrow(g, why):
+        if len(g) > 1:
+            sift(g)
+        elif g[0][2] == 'target':
+            one_by_one(g[0], why)
+        else:
+            rejected.append({'what': g[0][0], 'why': why})
+
     try:
-        good, why = trial.ok(base)
-        if not good:
+        whole = why_not = None
+        if steps:
+            try:
+                trial.run(with_all(steps))
+                whole = True
+            except (Refused, Unanswered) as e:
+                why_not = str(e)
+        if not whole:
             # what earlier versions installed with must generate: if it does not here, the trial is not the app manager's
-            return base, [], [{'what': l, 'why': 'not tried'} for l in labels], 'no trial on this unit (%s)' % why, []
+            try:
+                trial.run(base)
+            except (Refused, Unanswered) as e:
+                return base, [], untried(), 'no trial on this unit (%s)' % e, []
         # 0.3.2 added exactly these, untried, and the app manager refused the update. So a trial that takes them all
-        # is not telling what the app manager will do: then nothing is added on its word.
+        # is not telling what the app manager will do: then nothing is added on its word. (No answer is no refusal.)
         if refused:
-            good, why = trial.ok(add_to(copy.deepcopy(base), refused))
-            if good:
-                return base, [], [{'what': l, 'why': 'not tried'} for l in labels], \
-                    'the trial takes what the app manager refused in 0.3.2: not trusted, nothing added', []
-        cur, kept, added = base, [], []
-        for label, add in cands:
-            if trial.left() < 10:
-                rejected.append({'what': label, 'why': 'not tried (no time left)'})
-                continue
-            nxt = copy.deepcopy(cur)
-            add(nxt)
-            good, why = trial.ok(nxt)
-            if good:
-                cur, _ = nxt, added.append(label)
-            else:
-                rejected.append({'what': label, 'why': why})
-        for t in targets:
-            if trial.left() < 10:
-                rejected.append({'what': t['iface'], 'why': 'not tried (no time left)'})
-                continue
-            nxt = add_to(copy.deepcopy(cur), [t])
-            good, why = trial.ok(nxt)
-            if good:
-                cur, _ = nxt, kept.append(t)
-                continue
-            # the interface as a whole does not generate: its members one at a time
-            part, out = dict(t, fields={}, events=[]), []
-            singles = [('fields', n, a) for n, a in t['fields'].items()] + [('events', n, None) for n in t['events']]
-            for kind, name, access in singles if len(singles) > 1 else []:
-                if trial.left() < 10:
-                    out.append({'what': t['iface'] + '.' + name, 'why': 'not tried (no time left)'})
-                    continue
-                one = copy.deepcopy(part)
-                if kind == 'fields':
-                    one['fields'][name] = access
-                else:
-                    one['events'].append(name)
-                good1, why1 = trial.ok(add_to(copy.deepcopy(cur), [one]))
-                if good1:
-                    part = one
-                else:
-                    out.append({'what': t['iface'] + '.' + name, 'why': why1})
-            if part['fields'] or part['events']:
-                cur, _ = add_to(copy.deepcopy(cur), [part]), kept.append(part)
-                rejected += out
-            else:
-                rejected.append({'what': t['iface'], 'why': why})       # none of it: the interface, once
-        # the whole of it once more, as the app manager will see it
-        good, why = trial.ok(cur)
-        if not good:
-            return base, [], [{'what': l, 'why': 'not tried'} for l in labels], 'the whole did not generate (%s)' % why, []
-        return cur, kept, rejected, 'tried on this unit: %d runs, %d s' % (trial.runs, int(time.time() - trial.t0)), added
+            try:
+                trial.run(add_to(copy.deepcopy(base), refused))
+                return base, [], untried(), 'the trial takes what the app manager refused in 0.3.2: not trusted, nothing added', []
+            except Refused:
+                pass
+            except Unanswered as e:
+                return base, [], untried(), 'the trial gave no answer on what the app manager refused in 0.3.2 (%s): nothing added' % e, []
+        if whole:
+            keep(steps, with_all(steps))
+        elif steps:
+            narrow(steps, why_not)
+        return cur, kept, rejected, 'tried on this unit: %d runs, %d s' % (trial.runs, int(time.monotonic() - trial.t0)), added
     finally:
         trial.close()
 
@@ -396,6 +477,20 @@ def write_targets(path, targets, rejected, how, added):
                 'module.exports.added = ' + json.dumps(added) + ';\n'))
 
 
+def untouched(adir, text):
+    """The app.json as it is in the repository. A build writes what it settled into it, so a second build in the same folder
+    (after an install that failed, say) would take that for what earlier versions installed with. The first one leaves the
+    original beside it, with the text it wrote: found again, that is a build's own and the original counts."""
+    try:
+        with open(os.path.join(adir, ORIGINAL), encoding='utf-8') as f:
+            kept = json.load(f)
+        if kept.get('written') == text and isinstance(kept.get('original'), str):
+            return kept['original']
+    except (OSError, ValueError, AttributeError):
+        pass
+    return text
+
+
 def prepare(adir, catalog=None):
     """On a head unit: settles the app folder's app.json and mt_probe_targets.js. Returns a summary, or None (a PC)."""
     catalog = catalog or CATALOG
@@ -403,7 +498,8 @@ def prepare(adir, catalog=None):
         return None
     manifest, module = os.path.join(adir, 'app.json'), os.path.join(adir, 'mt_probe_targets.js')
     with open(manifest, encoding='utf-8') as f:
-        original = f.read()
+        found = f.read()
+    original = untouched(adir, found)
     spec = json.loads(original)
     try:
         with open(catalog, encoding='utf-8') as f:
@@ -412,8 +508,11 @@ def prepare(adir, catalog=None):
     except Exception as e:   # the app builds with what earlier versions installed with
         final, targets, rejected, how, added = candidates(spec)[0], [], [], 'not settled: %s' % e, []
     write_targets(module, targets, rejected, how, added)
-    if final.get('signals') != spec.get('signals'):
-        write_whole(manifest, json.dumps(final, indent=2, ensure_ascii=False) + '\n')
+    text = json.dumps(final, indent=2, ensure_ascii=False) + '\n' if final.get('signals') != spec.get('signals') else original
+    if text != original:
+        write_whole(os.path.join(adir, ORIGINAL), json.dumps({'original': original, 'written': text}))
+    if text != found:
+        write_whole(manifest, text)
     return {'added': sum(len(t['fields']) + len(t['events']) for t in targets) + len(added), 'targets': targets, 'rejected': rejected,
             'trial': how, 'tried': added, 'signals': final.get('signals', {})}
 

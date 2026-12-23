@@ -26,7 +26,8 @@
 | `mt_geom.js` | the bracket (contour, width, arc-length scale and its cubic fit), the dials, the shift lights; the hood line |
 | `mt_signals.js` | subscriptions (must match `app.json` signals) and getter polling for speed, rpm and the tyres |
 | `mt_decode.js` | raw fields to values (null for invalid) |
-| `mt_telemetry.js` | last valid value per signal, with freshness |
+| `mt_telemetry.js` | last valid value per signal, with freshness and which interface it came from |
+| `mt_clock.js` | the clock every age, hold and wait counts on (`process.hrtime`); `Date` is only for times shown and kept |
 | `mt_guard.js` | `blocker()` (priority-ordered release reasons), `Supervisor` (1 s show hold), error guard |
 | `mt_rpm.js` | scale from settings and profile, cold-engine limit, shift lights with hysteresis and app-switched flash |
 | `mt_modes.js`, `mt_bc.js` | driving-mode themes; BC button detection, pages, peek |
@@ -38,14 +39,14 @@
 | `mt_art_car.js` | the car ahead for the cruise control's picture, RGBA (`tools/art/car_ahead.svg`, baked by `tools/bake_car.js`) |
 | `mt_fonts.js`, `mt_font_*.js` | the two distance-field faces (baked by `tools/bake_font.py`) |
 | `mt_engine.js` | ties it together; demo, restore, test pattern, watchdog test, status |
-| `mt_page.js`, `mt_preview.js` | the centre-screen app and its live miniature |
+| `mt_page.js`, `mt_preview.js` | the centre-screen app and its live miniature; what opens over a page is a sheet of the kit (`ctx.sheet`), which has the knob while it is open |
 | `mt_smooth.js` | the rev pointers' glide between the car's rpm messages, the cruise control's picture in motion, and the shift lights' optional look-ahead |
 | `mt_format.js`, `mt_readouts.js` | how each readout is written (speed, clock, units) and the BC / side-block readouts |
 | `mt_sim.js` | the deterministic diesel model (demo and emulator) |
 | `mt_sign.js` | M Track's own speed-limit sign and LIM ASSIST: which of the car's limits may be drawn, how its figure counts, and the limiter's state, from the display data (G21) or its own signal; the active cruise control's state from the display data |
 | `mt_members.js` | looks into the car's big signals member by member: names about the limiter or the cruise control, and the members that change seldom, with the time of each change |
 | `mt_probe.js`, `mt_probe_targets.js` | Diagnostics → Car signals: the names in the head unit's own interface list that may carry the speed limit, how the car gives each (its type: members and value names), and the values of those the build found, read in the background and each change recorded with the time and the car's speed (read-only) |
-| `tools/build_app.py` | the Store's build entry. `app.json` "signals" holds only what a car installed with. On a head unit this tries each candidate (`app.json` "signalsToTry", and the car's speed-limit and limiter signals it finds by name or by type) against BMW's interface generator, adds those that generate, writes the outcome into `mt_probe_targets.js`, then runs the kit's build. A trial that cannot run, or that takes what 0.3.2 was refused for, adds nothing |
+| `tools/build_app.py` | the Store's build entry. `app.json` "signals" holds only what a car installed with. On a head unit this tries each candidate (`app.json` "signalsToTry", and the car's speed-limit and limiter signals it finds by name or by type) against BMW's interface generator (all at once, then in halves down to what is refused: a run takes some 3 s there), adds those that generate, writes the outcome into `mt_probe_targets.js`, then runs the kit's build. A trial that cannot run, or that takes what 0.3.2 was refused for, adds nothing |
 | `mt_emufeed.js` | emulator only, loaded only when `MTRACK_EMU_FEED` is set |
 | `cluster_render_client.js` | cluster-render's own Node client (vendored, unmodified, MPL-2.0) |
 

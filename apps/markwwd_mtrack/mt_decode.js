@@ -159,13 +159,16 @@ function tyreBar(raw, unit) {
     return null;
 }
 /**
- * { FL, FR, RL, RR } in bar (null each where invalid), unit: the unit (given, or the first corner that says it),
- * psi: that unit is psi; prefix: the fields' stem.
+ * { FL, FR, RL, RR } in bar (null each where invalid), unit: the unit (given, or the first corner that says it; another
+ * one than given when every tyre with a value, two at least, says that one: the driver changed it), psi: that unit is psi;
+ * prefix: the fields' stem.
  */
 function tyrePressures(v, prefix, unit) {
     const raw = (c) => (v && typeof v === 'object' ? v[prefix + c + 'H'] : null);
     let u = unit || null;
     for (let i = 0; !u && i < CORNERS.length; i++) u = tyreUnit(raw(CORNERS[i]));
+    const says = CORNERS.map(raw).filter((r) => num(r) && r > 0 && r < 65532).map(tyreUnit);
+    if (says.length > 1 && says[0] && says.every((x) => x === says[0])) u = says[0];
     const out = { unit: u, psi: u === 'psi' };
     CORNERS.forEach((c) => { const x = u ? tyreBar(raw(c), u) : null; out[c] = x ? x.bar : null; });
     return out;
@@ -205,9 +208,8 @@ function toL100(value, unit) {
 function bcAverage(v) {
     const out = { consumption: null, avgSpeed: null };
     if (!v || typeof v !== 'object') return out;
-    const c1 = v.consumptionAverage1BC1, c2 = v.consumptionAverage2BC2;
-    const raw = num(c1) && c1 > 0 && c1 < 4095 ? c1 : num(c2) && c2 > 0 && c2 < 4095 ? c2 : null;
-    if (raw !== null) out.consumption = toL100(raw * 0.1, v.statusUnitOfMeasurementConsumptionBC);
+    const c = v.consumptionAverage1BC1;             // (BC2's is another trip's: none rather than that one)
+    if (num(c) && c > 0 && c < 4095) out.consumption = toL100(c * 0.1, v.statusUnitOfMeasurementConsumptionBC);
     const s = v.speedAverage1BC1;
     if (num(s) && s >= 0 && s < 4095) {
         const su = enumOf(v.statusUnitOfMeasurementSpeedBC);
@@ -341,6 +343,13 @@ function ccId(v) {
     walk(v, 0);
     return id;
 }
+/** Whether a newCCMessage value has no message in it: id 0 without a name, or nothing in it at all. One of another form is a message. */
+function ccEmpty(v) {
+    const id = ccId(v);
+    if (id !== null) return id === '0' && !ccNames(v).length;
+    const nothing = (x) => !x || (typeof x === 'object' && Object.keys(x).every((k) => nothing(x[k])));
+    return nothing(v);
+}
 /** Whether a Check Control colour is the red one (1 or a name with RED / ROT), else amber. */
 function ccRed(color) { return color === 1 || (typeof color === 'string' && /RED|ROT/.test(color)); }
 
@@ -359,5 +368,5 @@ module.exports = {
     rpm, speed, engineTemps, gearbox, gearSelection, program, programRaw, rawOf, driveMode, driveModeRaw, engineType, tank, ambient,
     CORNERS, tyreUnit, tyreBar, tyrePressures, tyreTemps, anyCorner,
     toL100, bcAverage, bcTravel, clock, stalk, STALK_BC, bcSelection, ccEntries, ccCount, dayNight, MODE_NAMES,
-    doors, doorMask, ccNames, ccId, ccRed,
+    doors, doorMask, ccNames, ccId, ccEmpty, ccRed,
 };

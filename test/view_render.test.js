@@ -285,7 +285,10 @@ module.exports = {
         const at = (view, more) => build(Object.assign({}, T0, { speed: 0, rpm: 0 }), { speed2: 'mph' }, Object.assign({ message: { text: view ? 'Door open' : '', doors: view ? 9 : 0, triangle: view ? 1 : 0, view: view || 'bar' } }, more || {}));
         const v = at('after'), n = at('');
         assert.deepStrictEqual(v.uniforms.bg.u_msg, [4, 9, 1, 0]);
-        assert.deepStrictEqual([v.show.centre, v.texts.doorSpeed.text, v.texts.doorUnit.text, v.texts.unit.text, v.texts.speed2.text, v.texts.unit2.text], [true, '', '', 'km/h', n.texts.speed2.text, 'mph']);
+        assert.deepStrictEqual([v.show.centre, v.texts.doorSpeed.text, v.texts.doorUnit.text, v.texts.unit.text], [true, '', '', 'km/h']);
+        // the second speed's line is where the notice (and BMW's own bar) begins: it makes room, all the time a door is open
+        assert.ok(n.texts.speed2.text && C.CENTRE.speed2.baseline > C.PANELS.doorNotice.top, 'they would stand in each other');
+        ['window', 'notice', 'after', 'bmwbar'].forEach((x) => assert.deepStrictEqual([at(x).texts.speed2.text, at(x).texts.unit2.text], ['', ''], x));
         assert.deepStrictEqual([v.texts.msg.text, v.texts.mode.text, v.texts.off.text], ['', '', ''], 'the notice has the bottom row, the triangle OFF\'s place');
         // the shader opens BMW's windows for styles 2 and 3 only
         assert.ok(/if \(u_msg\.x > 1\.5 && u_msg\.x < 3\.5\) a \*= win\(/.test(SH.background('centre')));
@@ -562,6 +565,8 @@ module.exports = {
         assert.strictEqual(on.u_fade[0], 3, 'the sign and LIM ASSIST');
         assert.strictEqual(on.u_lines[3], 0, 'the cross gone');
         assert.strictEqual(build(T0, { carLim: true, carSign: false }).uniforms.bg.u_fade[0], 2);
+        // with two readouts in place of the tyres there is no room for it: closed, or BMW's symbol would stand under their figures
+        assert.strictEqual(build(T0, { carLim: true, leftBlock: 'engine' }).uniforms.bg.u_fade[0], 1);
         // the symbol as measured (x 307-361, y 365-412) wholly open
         assert.ok(lm.x + lm.fade <= 307 && lm.x + lm.w - lm.fade >= 361 && lm.y + lm.fade <= 365 && lm.y + lm.h - lm.fade >= 412);
         assert.ok(/u_fade\.x < 1\.5/.test(SH.background('left')), 'the car symbol is not drawn under the window');

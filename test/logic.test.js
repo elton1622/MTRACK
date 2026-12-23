@@ -98,6 +98,7 @@ module.exports = {
         const bc = D.bcAverage({ consumptionAverage1BC1: 59, statusUnitOfMeasurementConsumptionBC: 1, speedAverage1BC1: 470 });
         assert.ok(Math.abs(bc.consumption - 5.9) < 1e-9 && Math.abs(bc.avgSpeed - 47) < 1e-9);
         assert.strictEqual(D.bcAverage({ consumptionAverage1BC1: 59, statusUnitOfMeasurementConsumptionBC: 7 }).consumption, null);
+        assert.strictEqual(D.bcAverage({ consumptionAverage1BC1: 4095, consumptionAverage2BC2: 62, statusUnitOfMeasurementConsumptionBC: 1 }).consumption, null, 'no other trip\'s average for a missing one');
         assert.ok(Math.abs(D.toL100(40, 3) - 5.88) < 0.01);                                  // 40 mpg US
         assert.ok(Math.abs(D.bcAverage({ speedAverage1BC1: 300, statusUnitOfMeasurementSpeedBC: 2 }).avgSpeed - 48.28) < 0.01);       // mph by number
         assert.ok(Math.abs(D.bcAverage({ speedAverage1BC1: 300, statusUnitOfMeasurementSpeedBC: 'MPH__MLS' }).avgSpeed - 48.28) < 0.01);
@@ -178,17 +179,20 @@ module.exports = {
             { iface: 'de.x.FASuS', instance: '1', others: ['2'], fields: { statusSLITextMessage: 'rs' }, events: [] },
             { iface: 'de.x.SpeedAcceleration', instance: '1', others: [], fields: { LateralAcceleration: 's' }, events: [] }];
         const signals = { watch: (iface, i, h) => { subs[iface] = { available: iface !== 'de.x.FASuS', h, closed: false, shutdown() { this.over = true; } }; return Promise.resolve(subs[iface]); } };
-        let live = new P.Live({ signals, targets, log: null, file, clock: () => '17:02:11' });
+        let now = 1e6;
+        let live = new P.Live({ signals, targets, log: null, file, clock: () => '17:02:11', now: () => now });
         assert.ok(live.lines(150).every((l) => /\(not asked yet\)$/.test(l)));
         await live.start();
-        live.lookAt = Date.now() - 2000;
-        for (let i = 0; i < 90; i++) { subs['de.x.SpeedAcceleration'].h.LateralAcceleration({ a: i }); subs['de.x.TrafficSignDisplayControl'].h.displaySpeedLimitAndNoPassingRestriction({ n: i }); }
-        live._look();
-        assert.strictEqual(subs['de.x.SpeedAcceleration'].over, true, 'closed: it sends 45 a second and is no source of the sign');
+        const send = (n) => { for (let i = 0; i < n; i++) { subs['de.x.SpeedAcceleration'].h.LateralAcceleration({ a: i }); subs['de.x.TrafficSignDisplayControl'].h.displaySpeedLimitAndNoPassingRestriction({ n: i }); } };
+        now += 2000; send(45); live._look();
+        assert.ok(!subs['de.x.SpeedAcceleration'].over, 'once is not enough');
+        now += 40; send(9); live._look();                     // the timer late, the next one right behind it
+        now += 1960; send(36); live._look();
+        assert.strictEqual(subs['de.x.SpeedAcceleration'].over, true, 'closed: it sends 22 a second, twice running, and is no source of the sign');
         assert.ok(!subs['de.x.TrafficSignDisplayControl'].over, 'one the sign may come from stays');
         subs['de.x.SpeedAcceleration'].h.LateralAcceleration({ a: 'late' });
         const lines = live.lines(150);
-        assert.ok(/^SpeedAcceleration\.LateralAcceleration {2}x90 {2}\(closed: 4\d a second\)$/.test(lines[2]), lines[2]);
+        assert.ok(/^SpeedAcceleration\.LateralAcceleration {2}x90 {2}\(closed: 2\d a second\)$/.test(lines[2]), lines[2]);
         assert.ok(/^FASuS\.statusSLITextMessage {2}x0 {2}\(not on this car so far\)$/.test(lines[1]), lines[1]);
         assert.deepStrictEqual(live.providers(150), ['# On this car now: TrafficSignDisplayControl, SpeedAcceleration', '# Never seen on this car: FASuS (instance 1; also 2)']);
         subs['de.x.TrafficSignDisplayControl'].available = false;
@@ -563,16 +567,20 @@ module.exports = {
             + 'if (process.env.FAKE_REFUSE && new RegExp(process.env.FAKE_REFUSE).test(fs.readFileSync(a[1], "utf8"))) { console.error("TypeError: Cannot read property \'id\' of undefined\\n    at generate"); process.exit(1); }\n'
             + 'fs.mkdirSync(a[3]); console.log("generated");\n');
         const DOORS = 'de.bmw.body.DoorsWindowsRoofMirrors', KI2 = 'de.bmw.infotainment.KombiInterface_2';
-        const run = (env) => {
-            const adir = fs.mkdtempSync(path.join(dir, 'app-'));
-            fs.writeFileSync(path.join(adir, 'app.json'), JSON.stringify(app, null, 2));
-            const r = cp.spawnSync('python3', [path.join(__dirname, '..', 'tools', 'build_app.py'), '--prepare', adir],
+        // `limits`: the script's own times, set shorter; `again`: the folder of an earlier run, built in once more
+        const run = (env, limits, again) => {
+            const adir = again || fs.mkdtempSync(path.join(dir, 'app-'));
+            if (!again) fs.writeFileSync(path.join(adir, 'app.json'), JSON.stringify(app, null, 2));
+            const py = 'import sys; sys.dont_write_bytecode = True; sys.path.insert(0, sys.argv[1]); import build_app as b\n' + (limits || '') + '\nsys.exit(b.main(["--prepare", sys.argv[2]]))';
+            const r = cp.spawnSync('python3', ['-c', py, path.join(__dirname, '..', 'tools'), adir],
                 { encoding: 'utf8', env: Object.assign({}, process.env, { MTRACK_PROBE_CATALOG: cat, MTRACK_DRYRUN: gen }, env) });
             assert.strictEqual(r.status, 0, r.stderr);
             const mod = path.join(adir, 'mt_probe_targets.js');
             delete require.cache[require.resolve(mod)];
-            return { out: JSON.parse(r.stdout), signals: JSON.parse(fs.readFileSync(path.join(adir, 'app.json'), 'utf8')).signals, targets: require(mod) };
+            const text = fs.readFileSync(path.join(adir, 'app.json'), 'utf8');
+            return { adir, text, out: JSON.parse(r.stdout), signals: JSON.parse(text).signals, targets: require(mod) };
         };
+        const runs = (x) => +/(\d+) runs/.exec(x.targets.trial)[1];
         const readOnly = (signals) => Object.keys(signals).filter((i) => !app.signals[i]).forEach((i) => {
             assert.ok(signals[i]._optional, i + ' optional');
             Object.keys(signals[i]).forEach((k) => { if (k[0] !== '_') assert.ok(/^(r|s|rs)$/.test(signals[i][k]), i + '.' + k); });
@@ -617,7 +625,32 @@ module.exports = {
             assert.deepStrictEqual(g21.targets.map((t) => t.iface), [TSD, FAS, CCP, SET]);
             assert.strictEqual(g21.signals[SET].displayStatusSpeedLimitAssist, 's');
             assert.ok(Object.keys(g21.signals[SET]).every((k) => !/^setting/.test(k)));
-            assert.ok(/^tried on this unit: 9 runs/.test(g21.targets.trial), 'no run spent on what cannot be taken: ' + g21.targets.trial);
+            // each run takes the car some 3 s: everything at once, and 0.3.2's list, which must be refused
+            assert.strictEqual(runs(g21), 2, g21.targets.trial);
+            // a second build in the same folder (after an install that failed) comes to the same, not to nothing added
+            const twice = run({}, '', g21.adir);
+            assert.deepStrictEqual([twice.text, twice.targets, twice.targets.added, twice.out.added], [g21.text, g21.targets, g21.targets.added, g21.out.added]);
+            // and one where the unit then takes nothing more puts the app.json back as it was
+            fs.writeFileSync(gen + '.down.js', 'process.exit(1);\n');
+            assert.strictEqual(run({ MTRACK_DRYRUN: gen + '.down.js' }, '', g21.adir).text, JSON.stringify(app, null, 2));
+            // an edited app.json is taken as it is, whatever an earlier build left beside it
+            const edited = Object.assign({}, app, { title: 'Another' });
+            run({}, '', g21.adir);
+            fs.writeFileSync(path.join(g21.adir, 'app.json'), JSON.stringify(edited, null, 2));
+            assert.strictEqual(JSON.parse(run({}, '', g21.adir).text).title, 'Another');
+            // no answer is no refusal: a run that hangs on what 0.3.2 asked for does not make the trial one to be trusted
+            const slow = (when) => { fs.writeFileSync(gen + '.slow.js', 'const fs = require("fs"), a = process.argv.slice(2), m = fs.readFileSync(a[1], "utf8");\n'
+                + 'if (' + when + ') setTimeout(() => {}, 60000); else fs.mkdirSync(a[3]);\n'); return { MTRACK_DRYRUN: gen + '.slow.js' }; };
+            const hung = run(slow('/"settingSpeedLimitAssist"/.test(m)'), 'b.TRIAL_S = 1');
+            assert.deepStrictEqual([hung.signals, hung.targets.length], [app.signals, 0]);
+            assert.ok(/gave no answer/.test(hung.targets.trial), hung.targets.trial);
+            // the time runs out while the refused one is looked for: what was taken by then stays, the rest is named
+            fs.writeFileSync(gen + '.late.js', 'const fs = require("fs"), a = process.argv.slice(2), m = fs.readFileSync(a[1], "utf8"), c = __filename + ".n", n = fs.existsSync(c) ? +fs.readFileSync(c, "utf8") : 0;\n'
+                + 'fs.writeFileSync(c, String(n + 1)); if (/"settingSpeedLimitAssist"|effectiveSpeedLimit/.test(m)) { console.error("Error: refused"); process.exit(1); }\n'
+                + 'if (n > 3) setTimeout(() => {}, 60000); else fs.mkdirSync(a[3]);\n');
+            const late = run({ MTRACK_DRYRUN: gen + '.late.js' }, 'b.BUDGET_S, b.TRIAL_S, b.SPARE_S = 4, 2, 2');
+            assert.ok(late.targets.added.length >= 1 && Object.keys(late.signals).length > Object.keys(app.signals).length, 'kept: ' + JSON.stringify(late.targets.added));
+            assert.ok(late.targets.rejected.some((x) => /no time left/.test(x.why)) && !late.signals[CCP], JSON.stringify(late.targets.rejected));
             // without the unit's interface list (a PC): nothing is touched
             const pc = cp.spawnSync('python3', [path.join(__dirname, '..', 'tools', 'build_app.py'), '--prepare', dir],
                 { encoding: 'utf8', env: Object.assign({}, process.env, { MTRACK_PROBE_CATALOG: path.join(dir, 'none.json') }) });

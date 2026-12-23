@@ -274,13 +274,17 @@ const TIMING = {
     speedStaleMinMs: 500, speedStaleMaxMs: 3000,
     rpmStaleMs: 1500,
     pollAfterMs: { speed: 100, rpm: 40 },    // ask the car for them when no notification came for this long
-    tyrePollMs: 10000,        // and for the tyres this often
+    tyrePollMs: 10000,        // and for the tyres this often; without an answer for tyreStaleMs their values are over
+    tyreStaleMs: 25000,
+    goneMs: 3000,             // a signal's provider gone for this long: its last values are dropped
+    resubMs: 15000,           // a subscription that failed is tried again after this
+    readMs: 2000,             // a read the car never answers is given up after this
     probeDelayMs: 20000,      // the car's speed-limit signals are subscribed this long after the start at the latest, ...
     probeShownMs: 1200,       // ... else once M Track has shown for this long (the theme first)
     probeSettleMs: 10000,     // and count as subscribed safely once the app still runs this long after
     pollBackoffMs: 2000,
     ccHoldMs: 15000,         // a new Check Control message: M Track gives way this long
-    ccBaseMs: 10000,         // the first newCCMessage this soon after start is the car's last one read back, not a new one
+    ccBaseMs: 10000,         // the first newCCMessage this soon after its provider came is the car's last one read back, not a new one
     ccRereadMs: 5000,        // the same one again this soon after its provider was away: read back too
     msgShowMs: 20000,        // then its name shows in the message bar this long; after that the triangle alone
     accWarnMs: 3000,         // the cruise control's or the brakes' warning about the car ahead: BMW's own display until this long after it
@@ -297,7 +301,7 @@ const TIMING = {
     // the fade the KOMBI plays if the app stops: long enough for a busy head unit (a hold of 450 ms, before 0.5.5, let the
     // theme blink when the app came 0.3 s late), and gone within the time a missing speed is given
     watchdogArmMs: 200, watchdogHoldMs: 1200, watchdogFadeMs: 300,
-    textArmMs: 1500, textHoldMs: 3000,   // text layers (their u_color) fade too, re-armed less often
+    textArmMs: 1500, textHoldMs: 3000, textsAtOnce: 6,   // text layers (their u_color) fade too, re-armed less often and so many at a time
     stallMs: 300,            // the app later than this with a frame: noted in Diagnostics > Car signals > Display
     gapHoldMs: 500,          // a readout the car marks invalid keeps its last value this long (never speed or rpm)
     dayNightMs: 2000,        // the car's day or night must stay this long before M Track follows (a bridge, a tunnel's end)

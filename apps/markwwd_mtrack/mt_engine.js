@@ -30,6 +30,7 @@ const { DieselSim } = require('./mt_sim');
 const Sg = require('./mt_signals');
 const Probe = require('./mt_probe');
 const { flashOff } = require('./mt_sign');
+const { mono } = require('./mt_clock');
 let Targets = [];
 try { Targets = require('./mt_probe_targets'); if (!Array.isArray(Targets)) Targets = []; } catch (e) { Targets = []; }
 const { Signals } = Sg;
@@ -37,8 +38,6 @@ const { ClusterOut } = require('./mt_cluster');
 
 const num = (v) => typeof v === 'number' && isFinite(v);
 const T = C.TIMING;
-/** ms on a clock nobody sets (Date.now jumps when the car gets the time). */
-const mono = () => { const h = process.hrtime(); return h[0] * 1000 + h[1] / 1e6; };
 
 /** How often something happened over the last 5 s. */
 const RATE_MS = 5000;
@@ -58,7 +57,7 @@ class Engine extends EventEmitter {
         this.log = o.log;
         this.settings = o.settings;
         this.dataDir = o.dataDir || process.cwd();
-        this.now = o.now || Date.now;
+        this.now = o.now || mono;       // every age and hold; Date only for the times shown
         this.mono = o.mono || mono;
         this.source = o.signals;
         this.OutClass = o.Out || ClusterOut;
@@ -93,7 +92,11 @@ class Engine extends EventEmitter {
         this.ccEnded = {};         // ccmId -> true once the car reported an active one over
         this.ccMsgKey = null;      // the last newCCMessage as it came: the same one read again is no new message
         this.kiUp = false;         // the messages' provider (KombiInterface_2) has been there, and when it was last seen gone
+        this.kiUpAt = null;        // when it was first there: what it then has is its last message, not a new one
         this.kiGoneAt = null;
+        this.heardAt = {};         // iface -> when it last sent something, and { at, dropped } while its provider is gone
+        this.goneProv = {};
+        this.tyreRead = {};        // the tyre values that came by reading them: they are over when the reads stop
         this.ccName = null;        // id -> { name, color }: the messages' names as the cluster has them
         this.ccLast = null;        // { id, seq }: newCCMessage's newest message and when it came, in ccSeq's order
         this.doorState = null;     // { FL, FR, RL, RR } once the door switches came
@@ -134,7 +137,7 @@ class Engine extends EventEmitter {
         this.started = this.now();
         this.ccSubAt = undefined;
         this.pages.set(this._pageList());
-        this.sig = new Signals({ source: this.source, log: this.log, guard: this.guard.guard, onSignal: (i, f, v, polled) => this._signal(i, f, v, polled) });
+        this.sig = new Signals({ source: this.source, log: this.log, guard: this.guard.guard, now: this.now, onSignal: (i, f, v, polled) => this._signal(i, f, v, polled) });
         this.sig.start().catch((e) => this.log.error('signals: ' + e));
         this._probeSetup();
         if (this.settings.onChange) this.settings.onChange(this.guard.guard('settings', (k) => this._setting(k)));
@@ -287,13 +290,15 @@ class Engine extends EventEmitter {
     /* ---------------- the car's signals ---------------- */
     _signal(iface, field, v, polled) {
         const t = this.tele, now = this.now();
+        this.heardAt[iface] = now;
+        t.from = iface;
         switch (field) {
             case 'statusCarSpeed2': t.set('speed', D.speed(v)); break;
             case 'statusEngineSpeed2': {
                 const r = D.rpm(v);
                 if (num(r) && r !== t.get('rpm')) this.rate[polled ? 'read' : 'sent'].add(1, now);
                 t.set('rpm', r);
-                if (num(r)) { this.lead.feed(r, now, 0); this.glide.feed(r, now); }
+                if (num(r) && !this.demo) { this.lead.feed(r, now, 0); this.glide.feed(r, now); }      // (the demo has revs of its own)
                 break;
             }
             case 'statusEngineTemperature': { const x = D.engineTemps(v); t.set('coolant', x.coolant); t.set('oil', x.oil); break; }
@@ -335,15 +340,17 @@ class Engine extends EventEmitter {
             }
             case 'statusVehiclePartType': { const e = D.engineType(v); if (e) t.set('engine', e); break; }
             case 'statusRangeTankStatus': { const x = D.tank(v); t.set('fuelL', x.fuelL); t.set('rangeKm', x.rangeKm); if (x.odoKm !== null) t.set('odoKm', x.odoKm); break; }
-            // the pressure unit, once a value says it for sure, holds for the session: a flat tyre then reads as one
+            // the pressure unit, once a value says it for sure, holds until every tyre says another: a flat tyre reads as one
             case 'statusTyrePressure':
             case 'statusTargetTyrePressure': {
                 const x = D.tyrePressures(v, field === 'statusTyrePressure' ? 'actualValuePressureTyre' : 'targetPressureTyre', this.tyreUnit);
-                if (x.unit && !this.tyreUnit) { this.tyreUnit = x.unit; this.log.info('tyre pressures in ' + x.unit); }
-                t.set(field === 'statusTyrePressure' ? 'tyreP' : 'tyreTarget', D.anyCorner(x) ? x : null);
+                if (x.unit && x.unit !== this.tyreUnit) { this.tyreUnit = x.unit; this.log.info('tyre pressures in ' + x.unit); }
+                const k = field === 'statusTyrePressure' ? 'tyreP' : 'tyreTarget';
+                if (polled) this.tyreRead[k] = true;
+                t.set(k, D.anyCorner(x) ? x : null);
                 break;
             }
-            case 'statusTyreTemperature': { const x = D.tyreTemps(v, this.tyreUnit === 'psi'); t.set('tyreT', D.anyCorner(x) ? x : null); break; }
+            case 'statusTyreTemperature': { const x = D.tyreTemps(v, this.tyreUnit === 'psi'); if (polled) this.tyreRead.tyreT = true; t.set('tyreT', D.anyCorner(x) ? x : null); break; }
             case 'ExteriorTemperature': t.set('outside', D.ambient(v)); break;
             case 'statusBordcomputerAverage': { const x = D.bcAverage(v); t.set('consumption', x.consumption); t.set('avgSpeed', x.avgSpeed); break; }
             case 'statusBordcomputerTravelData': { const x = D.bcTravel(v); t.set('tripKm', x.tripKm); t.set('tripMin', x.tripMin); break; }
@@ -392,13 +399,15 @@ class Engine extends EventEmitter {
                 break;
             }
             // The kit reads the field when it subscribes, and again when its provider comes back, more than once each
-            // time (its getter twice, and the binding's first notification): soon after the start the first value and
-            // every repeat of it, and a repeat just after the provider was away, are the car's last message read back.
+            // time (its getter twice, and the binding's first notification): soon after the provider first came the first
+            // value and every repeat of it, and a repeat just after it was away, are the car's last message read back.
             // Any other one is new, the same message sent again too (a door opened a second time sends the same one).
+            // A value without a message in it is none.
             case 'newCCMessage': {
                 this.ccSeen = true;
-                const key = JSON.stringify(v), same = key === this.ccMsgKey;
-                const starting = now - this.started >= 0 && now - this.started < T.ccBaseMs;
+                const key = JSON.stringify(v), same = key === this.ccMsgKey, from = this._kiSince(now);
+                if (D.ccEmpty(v)) { this.ccMsgKey = key; break; }
+                const starting = now - from >= 0 && now - from < T.ccBaseMs;
                 const back = this.kiGoneAt !== null && now - this.kiGoneAt >= 0 && now - this.kiGoneAt < T.ccRereadMs;
                 const read = starting ? this.ccMsgKey === null || same : same && back;
                 this.ccMsgKey = key;
@@ -424,6 +433,35 @@ class Engine extends EventEmitter {
             }
             default: break;
         }
+    }
+
+    /**
+     * Since when the messages' provider (KombiInterface_2) can answer: when it was first there. It may come up well after
+     * the app. Where the binding does not say who is there: since it was subscribed.
+     */
+    _kiSince(now) {
+        if (this.kiUpAt !== null || !this.sig) return this.kiUpAt === null ? this.started : this.kiUpAt;
+        const at = this.sig.since(Sg.KI_IFACE);
+        if (at === null || this.sig.up(Sg.KI_IFACE) || this.sig.tells()) this.kiUpAt = now;
+        return this.kiUpAt === null ? at : now;
+    }
+    /**
+     * A provider that has gone sends no more: what it said last is dropped after goneMs, a dash instead of an old gear or
+     * temperature. Not the Check Control's (a warning is over when the car says so) and not which engine the car has.
+     */
+    _providers(now) {
+        Object.keys(this.sig.subs).forEach((i) => {
+            const g = this.goneProv[i];
+            if (this.sig.up(i)) { this.goneProv[i] = { at: null, dropped: false }; return; }
+            if (!g || g.dropped) return;                 // never seen there (the binding may not say), or done
+            if (g.at === null) g.at = now;
+            if (now - g.at < T.goneMs || this.heardAt[i] > g.at + T.gapHoldMs || i === Sg.CC_IFACE || i === Sg.KI_IFACE) return;
+            g.dropped = true;
+            const keys = this.tele.drop(i, ['engine']);
+            if (keys.some((k) => k === 'doors')) { this.doorState = null; this.doorNames = ''; }
+            if (keys.some((k) => k === 'stage' || k === 'gear')) { this.boxStage = this.boxGear = false; this.selStage = this.selGear = null; }
+            if (keys.length) this.log.warn('signals: ' + i.split('.').pop() + ' is gone: ' + keys.join(', ') + ' dropped');
+        });
     }
 
     /**
@@ -528,7 +566,7 @@ class Engine extends EventEmitter {
      * cluster's display data has for the gear (on the G21 1 in P, 2 in R, 4 in D; what it is in S and M is not known yet).
      */
     _gearProg() { this.tele.set('gearProg', [this.progRaw, this.dataGear].filter((x) => x !== null).join(', ') || null); }
-    _dataGear(n) { this.dataGear = n; this._gearProg(); }
+    _dataGear(n) { this.dataGear = n; this.tele.from = null; this._gearProg(); }
 
     _bcClick() {
         const mode = this.get('bcMode') || 'mtrack', now = this.now();
@@ -594,7 +632,7 @@ class Engine extends EventEmitter {
             link: o.link === 'off' ? 'connecting' : o.link,
             quarantined: !!o.quarantine,
             layerError: !!o.layerError,
-            restore: this.restoreOn,
+            restore: this.restoreOn && !this.demo && !this.test,       // (asked for after it: they show, then BMW's display again)
             ccActive,
             ccWaiting,
             warnAhead: this._warnAhead(now),
@@ -625,14 +663,15 @@ class Engine extends EventEmitter {
     _giveWay(now, o) {
         const out = this.out;
         if (!out) return;
-        if ((o.target === 'waiting' || o.target === 'parked') && out.shown) {
+        const shown = out.shown || out.test;            // the test pattern has the panel as the theme does
+        if ((o.target === 'waiting' || o.target === 'parked') && shown) {
             this.heldUntil = now + T.heldBackoffMs;
             this.slotAskAt = -1e12;
             if (!this.away) { this.away = { at: now, list: null }; this._noteSlots('BMW takes the display from M Track'); }
             Object.assign(this.away, { from: now, open: false, goneAt: null });
         }
         const a = this.away, off = a && now > a.from && ['', 'held', 'hold'].indexOf(this.decision.reason) < 0;
-        if (a && (off || (out.shown && o.target === 'shown'))) {
+        if (a && (off || (shown && o.target === 'shown'))) {
             this.lastAway = { at: this._clock(new Date(Date.now() - (now - a.at))), ms: now - a.at, list: a.list };
             this.away = null;
             this._noteSlots(off ? 'M Track stays off: ' + this.decision.reason : 'M Track is back after ' + Math.round((now - a.at) / 100) / 10 + ' s' + (a.list ? ' (BMW\'s list ' + Slots.hex(a.list.id) + ' in ' + Slots.hex(a.list.slot) + ')' : ''));
@@ -650,7 +689,7 @@ class Engine extends EventEmitter {
         if (!out.askSlots) return;
         // ask: while BMW has the display; once M Track has shown for a moment (what is there then takes nothing from it);
         // and for the list in Diagnostics
-        if (!out.shown || o.target !== 'shown') this.slotQuietAt = null; else if (this.slotQuietAt === null) this.slotQuietAt = now + 2000;
+        if (!shown || o.target !== 'shown') this.slotQuietAt = null; else if (this.slotQuietAt === null) this.slotQuietAt = now + 2000;
         const held = this.away && num(this.heldUntil) && now < this.heldUntil;
         const watch = now - this.slotWatch < 3000 || (num(this.doorMoveAt) && now - this.doorMoveAt < T.slotDoorMs);
         const first = num(this.slotQuietAt) && now >= this.slotQuietAt;
@@ -700,7 +739,8 @@ class Engine extends EventEmitter {
         // keep speed and rpm fresh: the car notifies only on change
         if (this.sig) {
             // the messages' provider gone for a moment: what it then sends again is no new message
-            if (this.sig.up(Sg.KI_IFACE)) this.kiUp = true; else if (this.kiUp) this.kiGoneAt = now;
+            if (this.sig.up(Sg.KI_IFACE)) { this.kiUp = true; if (this.kiUpAt === null) this.kiUpAt = now; } else if (this.kiUp) this.kiGoneAt = now;
+            this._providers(now);
             this._pollMoving(now);
             // the tyres, while the tyre block is chosen (the car is not known to notify them)
             if ((this.get('leftBlock') || 'tyres') === 'tyres' && now - (this.tyrePollAt || -1e12) >= T.tyrePollMs) {
@@ -782,6 +822,8 @@ class Engine extends EventEmitter {
             const min = Math.floor(ms / 60000) % 1440;
             t.clock = { h: Math.floor(min / 60), m: min % 60 };
         }
+        // the tyres, where they are read: over when no read has brought them for a while
+        Object.keys(this.tyreRead).forEach((k) => { if (now - this.tele.validAt(k) > T.tyreStaleMs) t[k] = null; });
         return t;
     }
 
@@ -829,6 +871,8 @@ class Engine extends EventEmitter {
     stopDemo(why) {
         if (!this.demo) return;
         this.demo = null;
+        this.glide.reset(null);          // the needles stand on the car's own revs at once, with nothing of the demo's in them
+        this.lead = new Lead();
         this.log.info('demo stopped' + (why ? ': ' + why : ''));
     }
     _demoSnap(now) {
@@ -841,7 +885,7 @@ class Engine extends EventEmitter {
             clock: live.clock || d.clock, dayNight: live.dayNight,
         };
     }
-    restore() { this.restoreOn = true; this.log.info('BMW display restored by the user'); this._tick(); }
+    restore() { this.stopDemo('BMW display now'); this.test = false; this.restoreOn = true; this.log.info('BMW display restored by the user'); this._tick(); }
     resume() { this.restoreOn = false; this.log.info('M Track resumed by the user'); this._tick(); }
     testPattern(on) {
         if (on && !this._parked()) return 'The test pattern shows only while the car is parked';
@@ -893,10 +937,10 @@ class Engine extends EventEmitter {
             demo: !!this.demo, test: this.test, restore: this.restoreOn, parked: this._parked(),
             renderer: o, signals: sigs,
             // fresh as each is meant to be: speed and rpm by their guard timeouts, the tyres by their 10 s reads
-            telemetry: this.tele.table({ speed: 1000, rpm: 1500, tyreP: 2.5 * T.tyrePollMs, tyreT: 2.5 * T.tyrePollMs, tyreTarget: 2.5 * T.tyrePollMs }),
+            telemetry: this.tele.table({ speed: 1000, rpm: 1500, tyreP: T.tyreStaleMs, tyreT: T.tyreStaleMs, tyreTarget: T.tyreStaleMs }),
             scale: sc, cold, shift: this.out ? this.lastShift : null,
             bc: { mode: this.get('bcMode'), page: this.pages.current(), clicks: this.bc.clicks, source: this.bc.lastSource,
-                available: this.bc.available(), lastAt: this.lastBc || null, peekLeft: this.peek.left(now) },
+                available: this.bc.available(), ago: this.lastBc ? now - this.lastBc : null, peekLeft: this.peek.left(now) },
             errors: this.guard.count(), tripped: this.guard.tripped(), killed: this.killed, killPath: this.killPath,
             msgRate: Math.round(this.rate.msgs.per(now)),
             // frames sent a second and the longest wait between two; new rpm values a second, as the car sent them and as read

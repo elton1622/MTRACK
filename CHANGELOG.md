@@ -1,5 +1,36 @@
 # Changelog
 
+## M Track 0.5.8 (2026-12-23)
+
+A pass through all of the code. Nothing here changes how the cluster looks; everything below was wrong or could go wrong.
+
+**The Store's build is quicker.** The head unit tried each group of the car's extra signals with a run of its own, some 3 s each: 15 runs and
+39 s on the G21 with 0.3.8. All of them are now tried at once, which makes 2 runs where nothing is refused, as it seems to be there; only what is refused
+is still looked for step by step. How long it takes on the car is to be seen. A run that is cut off no longer counts as a refusal.
+
+On the cluster:
+
+- **The head unit's clock may jump** (when the car sets it after a start) without M Track taking the newest speed for an old one and giving
+  way for a moment. All ages and waits now count on a clock of their own.
+- **Values that have ended go.** Tyre pressures the car stops answering for turn into dashes after 25 s, and so do the values of a part of the car that has gone
+  silent for good, after 3 s. Before, the last ones stayed for ever.
+- **No BMW sign beside the rev bracket** in the moment before M Track draws its own from the car's second source of limits.
+- **An old Check Control message** that the car reads back when that part of it comes up late is no longer taken for a new one, and an empty one is none.
+- **The texts stay lit when the head unit is held up**: after a pause all of them were renewed at once, and could run out together a moment later.
+- The needles start from the car's own revs when the demo ends. *BMW display now* also ends a demo and the test pattern, and the test pattern fades with the
+  watchdog and gives way as the theme does.
+- The average consumption is the one since the reset, never another trip's in its place. A changed pressure unit is followed. The mph line makes room for the bar of an open door.
+- A signal that could not be subscribed at the start is tried again every 15 s, and a question the car never answers no longer stops the asking.
+
+On the centre screen:
+
+- **The iDrive knob works in the lists that open over a page** (a setting's values, Car signals), starting at the value in use; pushed left, it closes the list and stands where it was.
+- **Every setting has its row**: *Bottom row* (Appearance) and the last ones of Diagnostics had no room. A second tap no longer
+  presses what lay under a list. Long texts are made to fit or go on in the next line instead of being cut.
+- **"Start with the car" off means off**: M Track starts when you open it. Before, it started with the car all the same.
+
+The emulator's scenarios now check what is drawn, not only that M Track shows.
+
 ## M Track 0.5.7 (2026-12-23)
 
 - **The shift lights have a soft halo**: one around all the lit ones of a side, in their colours, and each light is brightest along its middle. Before, it was

@@ -77,8 +77,10 @@ the conditions all hold again, it waits 1 s before showing.
 | BMW's BC card (BC peek) | BC button setting "Show BMW's BC" after a press | setting |
 | BMW display in this driving mode | the mode is set to BMW cluster | settings |
 
+All of these times count on a clock that nobody sets (`mt_clock.js`): the head unit's own time jumps when the car sets it.
+
 Speed and rpm are notified by the car only when they change. When no notification has come for a moment (rpm
-40 ms, speed 100 ms), M Track asks the car (the getter, one request at a time, backing off after failures). A speed that stops completely is
+40 ms, speed 100 ms), M Track asks the car (the getter, one request at a time, given up when unanswered for 2 s, backing off after failures). A speed that stops completely is
 therefore released, not frozen on screen.
 
 ## If the app itself stops
@@ -87,7 +89,7 @@ therefore released, not frozen on screen.
 - **Hang (the Node process alive but stuck):** every effect layer's alpha (the rev brackets, dials, shift lights, gear
   and speed) follows a shared value whose own value is 1. While showing, M Track restarts an animation every
   200 ms that holds it at 1 for 1.2 s and then fades it to 0 in 0.3 s. Text layers cannot follow a shared value, so the
-  colour of each one that shows something gets a fade of its own, re-armed every 1.5 s, holding for 3 s. If the app hangs, a KOMBI that
+  colour of each one that shows something gets a fade of its own, re-armed every 1.5 s (a few at a time, those nearest their end first), holding for 3 s. If the app hangs, a KOMBI that
   plays renderer animations has the speed, gear and rpm gone 1.3 to 1.5 s later and the texts within
   1.5 to 3.3 s, and BMW's cluster shows. Until 0.5.5 the hold was 0.45 s: shorter than a busy head unit sometimes keeps an app waiting, so
   the theme could blink with nothing wrong. A frozen speed can now stand for about as long as one the car stops sending (1 s) plus the
@@ -106,18 +108,20 @@ therefore released, not frozen on screen.
   invented. The rev pointers move smoothly between the car's rpm values: for a moment they run on along the recent
   change, at most 150 rpm (2.5 % of the diesel's scale) past the last value, and come back to it when no new one
   follows. The shift lights go by the car's value (and their own *Light-up lead*, 40 ms by default). The car sends most values only when they change, so between messages the last valid one
-  stays; speed and rpm are asked for when none came for a moment (above), and the clock runs on from the cluster's
+  stays, as long as what sends it is there: 3 s after a provider has gone its values are dashes, too (a door or a gear is then not known). Not the Check Control's: a
+  warning is over when the car says so. Speed and rpm are asked for when none came for a moment (above), and the clock runs on from the cluster's
   last time (the cluster's own --:-- is kept).
-- The tyre pressures and temperatures are BMW's own TPMS values, read (never written) every 10 s; BMW's TPMS
+- The tyre pressures and temperatures are BMW's own TPMS values, read (never written) every 10 s, and dashes after 25 s without an answer; BMW's TPMS
   telltale and its tyre page stay the authority. The pressure unit (bar, psi or kPa) is taken from the first value
-  that says it for sure (an inflated tyre) and then holds, so a flat tyre reads as one. M Track only colours a tyre amber when it is 0.3 bar under the
+  that says it for sure (an inflated tyre) and then holds, so a flat tyre reads as one; only when all tyres say another does it change. M Track only colours a tyre amber when it is 0.3 bar under the
   car's own target pressure, and shows nothing it does not receive.
 - The speed is the car's `statusCarSpeed2` (the vehicle speed). BMW's speedometer usually reads a little high by
   design. **Speed calibration** (0 to +6 %, default 0) lets the number match BMW's; it never reads below the
   vehicle speed.
 - The demo plays simulated values only while the car is parked (speed ≤ 3 km/h, in P or N, speed signal fresh; no
   gear known is not parked), marked **DEMO** on the cluster, and stops the moment the car moves. The test pattern has
-  the same rule, and gives way for every reason the theme does (a Check Control message, BMW display now, ...).
+  the same rule, gives way for every reason the theme does (a Check Control message, BMW's list, ...), and fades with the watchdog like it.
+  *BMW display now* ends both.
 
 ## Before driving with it
 

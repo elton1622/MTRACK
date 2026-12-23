@@ -6,17 +6,21 @@
  * Nothing here writes to the car: every interface is subscribed (notifications) or read (getters). The BC
  * button is only watched; the factory button keeps working as it always does.
  *
- *   const sig = new Signals({ source, log, guard, onSignal });
- *   sig.start()        subscribes, one interface after another (the native binding wants that)
+ *   const sig = new Signals({ source, log, guard, onSignal, now });
+ *   sig.start()        subscribes, one interface after another (the native binding wants that); one that fails is tried
+ *                      again every TIMING.resubMs
  *   sig.poll(key)      asks the car for a value now (speed, rpm: when no notification came lately; the tyres)
  *   sig.stop()
  *   sig.status()       { iface: 'available' | 'waiting' | 'error: ...' }
+ *   sig.up(iface)      its provider is there; sig.since(iface): when it was subscribed, null before; sig.tells(): the
+ *                      binding says who is there
  *
  * source: the kit's signals module ({ watch(iface, instance, handlers, log) }), or the emulator's feed
  * (mt_emufeed.js) when MTRACK_EMU_FEED is set - never on a car.
  */
 
 const C = require('./mt_config');
+const { mono } = require('./mt_clock');
 
 const CC_IFACE = 'de.bmw.infotainment.checkcontrol.CheckControlMaster', KI_IFACE = 'de.bmw.infotainment.KombiInterface_2';
 
@@ -58,33 +62,48 @@ class Signals {
         this.log = o.log;
         this.guard = o.guard || ((n, fn) => fn);
         this.onSignal = o.onSignal;
+        this.now = o.now || mono;
         this.subs = {};
         this.st = {};
-        this.inFlight = {};
+        this.at = {};              // iface -> when it was subscribed
+        this.again = null;         // the timer that tries the failed ones again
+        this.inFlight = {};        // key -> { at } of the read under way
         this.fails = {};
         this.stopped = false;
     }
     async start() {
-        for (let i = 0; i < SUBSCRIPTIONS.length && !this.stopped; i++) {
-            const s = SUBSCRIPTIONS[i], iface = s[0];
+        await this._subscribe(SUBSCRIPTIONS);
+        this.log.info('signals: ' + Object.keys(this.st).map((k) => k.split('.').pop() + ' ' + this.st[k]).join(', '));
+    }
+    /** Subscribes these, one after another; what fails (a busy head unit at the start) is tried again later. */
+    async _subscribe(list) {
+        const failed = [];
+        for (let i = 0; i < list.length && !this.stopped; i++) {
+            const s = list[i], iface = s[0];
             const handlers = {};
             const fields = this._inConfig(iface, s[2]);
             if (!fields.length) { this.st[iface] = 'not in this build'; continue; }
             fields.forEach((field) => {
                 handlers[field] = this.guard('signal ' + field, (v) => { this._heard(iface, field); this.onSignal(iface, field, v); });
             });
-            this.st[iface] = 'waiting';
-            try {
-                const sub = await this.source.watch(iface, s[1], handlers, this.log);
-                if (this.stopped) { if (sub && sub.shutdown) sub.shutdown(); return; }
-                this.subs[iface] = sub;
-                this.st[iface] = sub && sub.error ? 'error: ' + sub.error : 'subscribed';
-            } catch (e) {
-                this.st[iface] = 'error: ' + (e && e.message || e);
-            }
+            const was = this.st[iface];
+            if (!was) this.st[iface] = 'waiting';
+            let sub = null, error = '';
+            try { sub = await this.source.watch(iface, s[1], handlers, was ? null : this.log); error = sub && sub.error ? String(sub.error) : ''; } catch (e) { error = String(e && e.message || e); }
+            if (this.stopped) { this._close(sub); return; }
+            this.at[iface] = this.now();
+            if (error) { this._close(sub); failed.push(s); this.st[iface] = 'error: ' + error; continue; }
+            this.subs[iface] = sub;
+            this.st[iface] = 'subscribed';
+            if (was) this.log.info('signals: ' + iface.split('.').pop() + ' subscribed after all');
         }
-        this.log.info('signals: ' + Object.keys(this.st).map((k) => k.split('.').pop() + ' ' + this.st[k]).join(', '));
+        // (without the native module, on a PC, nothing ever will)
+        const again = failed.filter((s) => !/native module/.test(this.st[s[0]]));
+        if (!again.length || this.stopped) return;
+        this.again = setTimeout(this.guard('signals again', () => { this.again = null; return this._subscribe(again); }), C.TIMING.resubMs);
+        if (this.again.unref) this.again.unref();
     }
+    _close(sub) { try { if (sub && sub.shutdown) sub.shutdown(); } catch (e) { /* closing */ } }
     /** The fields the app's own config of an interface has (the kit's loadConfig); all of them when that cannot be told. */
     _inConfig(iface, fields) {
         if (typeof this.source.loadConfig !== 'function') return fields;
@@ -104,30 +123,36 @@ class Signals {
     poll(key, now) {
         const p = POLL[key];
         const sub = p && this.subs[p[0]];
-        if (!sub || !sub.proxy || typeof sub.proxy.getValue !== 'function' || this.inFlight[key]) return;
+        if (!sub || !sub.proxy || typeof sub.proxy.getValue !== 'function') return;
+        // (one the car never answers must not end the reading: given up after readMs, and an answer after that is too old)
+        if (this.inFlight[key] && now - this.inFlight[key].at < C.TIMING.readMs) return;
         const f = this.fails[key];
         if (f && f.n >= 3 && now - f.at < C.TIMING.pollBackoffMs && now >= f.at) return;
-        this.inFlight[key] = true;
-        const done = () => { this.inFlight[key] = false; };
+        const me = this.inFlight[key] = { at: now };
+        const mine = () => { const yes = this.inFlight[key] === me; if (yes) this.inFlight[key] = null; return yes; };
         let pr;
-        try { pr = sub.proxy.getValue(p[1], 500); } catch (e) { done(); return; }
+        try { pr = sub.proxy.getValue(p[1], 500); } catch (e) { mine(); return; }
         Promise.resolve(pr).then(this.guard('poll ' + key, (v) => {
-            done();
+            if (!mine()) return;
             this.fails[key] = null;
             this.onSignal(p[0], p[1], v, true);
         }), () => {
-            done();
+            if (!mine()) return;
             const g = this.fails[key] || { n: 0, at: 0 };
             this.fails[key] = { n: g.n + 1, at: now };
         });
     }
     stop() {
         this.stopped = true;
-        Object.keys(this.subs).forEach((k) => { try { const s = this.subs[k]; if (s && s.shutdown) s.shutdown(); } catch (e) { /* stopping */ } });
+        if (this.again) clearTimeout(this.again);
+        this.again = null;
+        Object.keys(this.subs).forEach((k) => this._close(this.subs[k]));
         this.subs = {};
     }
     /** Whether an interface's provider answers right now. */
     up(iface) { const s = this.subs[iface]; return !!(s && s.available); }
+    since(iface) { return this.at[iface] === undefined ? null : this.at[iface]; }
+    tells() { return Object.keys(this.subs).some((k) => this.up(k)); }
     status() {
         const out = {};
         Object.keys(this.st).forEach((k) => {

@@ -15,7 +15,7 @@ class MockClient extends EventEmitter {
     asset(o) { return this._ref('asset', o); } effect(o) { return this._ref('effect', o); } text(o) { return this._ref('text', o); }
     font(a, o) { return this._ref('font', o); } value(o) { return this._ref('value', o); }
     pixels(r, rects, px) { this.sent.push(['pixels', r, px.length]); return true; }
-    uniform(r, name, v) { this.sent.push(['uniform', r, name, v]); } bind() {} link() {}
+    uniform(r, name, v) { this.sent.push(['uniform', r, name, v]); } bind() {} link(r, name, v) { this.sent.push(['link', r, name, v]); }
     set(r, o) { this.sent.push(['set', r, o]); } setText(r, t) { this.sent.push(['setText', r, t]); return true; }
     textStyle(r, o) { this.sent.push(['textStyle', r, o]); return true; }
     animate(r, o) { this.sent.push(['animate', r, o]); return 7; } stop(r, a) { this.sent.push(['stop', r, a]); }
@@ -192,18 +192,26 @@ module.exports = {
         const dim = textAnims.map((a) => a[2].keys.split(' ')[0].slice(2).split(',').map(Number)).filter((c) => c[3] < 1);
         dim.forEach((c) => assert.ok(c[0] <= c[3] + 1e-9 && c[1] <= c[3] + 1e-9 && c[2] <= c[3] + 1e-9, 'premultiplied ' + c));
         c.sent = [];
-        // from then on spread out: never all of them at once, each one again long before its fade would begin
-        const at = {}, most = []; let all = 0;
+        // from then on spread out: never all of them at once, each one again before its fade would begin
+        const at = {}, most = [], late = []; let all = 0;
         textAnims.forEach((a) => { at[a[1]] = t; });
         for (let k = 0; k < 45; k++) {
             t += T.watchdogArmMs; c.sent = []; out.watchdog(true);
             const a = c.sent.filter((x) => x[0] === 'animate' && x[2].property === 'uniform');
             most.push(a.length); all += a.length;
-            a.forEach((x) => { assert.ok(t - at[x[1]] <= T.textArmMs + T.watchdogArmMs, 'again after ' + (t - at[x[1]])); at[x[1]] = t; });
-            Object.keys(at).forEach((k2) => assert.ok(t - at[k2] < T.textHoldMs / 2 + T.watchdogArmMs));
+            a.forEach((x) => { late.push(t - at[x[1]]); at[x[1]] = t; });
+            Object.keys(at).forEach((k2) => assert.ok(t - at[k2] < T.textHoldMs - T.watchdogArmMs, 'again after ' + (t - at[k2])));
         }
-        assert.ok(Math.max.apply(null, most) <= Math.ceil(up.length / 5) + 1, 'at most ' + Math.max.apply(null, most) + ' in one go');
+        assert.ok(late.every((x) => x >= T.textArmMs) && late.slice(-20).every((x) => x <= T.textArmMs + 2 * T.watchdogArmMs), 'no sooner than need be');
+        assert.ok(Math.max.apply(null, most) <= T.textsAtOnce, 'at most ' + Math.max.apply(null, most) + ' in one go');
         assert.ok(all / (45 * T.watchdogArmMs / 1000) < 25, Math.round(all / 9) + ' a second');
+        // all armed at once again (a new colour for the night), and the app held up: spread out again by themselves
+        [() => V.TEXTS.forEach((x) => { if (out._textUp(x.name)) out._armText(x.name); }), () => { t += 2 * T.textArmMs; out.watchdog(true); }].forEach((bulk, i) => {
+            bulk();
+            const n = [], seen = {};
+            for (let k = 0; k < 30; k++) { t += T.watchdogArmMs; c.sent = []; out.watchdog(true); const a = c.sent.filter((x) => x[0] === 'animate' && x[2].property === 'uniform'); n.push(a.length); a.forEach((x) => { seen[x[1]] = true; }); }
+            assert.ok(Math.max.apply(null, n) <= T.textsAtOnce && Object.keys(seen).length === up.length, (i ? 'held up: ' : 'recoloured: ') + n.join(' '));
+        });
         // a text that goes: its fade goes with it; one that comes gets its own
         const name = up.filter((x) => /^p(FL|FR)$/.test(x.name))[0].name, ref = out.refs[name];
         const V2 = (acc) => V.build({ t: { speed: 50, rpm: 2000, oil: 90, coolant: 90, stage: 'D', gear: 3, mode: 'sport', clock: { h: 7, m: 5 } }, sc, cold: null, rpm: 2000,
@@ -280,6 +288,7 @@ module.exports = {
         const badge = c.sent.filter((x) => x[0] === 'uniform' && x[1] === ref && x[2] === 'u_badgeWin').pop();
         assert.deepStrictEqual(badge[3], view.uniforms.bg.u_badgeWin);
         assert.strictEqual(badge[3][0], 906);
+        assert.ok(c.sent.some((x) => x[0] === 'link' && x[1] === ref && x[2] === 'u_alive' && x[3] === out.alive), 'it goes with the watchdog, like the theme');
         c.emit('layer', ref, 'error', 'effect did not compile');
         assert.strictEqual(out.state().layerError, '');
     },

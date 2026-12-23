@@ -11,6 +11,7 @@
  * the hold. Severe reasons (off, kill file, error trip) close the renderer connection altogether.
  */
 const C = require('./mt_config');
+const { mono } = require('./mt_clock');
 
 const num = (v) => typeof v === 'number' && isFinite(v);
 
@@ -111,7 +112,7 @@ class Supervisor {
  * promise is logged (at most once per name every 10 s) and counted; `limit` errors within `windowMs` trip it.
  */
 function createErrorGuard(o) {
-    const log = o.log, now = o.now || Date.now;
+    const log = o.log, now = o.now || mono;
     const limit = o.limit || C.TIMING.errorLimit, windowMs = o.windowMs || C.TIMING.errorWindowMs;
     let times = [], tripped = false, lastAt = null;
     const lastLog = Object.create(null), onTrip = [], onError = [];

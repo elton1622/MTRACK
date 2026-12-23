@@ -13,13 +13,15 @@
  *   find(file) -> { ok, error, interfaces, hits: [{ iface, name, kind, access, strong, instances, via }] }   (strong
  *                 first; via: found by what is in its type, not by its name: the member that says it)
  *   grouped(res, width) -> lines: each interface's full name, then its members
+ *   survey(width, loadConfig, file) -> all of that for the pages, from one reading of the file (it is big: megabytes)
  *   new Live({ signals, targets, log }): start() / stop() / lines(width) -> each signal's latest value as it came,
  *                 limit(now) -> the limit M Track may draw, limiter(now) -> the limiter's state, cruise(now) -> the cruise control's, providers(width) -> which of them this car has,
  *                 limiterLines(width), limiterNames(res, width) -> all that may say the limiter's state: values, changes; names
  */
 const fs = require('fs');
 const { Sign, Limiter, Cruise, bare } = require('./mt_sign');
-const { about, aboutPath, membersAbout, flat, Changes, KEEP } = require('./mt_members');
+const { about, aboutPath, holding, membersAbout, flat, Changes, KEEP } = require('./mt_members');
+const { mono } = require('./mt_clock');
 
 const CATALOG = process.env.MTRACK_SOMEIP_CATALOG || '/etc/oap/someip/someip-interfaces.json';
 /** Names that say it outright, then names that may. */
@@ -68,7 +70,7 @@ function find(file) {
     if (!have || typeof have !== 'object') { out.error = 'the interface list has another shape'; return out; }
     out.ok = true;
     out.datatypes = db.datatypes && typeof db.datatypes === 'object' ? db.datatypes : {};
-    const memo = {};
+    const memo = {}, held = holding(out.datatypes);
     const inside = (f) => (!f || typeof f !== 'object' ? '' : typeof f.dataRef === 'string' ? saysLimit(f.dataRef, out.datatypes, memo, 0)
         : (Array.isArray(f.outputs) ? f.outputs : []).reduce((a, m) => a || (m && strongName(String(m.name)) ? m.name : m && saysLimit(m.dataRef, out.datatypes, memo, 0)) || '', ''));
     const ids = db.instanceIDs && typeof db.instanceIDs === 'object' ? db.instanceIDs : {};
@@ -76,7 +78,7 @@ function find(file) {
         if (!f || typeof f !== 'object' || /^setting/.test(name)) return;
         const refs = typeof f.dataRef === 'string' ? [{ path: '', ref: f.dataRef }] : (Array.isArray(f.outputs) ? f.outputs : []).filter((m) => m && m.name).map((m) => ({ path: String(m.name), ref: m.dataRef }));
         const named = about(name) || about(iface.split('.').pop()), members = named ? refs : [];
-        if (!named) refs.forEach((x) => { if (x.path && about(x.path)) members.push(x); else membersAbout(x.ref, out.datatypes).forEach((m) => members.push({ path: (x.path ? x.path + '.' : '') + m.path, ref: m.ref })); });
+        if (!named) refs.forEach((x) => { if (x.path && about(x.path)) members.push(x); else membersAbout(x.ref, out.datatypes, 0, held).forEach((m) => members.push({ path: (x.path ? x.path + '.' : '') + m.path, ref: m.ref })); });
         if (members.length) out.about.push({ iface, name, kind, named, members, access: (usable(f.getter) ? 'r' : '') + (f.notifier || f.event ? 's' : '') });
     };
     Object.keys(have).sort().forEach((iface) => {
@@ -242,6 +244,21 @@ function types(res, width, loadConfig) {
     return out;
 }
 
+/** The members of one of find()'s `about` and what they are, as text. */
+const aboutText = (a, datatypes) => a.members.map((m) => (m.path ? m.path + ': ' : '') + typeText(listType(m.ref, datatypes), 1, 8)).join(',  ');
+
+/**
+ * All the pages list of the head unit's interface list, from one reading: { ok, error, interfaces, count, names: lines,
+ * types: lines, about: [{ iface, name, kind, access, named, text }] }. The list itself is let go again: it is megabytes, and
+ * the app keeps only what it shows.
+ */
+function survey(width, loadConfig, file) {
+    const res = find(file);
+    if (!res.ok) return { ok: false, error: res.error, interfaces: 0, count: 0, names: [], types: [], about: [] };
+    return { ok: true, error: '', interfaces: res.interfaces, count: res.hits.length, names: grouped(res, width), types: types(res, width, loadConfig),
+        about: res.about.map((a) => ({ iface: a.iface, name: a.name, kind: a.kind, access: a.access, named: a.named, text: aboutText(a, res.datatypes) })) };
+}
+
 /** A value as it came, short enough to read on a photo. */
 function show(v) {
     if (v === undefined) return '(nothing yet)';
@@ -289,13 +306,13 @@ function limiterPart(v, depth) {
 const when = (h) => '  ' + h.at + '  ' + (h.sp === null ? '  -' : (h.sp < 10 ? '  ' : h.sp < 100 ? ' ' : '') + h.sp) + ' km/h  ';
 class Live {
     constructor(o) {
-        this.now = o.now || Date.now;
+        this.now = o.now || mono;
         this.signals = o.signals; this.log = o.log; this.targets = o.targets || [];
         this.file = o.file || null; this.speed = o.speed || (() => null); this.onGear = o.gear || null; this.gearNo = null; this.gearSeen = {}; this.keep = o.keep || 8;
         this.lookMs = o.lookMs === undefined ? 250 : o.lookMs;
         this.clock = o.clock || (() => { const d = new Date(), p = (n) => (n < 10 ? '0' : '') + n; return p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds()); });
         this.rows = []; this.subs = []; this.running = false; this.ready = 0; this.gen = 0;
-        this.saved = {}; this.dirty = false; this.saveTimer = null; this.lookTimer = null; this.lookAt = 0;
+        this.saved = {}; this.oftens = {}; this.dirty = false; this.saveTimer = null; this.lookTimer = null; this.lookAt = 0;
         this.up = {};                              // iface -> when its provider was first seen there
         this.scale = null;                         // how displaySpeedLimit counts, once a sign told (mt_sign.js)
         this.byIface = {}; this.signSub = {}; this.lim = new Limiter();
@@ -308,6 +325,7 @@ class Live {
                 const d = JSON.parse(fs.readFileSync(this.file, 'utf8'));
                 if (d && d.v === 1 && d.rows && typeof d.rows === 'object') this.saved = d.rows;
                 if (d && d.up && typeof d.up === 'object') this.up = d.up;
+                if (d && d.often && typeof d.often === 'object') Object.keys(d.often).forEach((k) => { if (Array.isArray(d.often[k])) { this.oftens[k] = {}; d.often[k].forEach((p) => { this.oftens[k][p] = true; }); } });
                 if (d && (d.scale === 'kmh' || d.scale === 'class')) this.scale = d.scale;
             } catch (e) { /* none yet */ }
         }
@@ -323,8 +341,10 @@ class Live {
         const old = this.saved[iface + '.' + name];
         const all = Array.isArray(old) ? old.filter((h) => h && typeof h.text === 'string') : [], wide = all.some((h) => typeof h.p === 'string');
         const hist = all.slice(wide ? -KEEP : -this.keep);
-        return { iface, name, kind, n: 0, value: undefined, error: '', hist, last: hist.length && !wide ? hist[hist.length - 1].text : null, seen: 0, pending: false, changes: wide ? new Changes(hist) : null };
+        return { iface, name, kind, n: 0, value: undefined, error: '', hist, last: hist.length && !wide ? hist[hist.length - 1].text : null, seen: -1e12, pending: null, changes: wide ? this._changes(iface + '.' + name, hist) : null };
     }
+    /** The changes of a big signal, with the measurements in it known from before. */
+    _changes(key, hist) { return new Changes(hist, this.oftens[key] || (this.oftens[key] = {})); }
     /** A value came. A signal that comes many times a second is looked at four times a second at most (the rest only counted). */
     _got(r, v) {
         r.n++; r.value = v;
@@ -337,11 +357,13 @@ class Live {
             if (!this.gearSeen[n]) { this.gearSeen[n] = true; if (this.log) this.log.info('car signals: ' + DISPLAY_GEAR[1] + ' ' + n); }
             this.onGear(n);
         }
-        const t = Date.now();
-        if (t - r.seen < (r.changes && this.lookMs ? WIDE_LOOK_MS : this.lookMs) && t >= r.seen) { r.pending = true; return; }
-        r.seen = t; r.pending = false;
-        this._note(r, v);
+        const t = this.now();
+        if (t - r.seen < (r.changes && this.lookMs ? WIDE_LOOK_MS : this.lookMs)) { r.pending = { v, at: this.clock(), kmh: this._kmh() }; return; }
+        this._settle(r);
+        r.seen = t;
+        this._note(r, v, this.clock(), this._kmh());
     }
+    _kmh() { const sp = this.speed(); return typeof sp === 'number' && isFinite(sp) ? Math.round(sp) : null; }
     /** The limiter's state: from its own signal, or, while that says nothing, from another one that does (the display data). */
     _limiterFrom(r, v) {
         if (r === this.limOwn && r !== this.limRow) { this.limRow = r; this.lim = new Limiter(); }       // BMW's own, there after all
@@ -363,22 +385,22 @@ class Live {
         this.accSeen[key] = true;
         if (this.log) this.log.info('car signals: cruise control: ' + key);
     }
-    _settle() { this.rows.forEach((r) => { if (r.pending) { r.pending = false; this._note(r, r.value); } }); }
-    _note(r, v) {
-        const sp = this.speed(), kmh = typeof sp === 'number' && isFinite(sp) ? Math.round(sp) : null;
-        if (r.changes) { if (r.changes.feed(v, this.clock(), kmh)) { this.dirty = true; this._saveSoon(); } return; }
+    /** Notes the value that came too soon after the last one looked at, with its own time and speed (of one row, or of all). */
+    _settle(one) { (one ? [one] : this.rows).forEach((r) => { const p = r.pending; if (p) { r.pending = null; this._note(r, p.v, p.at, p.kmh); } }); }
+    _note(r, v, at, kmh) {
+        if (r.changes) { if (r.changes.feed(v, at, kmh)) { this.dirty = true; this._saveSoon(); } return; }
         // (without the counter and checksum some messages carry: those alone are no change)
         let text = bare(v);
         if (text.length > WIDE && v && typeof v === 'object') {
-            r.changes = new Changes(r.hist);
-            r.changes.feed(v, this.clock(), kmh);
+            r.changes = this._changes(r.iface + '.' + r.name, r.hist);
+            r.changes.feed(v, at, kmh);
             return;
         }
         try { text = show(JSON.parse(text)); } catch (e) { /* as it is */ }
         text = text.slice(0, 700);
         if (text === r.last) return;
         r.last = text;
-        r.hist.push({ at: this.clock(), sp: kmh, text });
+        r.hist.push({ at, sp: kmh, text });
         while (r.hist.length > this.keep) r.hist.shift();
         this.dirty = true;
         this._saveSoon();
@@ -401,7 +423,9 @@ class Live {
         const id = ++this.saveId;
         const rows = {};
         this.rows.forEach((r) => { if (r.hist.length) rows[r.iface + '.' + r.name] = r.hist; });
-        const text = JSON.stringify({ v: 1, rows, up: this.up, scale: this.scale || undefined }), tmp = this.file + (later ? '.new' : '.last');
+        const often = {};
+        Object.keys(this.oftens).forEach((k) => { const l = Object.keys(this.oftens[k]); if (l.length) often[k] = l; });
+        const text = JSON.stringify({ v: 1, rows, up: this.up, often, scale: this.scale || undefined }), tmp = this.file + (later ? '.new' : '.last');
         const failed = (e) => { if (e && this.log) this.log.warn('car signals: history not saved: ' + e.message); };
         if (later) {
             this.saving++;
@@ -413,7 +437,7 @@ class Live {
         try { fs.writeFileSync(tmp, text); fs.renameSync(tmp, this.file); } catch (e) { failed(e); }
     }
     /** Forgets the changes kept (a new drive to record). */
-    clear() { this.rows.forEach((r) => { r.hist = []; r.last = null; r.changes = null; }); this.dirty = true; this.save(); }
+    clear() { this.oftens = {}; this.rows.forEach((r) => { r.hist = []; r.last = null; r.changes = null; r.pending = null; }); this.dirty = true; this.save(); }
     /** The interfaces M Track's own sign may be read from here. */
     signs() { return Object.keys(SIGN).map((k) => this.signSub[k]).filter(Boolean); }
     /**
@@ -455,19 +479,25 @@ class Live {
     _there(iface) { const s = this.byIface[iface]; return !!(s && !s.error && (s.available || !s.told && this.rows.some((r) => r.iface === iface && r.n > 0))); }
     /**
      * Every 2 s: which providers are there (kept with the time, across restarts: a drive tells which this car has at
-     * all), and which send so much that listening to them costs more than they are worth here.
+     * all), and which send so much, twice running, that listening to them costs more than they are worth here. Never one
+     * the theme is drawn from: LIM ASSIST, the cruise control and BMW's warning about the car ahead come from it.
      */
     _look() {
-        const t = Date.now(), dt = t - this.lookAt;
+        const t = this.now(), dt = t - this.lookAt;
+        if (dt < 1000) return;                               // (held up: the next one just after it; no rate from that)
         this.lookAt = t;
+        this._settle();
         this.targets.forEach((g) => {
             const s = this.byIface[g.iface];
             if (!s || s.closed) return;
             if (s.available) s.told = true;                  // this binding does say who is there
             if (this._there(g.iface) && !this.up[g.iface]) { this.up[g.iface] = this.clock(); this.dirty = true; this._saveSoon(); }
-            const rows = this.rows.filter((r) => r.iface === g.iface), n = rows.reduce((a, r) => a + r.n, 0), rate = dt > 0 ? (n - (s.count || 0)) * 1000 / dt : 0;
+            const rows = this.rows.filter((r) => r.iface === g.iface), n = rows.reduce((a, r) => a + r.n, 0), rate = (n - (s.count || 0)) * 1000 / dt;
             s.count = n;
-            if (rate <= (g.about || DISPLAY_DATA.test(g.iface.split('.').pop()) ? BUSY_ABOUT : BUSY) || rankOf(g.iface, '') < RANK.length) return;
+            const used = [this.limRow, this.accRow].some((r) => r && r.iface === g.iface);
+            const much = !used && !(rate <= (g.about || DISPLAY_DATA.test(g.iface.split('.').pop()) ? BUSY_ABOUT : BUSY) || rankOf(g.iface, '') < RANK.length);
+            s.busy = much ? (s.busy || 0) + 1 : 0;
+            if (s.busy < 2) return;
             s.closed = true;
             rows.forEach((r) => { r.error = 'closed: ' + Math.round(rate) + ' a second'; });
             if (this.log) this.log.info('car signals: ' + g.iface + ' sends ' + Math.round(rate) + ' a second: closed');
@@ -488,12 +518,12 @@ class Live {
         this.running = true; this.ready = 0;
         this.startAt = this.now(); this.signSaid = false;
         const gen = ++this.gen;
-        this.rows.forEach((r) => { r.n = 0; r.value = undefined; r.error = ''; r.none = false; if (r.changes) r.changes = new Changes(r.hist); });
+        this.rows.forEach((r) => { r.n = 0; r.value = undefined; r.error = ''; r.none = false; r.seen = -1e12; r.pending = null; if (r.changes) r.changes = this._changes(r.iface + '.' + r.name, r.hist); });
         const row = (iface, name) => this.rows.filter((r) => r.iface === iface && r.name === name)[0];
         this.sign = new Sign({ scale: this.scale });
         this.lim = new Limiter();
         this.byIface = {};
-        this.lookAt = Date.now();
+        this.lookAt = this.now();
         this.lookTimer = setInterval(() => this._look(), 2000);
         if (this.lookTimer.unref) this.lookTimer.unref();
         const got = (r) => (v) => { const s = this.byIface[r.iface]; if (this.running && this.gen === gen && !(s && s.closed)) this._got(r, v); };
@@ -571,7 +601,8 @@ class Live {
         const isAbout = (r) => aboutPath(last(r)) || aboutPath(r.name), first = (a, b) => (shown(a) ? 0 : 1) - (shown(b) ? 0 : 1);
         const put = (text, indent, max) => wrap(text, width, indent).slice(0, max).forEach((l) => out.push(l));
         const values = (r, all) => flat(r.value).filter((x) => all || aboutPath(x[0])).map((x) => x[0] + '=' + x[1]).join('  ');
-        const all = this._ranked().sort((a, b) => first(a, b)), rows = all.filter((r) => r.value !== undefined);
+        // (the order kept among equals: Node 8's sort does not)
+        const all = this._ranked().map((r, i) => ({ r, i })).sort((a, b) => first(a.r, b.r) || a.i - b.i).map((x) => x.r), rows = all.filter((r) => r.value !== undefined);
         rows.filter((r) => isAbout(r) || values(r, false)).forEach((r) => put(short(r) + '  x' + r.n + '  ' + values(r, isAbout(r)), '      ', 4));
         if (!out.length) out.push('None of the values read so far has a name about the limiter.');
         rows.filter((r) => r.changes || shown(r)).forEach((r) => { out.push('> ' + short(r) + ', all of it (x' + r.n + ')'); put('  ' + values(r, true), '  ', shown(r) ? 40 : 8); });
@@ -582,7 +613,7 @@ class Live {
         });
         return out;
     }
-    /** Every name about the limiter or the cruise control in the head unit's interface list (`res`, of find()), with the names of its values. */
+    /** Every name about the limiter or the cruise control in the head unit's interface list (`res`, of survey() or find()), with the names of its values. */
     limiterNames(res, width) {
         if (!res.ok) return ['! ' + res.error];
         const out = ['> Every name about the limiter or the cruise control in this head unit\'s list (' + res.about.length + ' signals)'], read = {};
@@ -590,7 +621,7 @@ class Live {
         const order = (a) => (read[a.iface + '.' + a.name] === 'on this car' ? 0 : a.named ? 1 : 2);
         res.about.map((a, i) => ({ a, i })).sort((x, y) => order(x.a) - order(y.a) || x.i - y.i).slice(0, MAX_ABOUT).forEach((x) => {
             const a = x.a, state = read[a.iface + '.' + a.name], kind = a.kind === 'event' ? ' [event]' : a.access ? ' (' + a.access + ')' : '';
-            const members = a.members.map((m) => (m.path ? m.path + ': ' : '') + typeText(listType(m.ref, res.datatypes), 1, 8)).join(',  ');
+            const members = a.text !== undefined ? a.text : aboutText(a, res.datatypes);
             wrap('  ' + a.iface.replace(/^de\.bmw\./, '') + '.' + a.name + kind + (state ? '  - ' + state : '') + '  ' + members, width, '        ').slice(0, 3).forEach((l) => out.push(l));
         });
         if (res.about.length > MAX_ABOUT) out.push('  ... ' + (res.about.length - MAX_ABOUT) + ' more');
@@ -598,4 +629,4 @@ class Live {
     }
 }
 
-module.exports = { find, lines, grouped, types, typeText, wrap, show, Live, CATALOG };
+module.exports = { find, survey, lines, grouped, types, typeText, wrap, show, Live, CATALOG };

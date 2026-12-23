@@ -11,7 +11,7 @@ the parked test below.
 | Area | Emulator / tests | Needs the car |
 |---|---|---|
 | Package build (kit `build.py`, RHMI screens, manifest, signals) | built and parsed; flags match those other installed apps use | the Store's build on the head unit with its own oap-sdk; installation; the tile |
-| Node 8 compatibility | every app file compiled and the whole app run on Node 8.16.2; 147 automated tests on 8.16.2 and 22 | — |
+| Node 8 compatibility | every app file compiled and the whole app run on Node 8.16.2; 201 automated tests on 8.16.2 and 22 | — |
 | cluster-render messages (assets, fonts, effect and text layers, uniforms, values, links, animations) | exact message stream checked against the protocol, layer and asset limits, field ranges, refs and frames as the real service checks them, pixel memory (about 1.4 MB of assets of 16 MB; 59 layers of 64, 60 with the test pattern) | the real service accepting every message (0.9.0+) |
 | Shaders (GLSL ES 1.00) | compiled and drawn in WebGL 1; budgets inside the KOMBI marks (≤ 2 texture reads, ≤ 22 uniform vectors, small fixed loops, under 4,000 tokens) | the KOMBI's GPU compiling them, frame rate, no restarts (cluster-render's loss guard would quarantine) |
 | Text layers (distance-field fonts) | laid out as the service does, drawn in WebGL | the service's own SDF text shader on the KOMBI |
@@ -28,7 +28,7 @@ the parked test below.
 | BC peek | releases, comes back after its time | the delay until BMW's BC card shows (about 3 s expected) |
 | M Track BC panel values | from KombiIF BC fields, dashes when missing | the values against BMW's own BC |
 | Odometer (`statusRangeTankStatus.mileageKilometre`) | decoded, dashes when invalid | the value against BMW's odometer |
-| Tyre pressures and temperatures (TPMS, read every 10 s) | decoded (the unit from an inflated tyre, then held; + 40 °C), amber 0.3 bar under the car's target, dashes when missing; the emulator answers only the getters | that a G21 answers the getters; the values against BMW's tyre page; how fresh they are while driving |
+| Tyre pressures and temperatures (TPMS, read every 10 s) | decoded (the unit from an inflated tyre, then held; + 40 °C), amber 0.3 bar under the car's target, dashes when missing or not answered for 25 s; the emulator answers only the getters | that a G21 answers the getters; the values against BMW's tyre page; how fresh they are while driving |
 | The M layout (brackets, dials, blocks) | traced from photos of BMW's cluster and overlaid on them ([DESIGN.md](DESIGN.md)) | how it looks on the G21's glass next to BMW's telltales; adjust nothing on the car, report photos |
 | Renderer restart, quarantine, kill file, switch-off | all release / recover as designed | — |
 | Watchdog (hang fade) | value animation sent; the emulator can play it or not; the app held up for 0.9 s does not make the theme fade | whether the G21's KOMBI plays renderer animations |
@@ -75,8 +75,11 @@ the cluster with a phone. Write down what Diagnostics says at each step.
 Only after all of this works parked, try a short drive in SPORT on an empty road, with a passenger watching
 the cluster. Never change settings while driving.
 
-## After installing 0.5.7
+## After installing 0.5.8
 
+- **The update itself (0.5.8):** how long does the Store take now? *Diagnostics → Car signals* should still say what the build added,
+  as with 0.5.7, and M Track's own speed-limit sign, LIM ASSIST and the cruise control should show as before.
+- **The iDrive knob (0.5.8, only with the Controller gate):** open a setting with it: the list should start at the value in use, and pushed left only the list should close.
 - **The shift lights' halo (0.5.7):** parked in P, rev the engine past the first light (or *Play demo*): a soft glow around the lit ones, not too strong at night?
 - **The flicker (0.5.5):** drive as usual with M Track on. If the cluster still flickers, note the time, and parked photograph
   *Diagnostics → Car signals → Display*, page 1 (and 2). It lists with the time when M Track stood still, hid (and why), or lost the display. Whether the

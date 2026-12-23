@@ -46,11 +46,12 @@ Node 8.16.2 for macOS is at nodejs.org/dist/v8.16.2/ (`node-v8.16.2-darwin-x64.t
 ## Scenario run and screenshots
 
 ```sh
-npm run shots        # every scenario: checks M Track's decision, saves screenshots/ and screenshots/REPORT.md
+npm run shots        # every scenario: checks M Track's decision and what is drawn, saves screenshots/ and screenshots/REPORT.md
 node emulator/shots.js bc cc        # only some
 ```
 
-It exits non-zero when a scenario's decision is wrong, so it is also the end-to-end test.
+It exits non-zero when a scenario's decision is wrong, or what it is about is not there (`is` in `emulator/shots.js`: a text, the gear,
+the values an effect gets, or the colour of a place on the panel), so it is also the end-to-end test.
 
 ## Tests
 

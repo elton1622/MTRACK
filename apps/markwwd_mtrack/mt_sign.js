@@ -38,7 +38,7 @@
  */
 
 const SET = { min: 10, max: 300 };
-const CYCLE = { times: 5, minGapMs: 50, maxGapMs: 2000, staleMs: 3000, movingMs: 5000 };
+const CYCLE = { times: 5, minGapMs: 50, maxGapMs: 2000, staleMs: 3000, movingMs: 5000 };       // staleMs: also the longest wait between two messages that come steadily
 
 const num = (v) => typeof v === 'number' && isFinite(v);
 /** An enum's value, which comes as its name or its number. */
@@ -57,6 +57,9 @@ const no = (why, none) => ({ raw: 0, warn: 0, why, none: none === true });
 const nothing = (limit, more, passing) => (limit === 254 || limit === 255) && (is(more, 'KEIN_ZUSATZZEICHEN', 0) || more === 15)
     && (is(passing, 'KEIN_UEBERHOLVERBOT_ERKANNT', 0) || passing === 15);
 
+/** BMW's speed warning, by its name or its number: 0 none, 1 or 2. */
+const warning = (w) => (is(w, 'SLI_WARNUNG_ANGEFORDERT', 1) ? 1 : is(w, 'SLI_WARNUNG_STUFE_2', 2) ? 2 : 0);
+
 /** displaySpeedLimitAndNoPassingRestriction -> { raw: displaySpeedLimit as it came, 0 when none to draw, warn, why, none: no sign at all }. */
 function display(value) {
     const v = holder(value, 'displaySpeedLimit');
@@ -67,9 +70,9 @@ function display(value) {
     if (!is(v.displaySpeedLimitUnit, 'KM_H', 0)) return no('unit ' + v.displaySpeedLimitUnit);
     if (!is(v.displaySpeedLimitSupplemental, 'KEIN_ZUSATZZEICHEN', 0)) return no('with a supplementary sign (' + v.displaySpeedLimitSupplemental + ')');
     if (!is(v.displayNoPassingRestriction, 'KEIN_UEBERHOLVERBOT_ERKANNT', 0)) return no('with a no-overtaking sign (' + v.displayNoPassingRestriction + ')');
-    const raw = v.displaySpeedLimit, w = v.displaySpeedLimitWarning;
+    const raw = v.displaySpeedLimit;
     if (!num(raw) || raw <= 0 || raw > 160) return no('no limit (' + raw + ')');
-    return { raw, warn: is(w, 'SLI_WARNUNG_ANGEFORDERT', 1) ? 1 : is(w, 'SLI_WARNUNG_STUFE_2', 2) ? 2 : 0, why: '', none: false };
+    return { raw, warn: warning(v.displaySpeedLimitWarning), why: '', none: false };
 }
 
 /** A limit's class in km/h: 1..28 (5..140); 0 is the end of all limits, 254 and 255 none. */
@@ -87,7 +90,7 @@ function recognition(value) {
     if (!is(v.recognitionNoPassing, 'KEIN_UEBERHOLVERBOT_ERKANNT', 0)) return no('with a no-overtaking sign (' + v.recognitionNoPassing + ')');
     const kmh = ofClass(v.presentClassLimitSpeed);
     if (!kmh) return no('no limit (class ' + v.presentClassLimitSpeed + ')');
-    return { raw: kmh, warn: v.controlSLIWarning === 1 || v.controlSLIWarning === 2 ? v.controlSLIWarning : 0, why: '', none: false };
+    return { raw: kmh, warn: warning(v.controlSLIWarning), why: '', none: false };
 }
 
 /**
@@ -234,17 +237,21 @@ class Sign {
     constructor(o) {
         this.scale = o && (o.scale === 'kmh' || o.scale === 'class') ? o.scale : null;
         this.broken = false;               // two values said two different things: never drawn from displaySpeedLimit again
-        // per signal: at (its last value's time), v (decoded), steady: how many times in a row it came within maxGapMs;
-        // same: ... with the very same value; repeats: it is sent again and again also while nothing changes
+        // per signal: at (its last value's time), v (decoded), steady: it came again and again, each time before the last
+        // one was too old (n: how many times in a row so far); same: how many times in a row within maxGapMs with the very
+        // same value; repeats: it is sent again and again also while nothing changes; loose: it came and stopped before it
+        // was steady (sent only now and then)
         this.src = {};
         this.gone('display'); this.gone('recognition');
     }
-    gone(kind) { this.src[kind] = { at: null, v: null, text: '', steady: 0, same: 0, repeats: false }; }
+    gone(kind) { this.src[kind] = { at: null, v: null, text: '', n: 0, steady: false, same: 0, repeats: false, loose: false }; }
     feed(kind, value, now) {
         const s = this.src[kind], gap = s.at === null ? -1 : now - s.at, text = JSON.stringify(value);
         if (!(gap >= 0 && gap < CYCLE.minGapMs)) {            // (read and notified at once: one and the same message)
             const soon = gap >= 0 && gap <= CYCLE.maxGapMs;
-            s.steady = soon ? s.steady + 1 : 0;
+            if (gap > CYCLE.staleMs && !s.steady) s.loose = true;
+            s.n = gap >= 0 && gap <= CYCLE.staleMs ? s.n + 1 : 0;
+            if (s.n >= CYCLE.times) s.steady = true;
             s.same = soon && text === s.text ? s.same + 1 : 0;
             if (s.same >= CYCLE.times) s.repeats = true;
         }
@@ -258,14 +265,14 @@ class Sign {
     /**
      * Whether a source's last value still holds. The display signal is a field: sent only when it changes, it holds as
      * long as its provider is there; where the car repeats it also unchanged, it is over when that stops for 3 s. The
-     * recognition is an event, with no such promise: used only while it keeps coming.
+     * recognition is an event, with no such promise: used only once it is known to keep coming, and while it does.
      */
     _holds(kind, now, up) {
         const s = this.src[kind];
         if (s.at === null || now < s.at) return false;
         const fresh = now - s.at <= CYCLE.staleMs;
         if (kind === 'display') return s.repeats ? fresh : up === true;
-        return fresh && s.steady >= CYCLE.times;
+        return fresh && s.steady;
     }
     read(now, up) {
         const u = up || {}, d = this.src.display, r = this.src.recognition;
@@ -284,6 +291,8 @@ class Sign {
             return { limit: kmh, warn: d.v.warn, why: 'from displaySpeedLimit ' + d.v.raw };
         }
         if (rHolds) return r.v.raw ? { limit: r.v.raw, warn: r.v.warn, why: 'from presentClassLimitSpeed' } : none(r.v.why, r.v.none);
+        // it has just begun to come: a sign M Track is about to draw itself is not shown by BMW first, at another place
+        if (r.at !== null && !r.steady && !r.loose && now >= r.at && now - r.at <= CYCLE.staleMs) return r.v.raw || r.v.none ? none('the recognized sign has only just begun to come', true) : none(r.v.why);
         if (d.at === null && r.at === null) return none(u.display || u.recognition ? 'the car has sent no sign yet' : 'no source for it on this car so far');
         return none('the last sign is too old');
     }

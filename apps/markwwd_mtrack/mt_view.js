@@ -259,7 +259,7 @@ function build(input) {
     // LIM ASSIST: M Track's own symbol once the car sends the limiter's state; else, with carLim on, a window onto BMW's
     // in the tyre block, whose car and cross make room
     // the cruise control's symbol takes LIM ASSIST's place unless the limiter's own is there: BMW's display has one of them
-    const own = input.lim || null, lim = get('carLim') === true && !own && !acc;
+    const own = input.lim || null, lim = get('carLim') === true && !own && tyres;
     const limOn = !!own && own.state > 0, cruise = acc && acc.sym > 0 && !limOn ? acc : null;
     const sym = cruise ? { green: cruise.sym === 2, assist: cruise.assist, set: cruise.set } : { green: limOn && own.state === 2, assist: !!own && own.assist, set: own ? own.set : 0 };
     show.lim = !!cruise || (limOn && !own.off);
@@ -384,7 +384,7 @@ function build(input) {
     TX.scaleUnit = { text: '1/min x1000', color: label };
     TX.demo = { text: input.demo ? 'DEMO' : '', color: accent };
     TX.unit = { text: doorView ? '' : 'km/h', color: unit };
-    const mph = get('speed2') === 'mph' && !doorView;
+    const mph = get('speed2') === 'mph' && !doorStyle;      // (the bar under an open door's gear and speed stands on its line)
     TX.speed2 = { text: mph ? Fm.speed(num(t.speed) ? t.speed / 1.609344 : null, get('speedCal')) : '', color: value };
     TX.unit2 = { text: mph ? 'mph' : '', color: unit };
     TX.off = { text: hasRpm && input.rpm < 1 && !tri && !doorView ? 'OFF' : '', color: label };      // the triangle takes OFF's place
