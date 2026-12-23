@@ -1,5 +1,16 @@
 # Changelog
 
+## M Track 0.5.1 (2026-12-23)
+
+From two photos of 0.5.0 on the G21.
+
+- **An open door looks as BMW draws it: BMW's own car and BMW's own bar "Door open."** (*Diagnostics → While a door is
+  open: BMW's car and bar*, the default again).
+- **When BMW's car goes, BMW's bar stays, and M Track's gear and speed are back in the middle**, as when driving. Before,
+  M Track's own bar took its place at that moment. The window onto BMW's bar follows the bar's upper edge, measured on
+  photos, so the map above it stays covered.
+- An installed M Track goes back to this setting once; M Track's bar is still there to choose.
+
 ## M Track 0.5.0 (2026-12-22)
 
 On the G21, 60 frames a second looked slower than 30.

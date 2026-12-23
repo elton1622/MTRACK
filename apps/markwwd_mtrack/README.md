@@ -1,4 +1,4 @@
-# M Track (`markwwd_mtrack`) 0.5.0
+# M Track (`markwwd_mtrack`) 0.5.1
 
 <img src="icon.png" width="72" align="left" alt="M Track icon">
 
@@ -7,7 +7,7 @@ cluster's whole 1920 × 720 panel through **cluster-render**, with its settings 
 
 0.1.3, 0.1.4, 0.3.0 and 0.3.1 ran on a G21; 0.3.2 did not install there (BMW's app manager refused its added
 signals). 0.3.7 and later, which try each signal first, installed and show, the speed-limit sign and the open doors
-included; the timed door picture (0.4.9), the messages and a white LIM ASSIST are still to be seen on the car. Do the parked test in
+included (0.5.0 too); BMW's own bar staying while a door is open (0.5.1), the messages and a white LIM ASSIST are still to be seen on the car. Do the parked test in
 [docs/VERIFICATION.md](../../docs/VERIFICATION.md) first.
 
 ## Requirements

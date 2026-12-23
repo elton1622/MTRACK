@@ -297,7 +297,7 @@
             ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(322, 378, 11, Math.PI * 0.75, Math.PI * 1.9); ctx.stroke();
         }
         // the map area (slot 0x100), drawn by BMW
-        ctx.fillStyle = '#0c1a2c'; ctx.fillRect(700, 170, 520, 360);
+        ctx.fillStyle = '#0c1a2c'; ctx.fillRect(700, 170, 520, 432);
         ctx.fillStyle = '#284a6e'; ctx.font = '22px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('BMW map / assist view', 960, 360);
         // the HMI's right-hand widget, slot 0x200: off screen while the panel shows (cluster-render README)
         const panelOn = scene && (scene.panel.state === 'shown' || scene.panel.state === 'lingering');
@@ -322,14 +322,14 @@
             ctx.fillStyle = '#f4f4f4'; ctx.beginPath(); ctx.arc(536, 620, 34, 0, Math.PI * 2); ctx.fill();
             ctx.fillStyle = '#16181c'; ctx.font = '500 34px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(String((car && car.limit) || 90), 536, 632);
         }
-        // the odometer in BMW's bottom row, where its message bar is while it shows one
-        const bmwDoor = car && car.door && !car.doorGone;
-        if (!bmwDoor) { ctx.fillStyle = '#f2f3f5'; ctx.font = '600 32px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('Total 23810 km', 945, 692); }
-        // BMW's own door picture while a door is open, until BMW takes it away again (doorGone), drawn by the KOMBI under the panel (a stand-in, not BMW's art; at
-        // the places fitted on two photos of the G21): the car in 3D with the open door red (x 743-1155, y 293-502), the
-        // message bar "Door open." with its small car (x 675-1218, y 588-695), the warning triangle (1258, 613)
+        // BMW's own door picture while a door is open, drawn by the KOMBI under the panel (a stand-in, not BMW's art; at
+        // the places fitted on photos of the G21): the car in 3D with the open door red (x 743-1155, y 293-502) and the
+        // message bar "Door open." with its small car (x 700-1222, y 602-692) and the warning triangle (1258, 613). BMW
+        // takes them away again, the car (doorGone 1) and the bar (2) each at its own time; the odometer is where the bar was
+        const bmwDoor = car && car.door && !car.doorGone, bmwBar = car && car.door && !(car.doorGone > 1);
+        if (!bmwBar) { ctx.fillStyle = '#f2f3f5'; ctx.font = '600 32px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('Total 23810 km', 945, 692); }
         if (bmwDoor) {
-            ctx.fillStyle = '#04060b'; ctx.fillRect(700, 170, 520, 420);
+            ctx.fillStyle = '#04060b'; ctx.fillRect(700, 170, 520, 432);
             const poly = (pts, fill) => { ctx.fillStyle = fill; ctx.beginPath(); pts.forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); ctx.closePath(); ctx.fill(); };
             poly([[748, 392], [800, 352], [905, 318], [1040, 302], [1120, 340], [1152, 400], [1150, 452], [1100, 486], [900, 498], [790, 470], [750, 430]], '#74777d');
             poly([[820, 356], [905, 326], [1035, 312], [1100, 345], [1020, 362], [900, 372]], '#9a9da3');
@@ -339,14 +339,21 @@
             poly([[772, 372], [806, 352], [816, 440], [800, 470], [776, 484], [766, 430]], '#e0242a');       // the open door
             poly([[1108, 446], [1148, 436], [1146, 452], [1110, 462]], '#e0242a');                             // a tail light
             ctx.fillStyle = '#5d6470'; ctx.font = '15px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('(stand-in for BMW\'s own door picture)', 955, 536);
-            // the message bar: a soft grey plate under a bright line whose ends turn down
-            const bar = ctx.createLinearGradient(0, 590, 0, 695);
-            bar.addColorStop(0, '#3d3f46'); bar.addColorStop(1, '#0f1014');
-            ctx.fillStyle = bar; ctx.beginPath(); ctx.moveTo(675, 695); ctx.lineTo(675, 612); ctx.quadraticCurveTo(675, 590, 700, 590); ctx.lineTo(1194, 590); ctx.quadraticCurveTo(1218, 590, 1218, 612); ctx.lineTo(1218, 695); ctx.closePath(); ctx.fill();
-            ctx.strokeStyle = '#e9ebee'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(677, 616); ctx.quadraticCurveTo(677, 592, 702, 592); ctx.lineTo(1192, 592); ctx.quadraticCurveTo(1216, 592, 1216, 616); ctx.stroke();
-            ctx.strokeStyle = '#e9ebee'; ctx.lineWidth = 3; ctx.strokeRect(706, 622, 20, 42);
-            ctx.beginPath(); ctx.moveTo(706, 634); ctx.lineTo(694, 646); ctx.stroke();
-            ctx.fillStyle = '#f2f3f5'; ctx.font = '600 30px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('Door open.', 950, 656);
+        }
+        if (bmwBar) {
+            // a soft grey plate under a bright lip whose ends slope down
+            const bar = ctx.createLinearGradient(0, 606, 0, 694);
+            bar.addColorStop(0, '#4a4850'); bar.addColorStop(0.7, '#2b2a30'); bar.addColorStop(1, 'rgba(12,12,16,0)');
+            const lip = () => { ctx.moveTo(701, 624); ctx.bezierCurveTo(724, 611, 734, 605, 752, 605); ctx.lineTo(1170, 605); ctx.bezierCurveTo(1188, 605, 1198, 611, 1221, 624); };
+            ctx.fillStyle = '#04060b'; ctx.fillRect(694, 624, 534, 96);
+            ctx.fillStyle = bar; ctx.beginPath(); lip(); ctx.lineTo(1221, 696); ctx.lineTo(701, 696); ctx.closePath(); ctx.fill();
+            ctx.strokeStyle = '#f4f1ea'; ctx.lineWidth = 6; ctx.beginPath(); lip(); ctx.stroke();
+            // the small car from above, its open doors swung out
+            ctx.fillStyle = '#f2f3f5'; ctx.beginPath(); ctx.moveTo(735, 637); ctx.quadraticCurveTo(744, 632, 753, 637); ctx.lineTo(756, 646); ctx.lineTo(756, 680); ctx.quadraticCurveTo(744, 690, 732, 680); ctx.lineTo(732, 646); ctx.closePath(); ctx.fill();
+            ctx.fillStyle = '#2b2a30'; ctx.fillRect(736, 650, 16, 4); ctx.fillRect(736, 675, 16, 4); ctx.fillRect(735, 657, 2, 14); ctx.fillRect(751, 657, 2, 14);
+            ctx.strokeStyle = '#f2f3f5'; ctx.lineWidth = 4;
+            [['FL', 730, 653, -1], ['FR', 758, 653, 1], ['RL', 730, 667, -1], ['RR', 758, 667, 1]].forEach((d) => { if (String(car.door).split(' ').indexOf(d[0]) >= 0) { ctx.beginPath(); ctx.moveTo(d[1], d[2]); ctx.lineTo(d[1] + 9 * d[3], d[2] + 6); ctx.stroke(); } });
+            ctx.fillStyle = '#f7f5f0'; ctx.font = '700 31px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('Door open.', 969, 671);
             ctx.strokeStyle = '#e9ebee'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(1258, 592); ctx.lineTo(1281, 632); ctx.lineTo(1235, 632); ctx.closePath(); ctx.stroke();
             ctx.fillStyle = '#e9ebee'; ctx.font = '700 24px sans-serif'; ctx.fillText('!', 1258, 628);
         }

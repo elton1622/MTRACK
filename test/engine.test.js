@@ -376,8 +376,50 @@ module.exports = {
         r.feed(DOORS, 'CentralLockingSystemAndPanelStatus', { other: 1 });         // a value of another shape changes nothing
         assert.strictEqual(r.eng._message(r.now()).doors, 0);
     },
-    'an open door, by default: BMW\'s own picture for doorSec, then M Track\'s gear and speed; the notice until everything is closed'() {
+    'an open door, by default: BMW\'s own picture and bar; after doorSec M Track\'s gear and speed over BMW\'s bar, which stays until everything is closed'() {
         const r = rig();
+        assert.strictEqual(r.eng.settings.get('doorView'), 'window', 'the default is BMW\'s own look');
+        r.show(0, 'P');
+        const put = (o) => r.feed(DOORS, 'CentralLockingSystemAndPanelStatus', door(o));
+        const at = () => r.eng.previewModel().view;
+        put({});
+        r.run(200, 0, 'P');
+        const closed = at();
+        put({ DRD: 1 });
+        r.run(7500, 0, 'P');
+        assert.deepStrictEqual([at().uniforms.bg.u_msg, at().show.centre], [[2, 0, 0, 0], false], 'BMW\'s car and bar, nothing of M Track\'s own');
+        r.run(700, 0, 'P');
+        const v = at();
+        assert.deepStrictEqual(v.uniforms.bg.u_msg, [5, 0, 1, 0], '8 s: the car\'s window closed, BMW\'s bar open; no car of M Track\'s own');
+        const seen = (x) => [x.show.centre, x.texts.speed && x.texts.speed.text, x.texts.unit.text, x.texts.doorSpeed.text, x.texts.doorUnit.text];
+        assert.deepStrictEqual(seen(v), seen(closed), 'the middle as when driving');
+        assert.deepStrictEqual([v.texts.msg.text, v.texts.mode.text], ['', ''], 'nothing of M Track\'s own over BMW\'s bar');
+        r.run(60000, 0, 'P');
+        assert.deepStrictEqual([r.eng.decision.show, at().uniforms.bg.u_msg], [true, [5, 0, 1, 0]]);
+        put({ DRD: 1, PSDR: 1 });
+        r.run(1000, 0, 'P');
+        assert.strictEqual(at().uniforms.bg.u_msg[0], 2, 'another door: BMW shows its picture anew');
+        r.run(7500, 0, 'P');
+        // a Check Control message meanwhile: the triangle's colour, no text over BMW's bar
+        r.feed(CCM, 'basicList', [{ ccmId: 41, activeState: 'AKTIV' }]);
+        r.feed(KI2, 'newCCMessage', { cCIdentifer: 41, cCShortName: 'Reifendruck', cCColor: 'YELLOW' });
+        r.run(C.TIMING.ccHoldMs + C.TIMING.showHoldMs + 200, 0, 'P');
+        assert.deepStrictEqual([at().uniforms.bg.u_msg, at().texts.msg.text], [[5, 0, 2, 0], '']);
+        put({});
+        r.run(200, 0, 'P');
+        assert.deepStrictEqual(r.eng._message(r.now()), { text: 'Reifendruck', doors: 0, triangle: 2, view: 'bar' });
+        // open already when the switches come first: nobody knows since when, so not BMW's car; its bar if it is there
+        const o = rig();
+        o.show(0, 'P');
+        o.feed(DOORS, 'CentralLockingSystemAndPanelStatus', door({ DRD: 1 }));
+        o.run(100, 0, 'P');
+        assert.deepStrictEqual(o.eng._message(o.now()), { text: 'Door open', doors: 1, triangle: 1, view: 'bmwbar' });
+        // above walking pace BMW's whole display, as ever
+        o.run(300, C.TIMING.doorMovingKmh + 1, 'D');
+        assert.deepStrictEqual([o.eng.decision.show, o.eng.decision.reason], [false, 'door']);
+    },
+    'an open door with M Track\'s bar (setting): BMW\'s own picture for doorSec, then M Track\'s gear and speed; the notice until everything is closed'() {
+        const r = rig({ doorView: 'notice' });
         r.show(0, 'P');
         const put = (o) => r.feed(DOORS, 'CentralLockingSystemAndPanelStatus', door(o));
         // [the bar's style, the doors, BMW's picture has the middle]
@@ -404,20 +446,19 @@ module.exports = {
         r.run(200, 0, 'P');
         assert.deepStrictEqual(msg(), [0, 0, false], 'everything closed');
         // its time is a setting
-        const s = rig({ doorSec: 3 });
+        const s = rig({ doorView: 'notice', doorSec: 3 });
         s.show(0, 'P');
         s.feed(DOORS, 'CentralLockingSystemAndPanelStatus', door({}));
         s.feed(DOORS, 'CentralLockingSystemAndPanelStatus', door({ PSD: 1 }));
         s.run(2500, 0, 'P'); assert.strictEqual(s.eng._message(s.now()).view, 'notice');
         s.run(700, 0, 'P'); assert.strictEqual(s.eng._message(s.now()).view, 'after');
-        // open already when the switches come first: nobody knows since when
-        const o = rig();
+        const o = rig({ doorView: 'notice' });
         o.show(0, 'P');
         o.feed(DOORS, 'CentralLockingSystemAndPanelStatus', door({ DRD: 1 }));
         o.run(100, 0, 'P');
         assert.strictEqual(o.eng._message(o.now()).view, 'after');
     },
-    'an open door with BMW\'s own bar too (setting); "BMW\'s whole display" gives way instead'() {
+    'an open door with BMW\'s own bar; "BMW\'s whole display" (setting) gives way instead'() {
         const r = rig({ doorView: 'window' });
         r.show(0, 'D');
         let v = r.eng.previewModel().view;
@@ -485,7 +526,7 @@ module.exports = {
         assert.deepStrictEqual(r.eng._message(r.now()), { text: '', doors: 0, triangle: 2, view: 'bar' }, 'the name goes, the amber triangle stays');
         r.feed(DOORS, 'CentralLockingSystemAndPanelStatus', door({}));
         r.feed(DOORS, 'CentralLockingSystemAndPanelStatus', door({ PSD: 1 }));
-        assert.deepStrictEqual(r.eng._message(r.now()), { text: 'Door open', doors: 2, triangle: 2, view: 'notice' }, 'a door too: its text, the message\'s triangle');
+        assert.deepStrictEqual(r.eng._message(r.now()), { text: 'Door open', doors: 2, triangle: 2, view: 'window' }, 'a door too: its text, the message\'s triangle');
         r.feed(DOORS, 'CentralLockingSystemAndPanelStatus', door({}));
         r.feed(CCM, 'basicList', [{ ccmId: 41, activeState: 'INAKTIV' }]);
         r.go(10);

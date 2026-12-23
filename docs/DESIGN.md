@@ -179,7 +179,7 @@ and the speed-limit sign (an affine fit per photo; the two agree to about 20 px)
 |---|---|
 | the car in 3D | x 743-1155, y 293-502 |
 | the seat-belt overview (a seat-belt figure, the car from above with the seats) | x 698-1215, y 466-594 |
-| the message bar: a small car, "Door open." | x 675-1218, y 588-695 |
+| the message bar: a small car, "Door open." | x 700-1222, y 602-692 (0.5.1, from two photos straightened on M Track's 14 numerals, which agree within 1 px: a bright lip, y 602-608 between x 750 and 1172, its ends sloping down to y 621-626; the car x 731-756, y 634-686; the text x 887-1051, baseline y 671) |
 | the warning triangle beside the bar | centre (1258, 613), about 45 wide |
 | BMW's own speed readout, left of the middle | to about x 692 at y 330-380 |
 
@@ -191,7 +191,7 @@ hidden, as are km/h, the second speed, OFF, the mode and M Track's own message; 
 layers above the picture (`PANELS.doorSpeed`: 40 px figures, baseline 240). The bottom window ended at y 700 until 0.4.7,
 and its soft edge ran through BMW's mileage (y 660-697).
 
-## An open door, step by step (0.4.9)
+## An open door, step by step (0.4.9, 0.5.1)
 
 Photos of the G21 show that BMW takes its picture away after a while with the door still open. Its map, its mileage and
 pieces of its bottom line then stood in the two windows. No signal says when the picture goes, and M Track cannot keep it.
@@ -199,16 +199,27 @@ pieces of its bottom line then stood in the two windows. No signal says when the
 
 | When | The middle | The bottom row |
 |---|---|---|
-| a door opens, for `doorSec` (8 s, a setting) | BMW's picture through the windows, the speed small above (`u_msg.x` 3) | M Track's notice "Door open." with the doors marked (`PANELS.doorNotice`) |
-| after that, until everything is closed | M Track's gear and speed, no window (`u_msg.x` 4) | the same notice |
+| a door opens, for `doorSec` (8 s, a setting) | BMW's picture through the upper window, the speed small above (`u_msg.x` 2) | BMW's own bar "Door open." through the lower window |
+| after that, until everything is closed | M Track's gear and speed, that window closed (`u_msg.x` 5) | BMW's own bar, still; M Track's triangle above its right end |
 | another door opens | as the first row again | |
 
-- The notice is opaque from "0" to "0", so BMW's bottom row under it never shows. With *BMW's car and bar* (`window`,
-  `u_msg.x` 2) BMW's own bar shows through the lower window for the same time.
+- This is the default again since 0.5.1 (`window`): an open door looks as BMW draws it. Until 0.5.0 M Track's notice came
+  in place of BMW's bar when the car's window closed.
+- In the second row the lower window is open only from the upper edge of the bar's lip down (`CAR.doorWindow.bar`): BMW's
+  map ends there. The edge is y 602, and beyond 211 px from x 961 it falls as 0.0085 s² for 35 px, then 0.6 px per px.
+- M Track's triangle stands for BMW's own, which lies under the right "0". It takes a Check Control message's colour
+  while one is active; the message's name waits, because its place is BMW's bar's.
+- When BMW takes its bar away with the door still open, its mileage shows in the same place, whole, with the ends of its
+  bottom line left and right (x 696-743 and the mirror, y 631-641). They cross the place of the bar's small car, so they
+  cannot be covered without cutting the bar.
+- With *BMW's car, M Track's bar* (`notice`, 0.4.9's default) M Track's notice "Door open." with the doors marked
+  (`PANELS.doorNotice`) stands in the bottom row all the time, under BMW's car (`u_msg.x` 3) and under the gear and speed
+  (4). It is opaque from "0" to "0", so BMW's bottom row under it never shows.
 - A door that is open already when the switches' first value comes goes straight to the second row: nobody knows since
   when it is open.
 - On one of the photos BMW's bar is still there and its car is gone, on another it is the other way round: the two have
-  different times. 8 s is a careful guess, to be set from the car.
+  different times. 8 s was a careful guess; cluster-render's source has a door warning of 8.2 s from another car's log
+  (docs/RESEARCH.md).
 
 ## M Track's own speed-limit sign (0.3.4)
 

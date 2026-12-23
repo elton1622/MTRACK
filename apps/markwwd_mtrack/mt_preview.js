@@ -47,6 +47,18 @@ function doorWindow(cv, P, k, bottom) {
     cv.strokeRoundRect(a[0], a[1], t.w * k, (bottom - y) * k, 4, 1, '#ffffff30');
     cv.text('BMW\'s door picture', c[0], c[1], Math.max(9, 24 * k), '#8d929c', { align: 'center', literal: true });
 }
+/** BMW's own bar through its window (style 5): its outline along the lip. */
+function bmwBar(cv, P, k) {
+    const b = C.CAR.doorWindow.bar, w = C.CAR.doorWindow.bottom, pts = [P(w.x + 6, 716)];
+    for (let x = w.x + 6; x <= w.x + w.w - 6; x += 10) {
+        const s = Math.max(0, Math.abs(x - b.cx) - b.half), bend = Math.min(s, 35);
+        pts.push(P(x, b.y + 0.0085 * bend * bend + 0.6 * (s - bend)));
+    }
+    pts.push(P(w.x + w.w - 6, 716), pts[0]);
+    cv.polyline(pts, 1, '#ffffff30');
+    const t = P(b.cx, 668);
+    cv.text('BMW\'s own bar', t[0], t[1], Math.max(9, 24 * k), '#8d929c', { align: 'center', literal: true });
+}
 // The head-unit preview can show the notice but cannot sample the factory car underneath.
 function doorNotice(cv, P, k, msg) {
     const n = C.PANELS.doorNotice, lip = P(n.cx - n.half, n.lip), ink = INK;
@@ -209,11 +221,12 @@ function draw(cv, x0, y0, k, m) {
             }
         });
         // the message bar, the notice, or where BMW's own door picture is; the triangle by itself too
-        const msg = bgU.u_msg, style = msg[0], notice = style > 2;
+        const msg = bgU.u_msg, style = msg[0], notice = style === 3 || style === 4;
         if (style > 1 && style < 4) doorWindow(cv, P, k, notice ? C.PANELS.doorNotice.tri[1] - 24 : C.CAR.doorWindow.bottom.y + C.CAR.doorWindow.bottom.h);
         if (notice) doorNotice(cv, P, k, msg);
         else if (style === 1) messageBar(cv, P, k, msg);
-        if (msg[2]) triangle(cv, P, k, notice ? C.PANELS.doorNotice.tri : C.PANELS.message.tri, msg[2]);
+        else if (style === 5) bmwBar(cv, P, k);
+        if (msg[2]) triangle(cv, P, k, style > 2 ? C.PANELS.doorNotice.tri : C.PANELS.message.tri, msg[2]);
         if (view.show.centre !== false) {
             // gear, setup bars, rule, speed
             const gg = V.gearGlyphs(m.t || {});

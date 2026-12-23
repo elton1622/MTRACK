@@ -287,12 +287,37 @@ module.exports = {
         // the shader opens BMW's windows for styles 2 and 3 only
         assert.ok(/if \(u_msg\.x > 1\.5 && u_msg\.x < 3\.5\) a \*= win\(/.test(SH.background('centre')));
         // with no sign there, a piece of BMW's bottom line would stand in the sign's window
-        assert.deepStrictEqual(['', 'bar', 'window', 'notice', 'after'].map((x) => at(x).uniforms.bg.u_fade[0]), [1, 1, 0, 0, 0]);
+        assert.deepStrictEqual(['', 'bar', 'window', 'notice', 'after', 'bmwbar'].map((x) => at(x).uniforms.bg.u_fade[0]), [1, 1, 0, 0, 0, 0]);
         assert.strictEqual(at('', { sign: { limit: 0, none: true } }).uniforms.bg.u_fade[0], 0, 'the car says there is no sign');
         assert.strictEqual(at('after', { sign: { limit: 80, off: false } }).uniforms.bg.u_msg[3], 1, 'M Track\'s own sign stays');
         // clear of M Track's middle: the notice begins under the speed and its unit
         const s = V.EFFECTS.filter((e) => e.name === 'centre')[0].place;
         assert.ok(C.PANELS.doorNotice.lip > s.y + s.h - 40);
+    },
+    'view: after BMW\'s car its own bar stays: the window follows the bar\'s lip as on the photos, no map above it'() {
+        const v = build(Object.assign({}, T0, { speed: 0 }), {}, { message: { text: 'Door open', doors: 9, triangle: 1, view: 'bmwbar' } });
+        assert.deepStrictEqual([v.uniforms.bg.u_msg, v.show.centre, v.texts.mode.text, v.texts.msg.text, v.texts.unit.text], [[5, 0, 1, 0], true, '', '', 'km/h']);
+        // the shader's own line, computed here: 0 BMW's drawing shows, 1 M Track's black
+        const src = SH.background('centre'), m = /float s = (max\(.*?), bend = (min\(s, 35\.0\));\s*a \*= max\(win\(pp, vec4\(([^)]*)\), ([\d.]+)\), 1\.0 - smoothstep\((-[\d.]+), ([\d.]+), pp\.y - (.*)\)\);/.exec(src);
+        assert.ok(m, 'the window is there');
+        const smooth = (a, b, x) => { const q = Math.min(1, Math.max(0, (x - a) / (b - a))); return q * q * (3 - 2 * q); };
+        const box = m[3].split(',').map(Number), fade = Number(m[4]);
+        const s = new Function('max', 'abs', 'x', 'return ' + m[1].replace('pp.x', 'x')), depth = new Function('y', 's', 'bend', 'return y - ' + m[7]);
+        const alpha = (x, y) => {
+            const k = s(Math.max, Math.abs, x), d = Math.max(box[0] - x, x - box[0] - box[2], box[1] - y, y - box[1] - box[3]);
+            return Math.max(smooth(-fade, 0, d), 1 - smooth(Number(m[5]), Number(m[6]), depth(y, k, Math.min(k, 35))));
+        };
+        // the lip's upper edge on two photos of the G21, straightened to the panel (they agree within 1 px)
+        [[712, 614], [718, 610.9], [724, 608.2], [730, 606], [736, 604.5], [742, 603.5], [754, 602.5], [800, 602.3], [960, 602.1], [1120, 602.3], [1168, 602.5], [1180, 603.2], [1186, 604.5], [1192, 606], [1198, 608.3], [1204, 610.9], [1210, 614]].forEach((e) => {
+            assert.ok(alpha(e[0], e[1] - 3) > 0.95, 'closed 3 px above the lip at x ' + e[0]);
+            assert.ok(alpha(e[0], e[1] + 2) < 0.05, 'open from the lip down at x ' + e[0]);
+        });
+        [[960, 560], [716, 500], [1180, 595], [960, 300]].forEach((p) => assert.strictEqual(alpha(p[0], p[1]), 1, 'nothing of BMW\'s map at ' + p));
+        // the bar whole: its car, its text, its plate, and BMW's bottom row in the same place (its mileage: y 660-697)
+        [[720, 660], [731, 634], [756, 686], [887, 644], [1051, 677], [1205, 660], [960, 707]].forEach((p) => assert.ok(alpha(p[0], p[1]) < 0.01, 'open at ' + p));
+        // M Track's triangle clear of the lip, its speed above it
+        const n = C.PANELS.doorNotice, sp = V.EFFECTS.filter((e) => e.name === 'centre')[0].place;
+        assert.ok(n.tri[1] + 18 < C.CAR.doorWindow.bar.y - 1.5 && sp.y + sp.h - 40 < C.CAR.doorWindow.bar.y);
     },
     'preview: the centre screen draws what the cluster shows: no gear or speed over BMW\'s door picture, the bar, the triangle, the sign'() {
         const Pv = require(A + 'mt_preview'), { Recorder } = require('../kit/runtime/record');
@@ -320,6 +345,8 @@ module.exports = {
         assert.deepStrictEqual([notice.n('P'), notice.n('0'), notice.n('Door open.'), notice.n('!'), notice.has('#ff3326')], [0, zeros, 1, 1, true]);
         const after = draw(Object.assign({ view: 'after' }, door));
         assert.deepStrictEqual([after.n('P'), after.n('0'), after.n('Door open.'), after.n('!'), after.n('BMW\'s door picture')], [1, zeros, 1, 1, 0]);
+        const own = draw(Object.assign({}, door, { view: 'bmwbar' }));
+        assert.deepStrictEqual([own.n('P'), own.n('0'), own.n('Door open.'), own.n('Door open'), own.n('!'), own.n('BMW\'s door picture'), own.n('BMW\'s own bar')], [1, zeros, 0, 0, 1, 0, 1], 'gear and speed over the place of BMW\'s bar');
         const bar = draw(Object.assign({ view: 'bar' }, door));
         assert.deepStrictEqual([bar.n('P'), bar.n('Door open'), bar.n('!')], [1, 1, 1]);
         const cc = draw({ text: '', doors: 0, triangle: 2, view: 'bar' }, 120);

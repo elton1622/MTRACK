@@ -59,15 +59,15 @@ sends. **Appearance → BMW's own LIM ASSIST** can open a window onto BMW's symb
 
 ### Door notice
 
-![BMW's car while a door is open, with M Track's bar](screenshots/26-door-open.png)
+![BMW's own car and bar while a door is open](screenshots/26-door-open.png)
 
-When a door opens, BMW's own picture of the car shows in the middle, with M Track's bar "Door open." under it (the
-screenshot uses the emulator's stand-in for the car). BMW takes that picture away after a while, so M Track shows
-[its gear and speed again](screenshots/29-door-open-long.png) after 8 s, before BMW's map can show there; the bar stays until
-everything is closed. **Diagnostics → BMW's car picture stays** sets the time. Above 5 km/h BMW's whole display takes over.
+When a door opens, BMW's own picture of the car shows in the middle, with BMW's own bar "Door open." under it (the
+screenshots use the emulator's stand-ins for both). BMW takes its car away after a while, so after 8 s, before BMW's map can
+show there, [M Track's gear and speed are back](screenshots/29-door-open-long.png) and BMW's bar stays under them.
+**Diagnostics → BMW's car picture stays** sets the time. Above 5 km/h BMW's whole display takes over.
 
-**Diagnostics → While a door is open** can show [BMW's own bar too](screenshots/33-door-open-bmw-bar.png), BMW's whole display,
-or [M Track's bar alone](screenshots/28-door-open-bar.png).
+**Diagnostics → While a door is open** can show [M Track's bar](screenshots/33-door-open-mtrack-bar.png) in place of BMW's,
+until everything is closed, BMW's whole display, or [M Track's bar alone](screenshots/28-door-open-bar.png).
 
 ### Engine off, in P
 

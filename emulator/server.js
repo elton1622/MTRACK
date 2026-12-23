@@ -319,8 +319,8 @@ function control(m) {
     else if (a === 'noSign') Car.sign = !m.value;       // BMW recognizes no speed limit: no sign under the panel
     else if (a === 'limit') speedLimit(m.value, m.more);
     else if (a === 'lim') limiter(m.value === null ? null : Number(m.value), m.assist, m.set);
-    // what stands open: true the driver's door, or 'FL RR'; gone: BMW has taken its own picture away again
-    else if (a === 'door') { Car.door = m.value === true ? 'FL' : m.value || ''; Car.doorGone = !!m.gone; doors(); }
+    // what stands open: true the driver's door, or 'FL RR'; gone: BMW has taken its picture of the car away again (true), or its bar too ('bar')
+    else if (a === 'door') { Car.door = m.value === true ? 'FL' : m.value || ''; Car.doorGone = m.gone === 'bar' ? 2 : m.gone ? 1 : 0; doors(); }
     else if (a === 'lose') {
         Car.lost[m.value] = !!m.on;
         // the signal back: notified again at once (as a provider that returns), whether or not the value changed
@@ -346,7 +346,7 @@ setInterval(() => {
     if (!streams.size) return;
     const snap = cr.snapshot();
     const msg = JSON.stringify({ t: 'scene', scene: snap, car: { scenario: Car.scenario, mode: Car.mode, at: Car.at, dayNight: Car.dayNight, lost: Car.lost, cold: Car.cold,
-        tyreLow: !!Car.tyreLow, sign: Car.sign !== false, limit: Car.limit || 90, lim: Car.lim, limAssist: Car.limAssist, door: Car.door || '', doorGone: !!Car.doorGone, kill: fs.existsSync(killFile()), anims: cr.playAnims !== false, ccShown: Date.now() < (Car.ccPopupUntil || 0),
+        tyreLow: !!Car.tyreLow, sign: Car.sign !== false, limit: Car.limit || 90, lim: Car.lim, limAssist: Car.limAssist, door: Car.door || '', doorGone: Car.doorGone || 0, kill: fs.existsSync(killFile()), anims: cr.playAnims !== false, ccShown: Date.now() < (Car.ccPopupUntil || 0),
         sim: raw() }, app: appStatus, logs: logs.slice(-40), centre: NO_CENTRE ? null : 'http://localhost:' + CENTRE_PORT });
     if (msg === lastPush) return;
     lastPush = msg;

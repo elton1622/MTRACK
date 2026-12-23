@@ -229,9 +229,10 @@ function build(input) {
     const signOn = ownLimit && !sign.off;
     // an open door (setting doorView): 2 BMW's own picture and bar through its windows (CAR.doorWindow), 3 the picture with
     // M Track's notice in place of BMW's bar: M Track's gear, speed and mode make room, the speed stands small above.
-    // 4: BMW's picture has had its time; no window, M Track's gear and speed, the notice until everything is closed
+    // 4: BMW's picture has had its time; no window, M Track's gear and speed, the notice until everything is closed.
+    // 5: the same after 2: BMW's own bar stays, through a window along its lip (CAR.doorWindow.bar)
     const im = input.message || {};
-    const doorStyle = im.doors ? { window: 2, notice: 3, after: 4 }[im.view] || 0 : 0, doorView = doorStyle === 2 || doorStyle === 3, notice = doorStyle > 2;
+    const doorStyle = im.doors ? { window: 2, notice: 3, after: 4, bmwbar: 5 }[im.view] || 0 : 0, doorView = doorStyle === 2 || doorStyle === 3, notice = doorStyle === 3 || doorStyle === 4;
 
     // background: black, BMW's gear letter open, the side blocks' hairlines and the tyre symbol
     const bw = C.CAR.badgeWindow;

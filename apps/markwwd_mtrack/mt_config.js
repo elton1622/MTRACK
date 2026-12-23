@@ -56,14 +56,16 @@ const CAR = {
      * BMW's own door picture, in the middle of its display (the G21's, fitted on two photos with a door open to the
      * badge, the gear letter and the speed-limit sign): the car in 3D with the open door red (x 743-1155,
      * y 293-502), under it the rear seat-belt overview when BMW shows it (x 698-1215, y 466-594) and the message
-     * bar "Door open." (x 675-1218, y 588-695). When a door opens M Track opens these two windows onto it
+     * bar "Door open." (x 700-1220, y 604-695). When a door opens M Track opens these two windows onto it
      * (setting doorView) and takes its own gear and speed out of the way. BMW takes its picture away after a while with
-     * the door still open: its map is there then, and its odometer (y 660-697) in place of the bar. So the windows close
-     * after doorSec. `top` keeps clear of BMW's own speed readout, which ends near x 690 at y 330-380; `bottom` runs from
+     * the door still open: its map is there then, and its odometer (y 660-697) in place of the bar. So `top` closes
+     * after doorSec, and of `bottom` BMW's bar alone stays open, down from the upper edge of its bright lip (`bar`, measured on
+     * two photos: y 602 between x 750 and 1172, its ends sloping down to y 621 at x 700 and 1222). `top` keeps clear of BMW's own speed readout, which ends near x 690 at y 330-380; `bottom` runs from
      * "0" to "0" and down to the panel's foot, so BMW's bottom row is not cut. (BMW's triangle, at x 1258, y 613, is
      * under the right bracket's "0" and stays covered.)
      */
-    doorWindow: { top: { x: 716, y: 272, w: 488, h: 196 }, bottom: { x: 694, y: 456, w: 532, h: 264 }, fade: 12 },
+    doorWindow: { top: { x: 716, y: 272, w: 488, h: 196 }, bottom: { x: 694, y: 456, w: 532, h: 264 }, fade: 12,
+        bar: { cx: 961, y: 602, half: 211 } },
     /** BMW's seat-belt telltale, drawn over the panel */
     belt: [587, 663, 626, 700],
 };

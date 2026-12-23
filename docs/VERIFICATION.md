@@ -1,7 +1,7 @@
 # What is verified, and the parked car test
 
 M Track 0.1.0 and 0.1.2 ran on the car: the centre screen worked, the cluster did not show (the causes, fixed in 0.1.1 and
-0.1.3, are in CHANGELOG.md). 0.1.3 and 0.1.4 show on the G21 (December 20). 0.3.0 and 0.3.1 ran on the G21 (December 20 and 21). 0.3.2 did not install on the G21 (December 21): BMW's app manager refused the speed-limit signals its build added, and the Store kept 0.3.1. **0.3.3 (each signal tried against BMW's interface generator at build; an open door and Check Control messages in a message bar) 0.3.4 (that bar and M Track's own speed-limit sign as BMW's M cluster has them; the car's speed-limit signals recorded) 0.3.5 (BMW's own door picture through windows; the signals' types listed), 0.3.6 (the door notice; the sign from the car's own limit) and 0.3.7 (fixes) were not tried one by one.** 0.3.7 installed on the G21 and shows (December 22): the build's trial ran there and took the door switches, the messages' names and 23 speed-limit signals. 0.3.8 installed too and listed the signals' types. 0.4.1 shows, with M Track's own speed-limit sign from the car's signal (December 22). 0.4.4 shows too (December 22), with the oil dial's needle and the sign; 0.4.5 or 0.4.6 listed the signal that says the limiter's state there (photographed after a drive, December 22). 0.4.7 shows (December 22), with BMW's own door picture in the middle, which goes away while the door is still open. At 60 frames a second the G21's cluster looked slower than at 30 (December 22). **The lighter drawing of 0.5.0, the messages, a white LIM ASSIST (0.4.7) and the timed door picture (0.4.9) are still to be seen on the car.** Everything below marked *emulator* was tested on a computer with the
+0.1.3, are in CHANGELOG.md). 0.1.3 and 0.1.4 show on the G21 (December 20). 0.3.0 and 0.3.1 ran on the G21 (December 20 and 21). 0.3.2 did not install on the G21 (December 21): BMW's app manager refused the speed-limit signals its build added, and the Store kept 0.3.1. **0.3.3 (each signal tried against BMW's interface generator at build; an open door and Check Control messages in a message bar) 0.3.4 (that bar and M Track's own speed-limit sign as BMW's M cluster has them; the car's speed-limit signals recorded) 0.3.5 (BMW's own door picture through windows; the signals' types listed), 0.3.6 (the door notice; the sign from the car's own limit) and 0.3.7 (fixes) were not tried one by one.** 0.3.7 installed on the G21 and shows (December 22): the build's trial ran there and took the door switches, the messages' names and 23 speed-limit signals. 0.3.8 installed too and listed the signals' types. 0.4.1 shows, with M Track's own speed-limit sign from the car's signal (December 22). 0.4.4 shows too (December 22), with the oil dial's needle and the sign; 0.4.5 or 0.4.6 listed the signal that says the limiter's state there (photographed after a drive, December 22). 0.4.7 shows (December 22), with BMW's own door picture in the middle, which goes away while the door is still open. At 60 frames a second the G21's cluster looked slower than at 30 (December 22). 0.5.0 shows (December 23): 30 frames/s with a longest wait of 38 ms, and the car's window closes in time, with M Track's gear and speed back. **BMW's own bar staying under them (0.5.1), whether 0.5.0 is smoother, the messages and a white LIM ASSIST (0.4.7) are still to be seen on the car.** Everything below marked *emulator* was tested on a computer with the
 app built exactly as the Store builds it, running on Node 8.16.2 (the head unit's version) in the MGU App Kit's
 stub head unit, against a stand-in for cluster-render and simulated signals. Everything marked *car* still needs
 the parked test below.
@@ -19,7 +19,7 @@ the parked test below.
 | Telltales above the theme | stand-in drawing only | that BMW's warning lights show over M Track |
 | Check Control pop-ups | M Track hides at once on a new message (15 s); `basicList` entries `{ ccmId, activeState }` as BMW's own apps read them | the signal (`CheckControlMaster.basicList`, `KombiInterface_2.newCCMessage`) on this car |
 | The app installs (0.3.3) | the build's trial with a stand-in for BMW's generator: one that refuses an interface (that one is left out and named), one that takes everything or cannot run (nothing added: the manifest is the one 0.3.1 builds on the same unit, compared whole) | **that it installs**; what Diagnostics → Car signals says the trial did |
-| An open door, a message's name | the door switches and `ccList` as other apps read them: the bar, the car with its doors, giving way above 5 km/h; BMW's picture for its time, then M Track's middle with the bar until everything is closed; a name's letters made plain and made to fit | the doors' values are right on the G21 (0.4.7, December 22); **how long BMW's picture stays** |
+| An open door, a message's name | the door switches and `ccList` as other apps read them: the bar, the car with its doors, giving way above 5 km/h; BMW's picture for its time, then M Track's middle over BMW's bar until everything is closed; a name's letters made plain and made to fit | the doors' values are right on the G21 (0.4.7, December 22); **how long BMW's picture stays** |
 | KOMBI warning lock, BMW taking the panel | M Track hides and backs off | the target states the real service reports |
 | Speed / rpm loss | released within 1 s / 1.5 s, at once when marked invalid; getters polled (the emulator sends them only on change) | the car's notification rate and getters |
 | Driving modes (FES) | ECO PRO, COMFORT, SPORT, SPORT INDIVIDUAL, SPORT+, ADAPTIVE mapped; defaults as specified | the values a G21 320d sends for each mode |
@@ -75,7 +75,7 @@ the cluster with a phone. Write down what Diagnostics says at each step.
 Only after all of this works parked, try a short drive in SPORT on an empty road, with a passenger watching
 the cluster. Never change settings while driving.
 
-## After installing 0.5.0
+## After installing 0.5.1
 
 - **The revs (0.5.0):** at 30 frames a second (*Appearance → Rev brackets' motion*), parked in P, rev the engine gently; then watch
   a pull on a drive. Do the pointers sweep evenly and keep up with the engine? Then the same at 60: still slower than 30? While M Track shows, photograph *Diagnostics* (a passenger, or parked with the engine
@@ -92,11 +92,12 @@ the cluster. Never change settings while driving.
 - **The oil dial (0.4.6):** one thin dark line across the grey fill, near its lower end, at every temperature.
 - **Diagnostics → Car signals**: photograph the green `Build:` and `Added:` lines at the top, and any amber `left out:`
   line after the list. They say whether BMW's interface generator could be run on this head unit and what it refused.
-- **A door, parked** (0.4.9; M Track showing, engine running or ignition on, in P): open the driver's door. BMW's own car
-  should show in the middle for 8 s, then M Track's gear and speed, with the bar "Door open." all the time and no mileage
-  or pieces of lines beside it. If the map flashes up first, choose a shorter *Diagnostics → BMW's car picture stays*; if
-  not, a longer one. To find the time: set 30 s, open the door and count until BMW's car goes; then choose the step below.
-  Open a second door: BMW's car again. Close everything: the mode is back in the bottom row.
+- **A door, parked** (0.5.1; M Track showing, engine running or ignition on, in P): open the driver's door. BMW's own car
+  and BMW's own bar "Door open." should show for 8 s, then M Track's gear and speed in the middle with BMW's bar still under
+  them. Photograph it then: is there any map above the bar's bright line, or is the line cut? If the map flashes up
+  before the 8 s are over, choose a shorter *Diagnostics → BMW's car picture stays*; if the car is still there, a longer one.
+  Leave the door open for a minute: does BMW's bar stay? If it goes, photograph what is in its place. Open a second
+  door: BMW's car again. Close everything: the mode is back in the bottom row.
 - **The speed limit:** M Track's own sign showed 50 on the G21 (December 22). Still open: a limit with a supplementary
   sign (rain, time), which should show BMW's own sign at its place.
 - **The sign's place (0.3.4), parked:** *Home → Demo* shows M Track's own sign on the left wing's bottom edge.

@@ -400,15 +400,17 @@ class Engine extends EventEmitter {
         const mask = D.doorMask(this.doorState);
         const active = num(this.tele.get('ccCount')) && this.tele.get('ccCount') > 0;
         const cc = active ? this._ccActive() : null;
+        // a door (setting doorView): BMW's own door picture through M Track's windows, or M Track's bar alone (the demo
+        // keeps its own middle). BMW takes its picture away while the door is still open and nothing says when: the
+        // window onto the car closes doorSec after the last door opened, before what is behind it shows. Then M
+        // Track's gear and speed are back until everything is closed: over BMW's own bar, whose window stays open
+        // ('bmwbar'), or over M Track's notice ('after') where that is the choice
+        const choice = this.get('doorView') || 'window', since = num(this.doorOpenAt) ? now - this.doorOpenAt : -1;
+        const fresh = since >= 0 && since < Math.max(1, Math.min(60, Number(this.get('doorSec')) || 8)) * 1000;
+        const view = mask && !this.demo && (choice === 'window' || choice === 'notice') ? (fresh ? choice : choice === 'window' ? 'bmwbar' : 'after') : 'bar';
         let text = '';
         if (mask) text = 'Door open';
         else if (active && num(this.ccNewAt) && now - this.ccNewAt >= 0 && now - this.ccNewAt < T.ccHoldMs + T.msgShowMs) text = cc.m ? cc.m.name : 'Check Control message';
-        // a door (setting doorView): BMW's own door picture through M Track's windows, or M Track's bar alone (the demo
-        // keeps its own middle). BMW takes its picture away while the door is still open and nothing says when: the
-        // windows close doorSec after the last door opened, before what is behind them shows, and the notice stays
-        const choice = this.get('doorView') || 'notice', since = num(this.doorOpenAt) ? now - this.doorOpenAt : -1;
-        const fresh = since >= 0 && since < Math.max(1, Math.min(60, Number(this.get('doorSec')) || 8)) * 1000;
-        const view = mask && !this.demo && (choice === 'window' || choice === 'notice') ? (fresh ? choice : 'after') : 'bar';
         return { text, doors: mask, triangle: active ? (cc.red ? 3 : 2) : (mask ? 1 : 0), view };
     }
     /**

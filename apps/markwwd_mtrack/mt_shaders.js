@@ -143,16 +143,16 @@ ${centre ? '' : `    vec2 zc = vec2(${f((left ? ZL : ZR).cx)}, ${f((left ? ZL : 
         col = mix(col, vec3(0.86, 0.06, 0.08), edge(abs(sr - ${f(LS.r * (LS.ring[0] + LS.ring[1]) / 2)}) - ${f(LS.r * (LS.ring[1] - LS.ring[0]) / 2)}));
     }
 ` : ''}${centre ? `    // The message bar, as the M cluster's (u_msg: x 1 shown, 2 BMW's own door picture through its windows instead, 3 the same
-    // with M Track's notice, 4 the notice alone, no window;
+    // with M Track's notice, 4 the notice alone, no window, 5 BMW's own bar alone, through a window along its lip;
     // y the open doors as bits 1 FL 2 FR 4 RL 8 RR, z the warning triangle 1 white 2 amber 3 red, w M Track's own
     // speed-limit sign): a line between the brackets' "0"s whose ends turn down and fade, the triangle above its right
     // end, the car with its open doors under it in the bottom row.
     // Style 3 retains the KOMBI car, but draws the notice here. The other styles keep their existing bar.
-    bool notice = u_msg.x > 2.5;
+    bool notice = u_msg.x > 2.5, bmwBar = u_msg.x > 4.5;
     vec2 mq = vec2(abs(pp.x - ${f(MS.cx)}), pp.y - ${f(MS.y)});
     float noticeMark = 0.0;
     if (u_msg.x > 0.5 || u_msg.z > 0.5) {
-        if (notice && pp.y >= ${f(DN.top)} && mq.x < ${f(DW.bottom.w / 2)}) {
+        if (notice && !bmwBar && pp.y >= ${f(DN.top)} && mq.x < ${f(DW.bottom.w / 2)}) {
             // Shallow curved shoulders, chrome lip, dark seam, then a soft graphite face.
             float xBar = abs(pp.x - ${f(DN.cx)});
             float shoulder = max(0.0, xBar - ${f(DN.half - 49)});
@@ -222,11 +222,16 @@ ${right ? `    a *= win(pp, u_holdWin, u_fade.z) * win(pp, u_parkWin, u_fade.w);
     if (u_fade.x > 1.5) a *= win(pp, vec4(${f(LM.x)}, ${f(LM.y)}, ${f(LM.w)}, ${f(LM.h)}), ${f(LM.fade)});
 ` : ''}${centre ? `    // BMW's own door picture (the car in 3D, the seat-belt overview, its message bar) through two windows while a door is open
     if (u_msg.x > 1.5 && u_msg.x < 3.5) a *= win(pp, vec4(${f(DW.top.x)}, ${f(DW.top.y)}, ${f(DW.top.w)}, ${f(DW.top.h)}), ${f(DW.fade)}) * win(pp, vec4(${f(DW.bottom.x)}, ${f(DW.bottom.y)}, ${f(DW.bottom.w)}, ${f(DW.bottom.h)}), ${f(DW.fade)});
+    // the picture has had its time (5): BMW's bar stays, below its lip's upper edge, whose ends slope down
+    if (bmwBar) {
+        float s = max(0.0, abs(pp.x - ${f(DW.bar.cx)}) - ${f(DW.bar.half)}), bend = min(s, 35.0);
+        a *= max(win(pp, vec4(${f(DW.bottom.x)}, ${f(DW.bottom.y)}, ${f(DW.bottom.w)}, ${f(DW.bottom.h)}), ${f(DW.fade)}), 1.0 - smoothstep(-1.5, 0.5, pp.y - ${f(DW.bar.y)} - 0.0085 * bend * bend - 0.6 * (s - bend)));
+    }
     // Cover BMW's original notice, even when the rest of the bottom row belongs to BMW.
     // Above the lip only the triangle strokes are opaque. Keep the rest of the BMW window open.
-    if (notice && mq.x < ${f(DW.bottom.w / 2)}) a = max(a, max(noticeMark, smoothstep(${f(DN.top - 3)}, ${f(DN.top)}, pp.y)));
+    if (notice && mq.x < ${f(DW.bottom.w / 2)}) a = max(a, bmwBar ? noticeMark : max(noticeMark, smoothstep(${f(DN.top - 3)}, ${f(DN.top)}, pp.y)));
     // BMW's own bottom row (setting): open, but for M Track's message while one shows
-    bool keepBar = notice ? (pp.x >= 675.0 && pp.x <= 1226.0) : (abs(u_msg.x - 1.0) < 0.5 && mq.x <= ${f(MS.half)});
+    bool keepBar = notice ? (!bmwBar && pp.x >= 675.0 && pp.x <= 1226.0) : (abs(u_msg.x - 1.0) < 0.5 && mq.x <= ${f(MS.half)});
 ` : ''}    if (u_strip < 0.5 && pp.y >= ${f(C.CAR.stripY)}${centre ? ' && !keepBar' : ''}) a = 0.0;
     gl_FragColor = vec4(col * u_bright, a * u_alive);
 }
