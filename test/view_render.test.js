@@ -307,17 +307,25 @@ module.exports = {
             const k = s(Math.max, Math.abs, x), d = Math.max(box[0] - x, x - box[0] - box[2], box[1] - y, y - box[1] - box[3]);
             return Math.max(smooth(-fade, 0, d), 1 - smooth(Number(m[5]), Number(m[6]), depth(y, k, Math.min(k, 35))));
         };
-        // the lip's upper edge on two photos of the G21, straightened to the panel (they agree within 1 px)
+        // BMW has two bars, each with a bright line along its lip, measured on photos of the G21 straightened to the panel. The
+        // seat-belt overview's is the higher one: its upper edge, open from there down, so that none of the line is cut off
+        [[704, 602.8], [708, 600.8], [712, 598.8], [716, 596.8], [722, 594.2], [730, 591.5], [740, 589.8], [752, 588.8], [960, 588.8], [1165, 588.8], [1175, 589.5], [1185, 591.2], [1195, 594.2], [1200, 596.2], [1205, 598.5], [1210, 600.8], [1214, 603.2]].forEach((e) => {
+            assert.ok(alpha(e[0], e[1] - 4) > 0.95, 'closed 4 px above the line at x ' + e[0]);
+            assert.ok(alpha(e[0], e[1] + 0.8) < (e[0] < 706 ? 0.1 : 0.05), 'the whole line at x ' + e[0]);      // (the window's own soft side ends at 706)
+        });
+        // that of "Door open." is lower: whole too, with no more than a thin strip above it
         [[712, 614], [718, 610.9], [724, 608.2], [730, 606], [736, 604.5], [742, 603.5], [754, 602.5], [800, 602.3], [960, 602.1], [1120, 602.3], [1168, 602.5], [1180, 603.2], [1186, 604.5], [1192, 606], [1198, 608.3], [1204, 610.9], [1210, 614]].forEach((e) => {
-            assert.ok(alpha(e[0], e[1] - 3) > 0.95, 'closed 3 px above the lip at x ' + e[0]);
+            assert.ok(alpha(e[0], e[1] - 19) > 0.95, 'closed 19 px above the lip at x ' + e[0]);
             assert.ok(alpha(e[0], e[1] + 2) < 0.05, 'open from the lip down at x ' + e[0]);
         });
-        [[960, 560], [716, 500], [1180, 595], [960, 300]].forEach((p) => assert.strictEqual(alpha(p[0], p[1]), 1, 'nothing of BMW\'s map at ' + p));
+        [[960, 560], [716, 500], [1180, 585], [960, 300]].forEach((p) => assert.strictEqual(alpha(p[0], p[1]), 1, 'nothing of BMW\'s map at ' + p));
         // the bar whole: its car, its text, its plate, and BMW's bottom row in the same place (its mileage: y 660-697)
         [[720, 660], [731, 634], [756, 686], [887, 644], [1051, 677], [1205, 660], [960, 707]].forEach((p) => assert.ok(alpha(p[0], p[1]) < 0.01, 'open at ' + p));
         // M Track's triangle clear of the lip, its speed above it
         const n = C.PANELS.doorNotice, sp = V.EFFECTS.filter((e) => e.name === 'centre')[0].place;
-        assert.ok(n.tri[1] + 18 < C.CAR.doorWindow.bar.y - 1.5 && sp.y + sp.h - 40 < C.CAR.doorWindow.bar.y);
+        const tri = C.CAR.doorWindow.bar.triY;
+        assert.ok(src.indexOf('noticeTri = bmwBar ? ' + tri.toFixed(1)) > 0, 'the triangle has its own height there');
+        assert.ok(tri + 18 < C.CAR.doorWindow.bar.y - 8 && tri - 22 > sp.y + 200 && sp.y + sp.h - 40 < C.CAR.doorWindow.bar.y);
     },
     'preview: the centre screen draws what the cluster shows: no gear or speed over BMW\'s door picture, the bar, the triangle, the sign'() {
         const Pv = require(A + 'mt_preview'), { Recorder } = require('../kit/runtime/record');

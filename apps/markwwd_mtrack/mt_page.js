@@ -221,6 +221,7 @@ class Page {
      *             says a limit)
      *   limiter   everything that may say whether the limiter is on, for a car on which LIM ASSIST is not shown: the values,
      *             what changed and when, and every such name in the head unit's interface list
+     *   display   what BMW's cluster shows, slot by slot (cluster-render), what changed there and when, with the doors
      *   types     how the car says each of them: the members of every related signal and the names of its values,
      *             from the head unit's interface list (no drive needed)
      *   names     every related name in the head unit's own interface list, with its full interface name
@@ -257,12 +258,17 @@ class Page {
             }
             title = 'Car signals, what may say the limiter\'s state';
             lines = o.lines;
+        } else if (o.mode === 'display') {
+            // (its later pages stay as they were, as above)
+            if (!o.lines || (o.page === 0 && Date.now() - o.at >= 500)) { o.at = Date.now(); o.lines = this.eng && this.eng.slotLines ? this.eng.slotLines() : ['The engine did not start.']; }
+            title = 'What BMW\'s cluster shows (its slots)';
+            lines = o.lines;
         } else {
             title = o.title;
             lines = o.lines;
         }
         const build = buildLines(Targets, CH);
-        lines = build.head.concat(lines, build.left);
+        if (o.mode !== 'display') lines = build.head.concat(lines, build.left);
         const per = Math.max(4, Math.floor((h - 122) / 20)), pages = Math.max(1, Math.ceil(lines.length / per));
         if (o.page >= pages) o.page = 0;
         cv.text(title + '   \u00b7   page ' + (o.page + 1) + ' of ' + pages, x + 22, y + 32, 18, '#ffffff', { font: 'bold', literal: true });
@@ -271,7 +277,7 @@ class Page {
         });
         const by = y + h - 54;
         let bx = x + 22;
-        [['live', 'Live values', 150], ['history', 'History', 120], ['limiter', 'Limiter', 110], ['types', 'Types', 100], ['names', 'Names', 110]].forEach((m) => {
+        [['live', 'Live values', 150], ['history', 'History', 120], ['limiter', 'Limiter', 110], ['display', 'Display', 110], ['types', 'Types', 100], ['names', 'Names', 110]].forEach((m) => {
             this.button(cv, bx, by, m[2], 42, m[1], () => this.carSignals(m[0]), 'sig' + m[0], o.mode === m[0] ? 'primary' : '');
             bx += m[2] + 10;
         });
@@ -289,10 +295,11 @@ class Page {
         if (!this.ownLive) this.ownLive = new Probe.Live({ signals: this.ctx.signals, targets: Targets, log: this.ctx.log });
         return this.ownLive;
     }
-    /** Opens a list: 'live' (when the build found signals), 'history', 'limiter', 'types' or 'names'. */
+    /** Opens a list: 'live' (when the build found signals), 'history', 'limiter', 'display', 'types' or 'names'. */
     carSignals(mode) {
         const log = this.ctx.log, live = this.live();
         const m = mode || (live.targets.length ? 'live' : 'names');
+        if (m === 'display') { this.overlay = { mode: m, page: 0 }; return; }
         if (m === 'live' || m === 'history' || m === 'limiter') {
             this.overlay = { mode: m, page: 0 };
             if (m === 'limiter') {

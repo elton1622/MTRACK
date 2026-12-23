@@ -22,6 +22,7 @@ const R = require('./mt_rpm');
 const M = require('./mt_modes');
 const V = require('./mt_view');
 const Gd = require('./mt_guard');
+const Slots = require('./mt_slots');
 const { BcButton, BcPages, Peek, PAGE_ORDER } = require('./mt_bc');
 const { Telemetry } = require('./mt_telemetry');
 const { Glide, Lead } = require('./mt_smooth');
@@ -98,6 +99,14 @@ class Engine extends EventEmitter {
         this.doorState = null;     // { FL, FR, RL, RR } once the door switches came
         this.doorOpenAt = null;    // when a door was last seen to open
         this.heldUntil = null;
+        this.away = null;          // while BMW has the panel: { at, from: its latest taking, list: its list there or null, open, goneAt }
+        this.lastAway = null;      // the last time it had: { at (clock), ms, list }
+        this.table = null;         // the cluster's slots as last reported, and what changed in them ({ at (clock), text })
+        this.tableLog = [];
+        this.doorNames = ''; this.doorMoveAt = null;
+        this.tableQuiet = null;    // the contents that were there while M Track showed, and ...
+        this.tableRest = {};       // ... those reported for longer than a list stays open: no reason to wait
+        this.slotAskAt = -1e12; this.slotWatch = -1e12; this.slotQuietAt = null;
         this.lastMode = undefined;
         this.started = 0;
         this.tickAt = null;        // the last whole tick, and when the next frame is due (monotonic ms)
@@ -359,6 +368,8 @@ class Engine extends EventEmitter {
                     const was = this.doorState;
                     if (was && ['FL', 'FR', 'RL', 'RR'].some((c) => d[c] && !was[c])) this.doorOpenAt = now;
                     this.doorState = d;
+                    const names = ['FL', 'FR', 'RL', 'RR'].filter((c) => d[c]).join(' ');
+                    if (names !== this.doorNames) { this.doorNames = names; this.doorMoveAt = now; this._noteSlots('doors: ' + (names || 'closed')); }
                     t.set('doors', ['FL', 'FR', 'RL', 'RR'].filter((c) => d[c]).join(' ') || 'closed');
                 }
                 break;
@@ -479,7 +490,7 @@ class Engine extends EventEmitter {
         const ccRecent = num(this.ccNewAt) && now - this.ccNewAt >= 0 && now - this.ccNewAt < T.ccHoldMs;
         const ccActive = ccRecent || (ccRule === 'active' && num(t.get('ccCount')) && t.get('ccCount') > 0);
         const o = this.out ? this.out.state() : { link: 'off', target: 'idle' };
-        if ((o.target === 'waiting' || o.target === 'parked') && this.out && this.out.shown) this.heldUntil = now + T.heldBackoffMs;
+        this._giveWay(now, o);
         // the Check Control list is awaited until it comes, or a moment after its interface subscribed, or ccWaitMs
         if (this.ccSubAt === undefined && this.sig) {
             const st = this.sig.status()[Sg.CC_IFACE];
@@ -520,6 +531,77 @@ class Engine extends EventEmitter {
         };
     }
 
+    /* ---------------- BMW's list, and what else the cluster shows ---------------- */
+    /**
+     * The panel taken by BMW: M Track hides (the guard's 'held') and asks again after heldBackoffMs. For BMW's list
+     * (the steering wheel's roller) that is the wrong time: asking while it is open pushes it away, and waiting on when it
+     * has closed leaves BMW's gauges there for nothing. So the service is asked what the cluster shows, the list keeps the
+     * display for as long as it is open, and M Track is back when it has closed. Anything else keeps the fixed time.
+     */
+    _giveWay(now, o) {
+        const out = this.out;
+        if (!out) return;
+        if ((o.target === 'waiting' || o.target === 'parked') && out.shown) {
+            this.heldUntil = now + T.heldBackoffMs;
+            this.slotAskAt = -1e12;
+            if (!this.away) { this.away = { at: now, list: null }; this._noteSlots('BMW takes the display from M Track'); }
+            Object.assign(this.away, { from: now, open: false, goneAt: null });
+        }
+        const a = this.away, off = a && now > a.from && ['', 'held', 'hold'].indexOf(this.decision.reason) < 0;
+        if (a && (off || (out.shown && o.target === 'shown'))) {
+            this.lastAway = { at: this._clock(new Date(Date.now() - (now - a.at))), ms: now - a.at, list: a.list };
+            this.away = null;
+            this._noteSlots(off ? 'M Track stays off: ' + this.decision.reason : 'M Track is back after ' + Math.round((now - a.at) / 100) / 10 + ' s' + (a.list ? ' (BMW\'s list ' + Slots.hex(a.list.id) + ' in ' + Slots.hex(a.list.slot) + ')' : ''));
+        } else if (a && num(this.heldUntil) && now < this.heldUntil && out.slots && out.slots.at >= a.from) {
+            const l = Slots.list(out.slots.table, Object.assign({}, this.tableQuiet, this.tableRest));
+            if (l) {
+                a.list = l; a.open = true; a.goneAt = null;
+                if (now - a.from < T.listMaxMs) this.heldUntil = now + T.heldBackoffMs;
+                else { this.tableRest[Slots.key(l.slot, l.id)] = true; a.open = false; }
+            } else if (a.open) {
+                if (a.goneAt === null) a.goneAt = now;
+                else if (now - a.goneAt >= T.listGoneMs) { a.open = false; this.heldUntil = null; this.sup.ready(now); }
+            }
+        }
+        if (!out.askSlots) return;
+        // ask: while BMW has the display; once M Track has shown for a moment (what is there then takes nothing from it);
+        // and for the list in Diagnostics
+        if (!out.shown || o.target !== 'shown') this.slotQuietAt = null; else if (this.slotQuietAt === null) this.slotQuietAt = now + 2000;
+        const held = this.away && num(this.heldUntil) && now < this.heldUntil;
+        const watch = now - this.slotWatch < 3000 || (num(this.doorMoveAt) && now - this.doorMoveAt < T.slotDoorMs);
+        const first = num(this.slotQuietAt) && now >= this.slotQuietAt;
+        if (first) { this.slotQuietAt = Infinity; this.tableQuiet = null; }
+        if (first || now - this.slotAskAt >= (held ? T.slotPollMs : watch ? T.slotWatchMs : Infinity) || now < this.slotAskAt) { this.slotAskAt = now; out.askSlots(); }
+    }
+    /** The service has answered. */
+    _gotSlots() {
+        const t = this.out && this.out.slots ? this.out.slots.table : null;
+        if (!t) return;
+        // (what is there from the start of M Track's showing: a list that opens later must not get in)
+        if (!this.away && this.out.shown && this.out.state().target === 'shown') {
+            const m = Slots.mapped(t), was = this.slotQuietAt === Infinity && this.tableQuiet;
+            this.tableQuiet = {};
+            Object.keys(m).forEach((k) => { if (!was || was[k]) this.tableQuiet[k] = true; });
+        }
+        const diff = Slots.changes(this.table, t), first = !this.table;
+        this.table = t;
+        if (!first) diff.forEach((d) => this._noteSlots(d));
+    }
+    _noteSlots(text) {
+        this.tableLog.push({ at: this._clock(new Date()), text });
+        if (this.tableLog.length > 120) this.tableLog.shift();
+        this.log.info('cluster: ' + text);
+    }
+    _clock(d) { const p = (n) => (n < 10 ? '0' : '') + n; return p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds()); }
+    /** Diagnostics > Car signals > Display: read again while it is open. */
+    slotLines() {
+        this.slotWatch = this.now();
+        const a = this.away || this.lastAway, L = (l) => (l ? 'BMW\'s list, ' + Slots.hex(l.id) + ' in slot ' + Slots.hex(l.slot) : 'not its list');
+        return [this.away ? '# BMW has the display now: ' + L(a.list) : a ? '# BMW last took the display at ' + a.at + ' for ' + Math.round(a.ms / 100) / 10 + ' s: ' + L(a.list) : '# BMW has not taken the display from M Track since the start.']
+            .concat(this.table ? Slots.lines(this.table) : ['Nothing from cluster-render yet (it answers while M Track is on).'], ['> What changed, the newest first'],
+                this.tableLog.length ? this.tableLog.slice().reverse().map((h) => h.at + '  ' + h.text) : ['Nothing yet.']);
+    }
+
     _scale() {
         const prof = R.profileOf(this.get('engineProfile'), this.tele.get('engine'));
         return R.resolveScale(this.get, prof);
@@ -547,6 +629,8 @@ class Engine extends EventEmitter {
             if (this.out) { this.out.stop(); this.out = null; this.log.info('renderer connection closed: ' + d.reason); }
         } else if (!this.out) {
             this.out = new this.OutClass({ log: this.log, now: this.now, socket: this.socketPath || undefined });
+            this.away = null; this.table = null;
+            if (this.out.on) this.out.on('slots', this.guard.guard('slots', () => this._gotSlots()));
             this.out.start();
         }
         if (this.out) {
@@ -701,7 +785,7 @@ class Engine extends EventEmitter {
         const cold = this.demo ? this.lastCold : R.coldLimit(this.tele.get('oil'), sc, this._coldOpts());
         const sigs = this.sig ? this.sig.status() : {};
         return {
-            showing: d.show, reason: d.reason, reasonText: Gd.REASONS[d.reason] || d.reason,
+            showing: d.show, reason: d.reason, reasonText: d.reason === 'held' && this.away && this.away.open ? 'BMW\'s list is open on the cluster' : Gd.REASONS[d.reason] || d.reason,
             reasonDetail: d.reason === 'layerError' && o ? o.layerError : '',
             mode: this.tele.get('mode'), theme: M.themeFor(this.tele.get('mode'), this.get).theme,
             demo: !!this.demo, test: this.test, restore: this.restoreOn, parked: this._parked(),

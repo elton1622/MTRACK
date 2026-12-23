@@ -86,6 +86,8 @@ function blocker(s, now) {
 
 class Supervisor {
     constructor(holdMs) { this.holdMs = num(holdMs) ? holdMs : C.TIMING.showHoldMs; this.since = null; this.reason = 'starting'; this.shown = false; }
+    /** The conditions have held long enough already (BMW's list has just closed): shown at the next decision if nothing else stands against it. */
+    ready(now) { this.since = now - this.holdMs; }
     /** -> { show, reason, close }. */
     decide(s, now) {
         const b = blocker(s, now);

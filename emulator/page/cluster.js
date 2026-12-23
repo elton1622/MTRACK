@@ -325,9 +325,10 @@
         // BMW's own door picture while a door is open, drawn by the KOMBI under the panel (a stand-in, not BMW's art; at
         // the places fitted on photos of the G21): the car in 3D with the open door red (x 743-1155, y 293-502) and the
         // message bar "Door open." with its small car (x 700-1222, y 602-692) and the warning triangle (1258, 613). BMW
-        // takes them away again, the car (doorGone 1) and the bar (2) each at its own time; the odometer is where the bar was
-        const bmwDoor = car && car.door && !car.doorGone, bmwBar = car && car.door && !(car.doorGone > 1);
-        if (!bmwBar) { ctx.fillStyle = '#f2f3f5'; ctx.font = '600 32px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('Total 23810 km', 945, 692); }
+        // takes them away again, the car (doorGone 1) and the bar (2) each at its own time; the odometer is where the bar was, or
+        // its seat-belt overview as a bar of its own, 13 px higher (3)
+        const bmwDoor = car && car.door && !car.doorGone, bmwBar = car && car.door && !(car.doorGone > 1), belts = car && car.door && car.doorGone === 3;
+        if (!bmwBar && !belts) { ctx.fillStyle = '#f2f3f5'; ctx.font = '600 32px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('Total 23810 km', 945, 692); }
         if (bmwDoor) {
             ctx.fillStyle = '#04060b'; ctx.fillRect(700, 170, 520, 432);
             const poly = (pts, fill) => { ctx.fillStyle = fill; ctx.beginPath(); pts.forEach((q, i) => (i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]))); ctx.closePath(); ctx.fill(); };
@@ -356,6 +357,32 @@
             ctx.fillStyle = '#f7f5f0'; ctx.font = '700 31px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('Door open.', 969, 671);
             ctx.strokeStyle = '#e9ebee'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(1258, 592); ctx.lineTo(1281, 632); ctx.lineTo(1235, 632); ctx.closePath(); ctx.stroke();
             ctx.fillStyle = '#e9ebee'; ctx.font = '700 24px sans-serif'; ctx.fillText('!', 1258, 628);
+        }
+        if (belts) {
+            // measured on a photo: the lip's upper edge at y 589 between x 750 and 1170, a dark line under it, then the plate
+            const bar = ctx.createLinearGradient(0, 594, 0, 710);
+            bar.addColorStop(0, '#4a4850'); bar.addColorStop(0.7, '#24232a'); bar.addColorStop(1, '#0b0b0e');
+            const lip = () => { ctx.moveTo(694, 613); ctx.bezierCurveTo(714, 598, 728, 591.5, 752, 591.5); ctx.lineTo(1168, 591.5); ctx.bezierCurveTo(1192, 591.5, 1206, 598, 1226, 613); };
+            ctx.fillStyle = '#04060b'; ctx.fillRect(694, 600, 534, 120);
+            ctx.fillStyle = bar; ctx.beginPath(); lip(); ctx.lineTo(1226, 720); ctx.lineTo(694, 720); ctx.closePath(); ctx.fill();
+            ctx.strokeStyle = '#f4f1ea'; ctx.lineWidth = 5.4; ctx.beginPath(); lip(); ctx.stroke();
+            // a belted figure, and the car from above with its rear seats red (simple shapes, not BMW's art)
+            ctx.fillStyle = '#f2f3f5'; ctx.beginPath(); ctx.arc(840, 618, 11, 0, Math.PI * 2); ctx.fill();
+            ctx.fillRect(821, 633, 38, 42); ctx.fillRect(824, 678, 13, 30); ctx.fillRect(843, 678, 13, 30);
+            ctx.strokeStyle = '#24232a'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(818, 670); ctx.lineTo(862, 634); ctx.stroke();
+            ctx.fillStyle = '#6b6c72'; ctx.beginPath(); ctx.moveTo(930, 618); ctx.quadraticCurveTo(912, 654, 930, 692); ctx.lineTo(1104, 696); ctx.quadraticCurveTo(1120, 654, 1104, 613); ctx.closePath(); ctx.fill();
+            ctx.fillStyle = '#1b1c21'; ctx.fillRect(968, 624, 26, 60);
+            ctx.strokeStyle = '#d5d6da'; ctx.lineWidth = 3; ctx.strokeRect(1002, 631, 18, 17); ctx.strokeRect(1002, 662, 18, 17);
+            ctx.fillStyle = '#e0242a'; [628, 648, 667].forEach((y) => ctx.fillRect(1038, y, 26, 16));
+        }
+        // BMW's list (the steering wheel's roller) in slot 0x202: it has the panel's place (a stand-in, not BMW's art)
+        if (scene && scene.faults.list) {
+            ctx.fillStyle = 'rgba(14,20,34,0.97)'; ctx.fillRect(640, 200, 640, 330);
+            ctx.textAlign = 'left'; ctx.font = '30px sans-serif';
+            for (let i = 0; i < 5; i++) {
+                if (i === 2) { ctx.fillStyle = '#2f5f9e'; ctx.fillRect(640, 220 + i * 60, 640, 54); }
+                ctx.fillStyle = i === 2 ? '#ffffff' : '#9aa6b8'; ctx.fillText('Station ' + (i + 1), 680, 258 + i * 60);
+            }
         }
         // a Check Control pop-up: drawn by the KOMBI UNDER the panel (cluster-render 0.8.19 notes)
         if (scene && car && car.ccShown) {

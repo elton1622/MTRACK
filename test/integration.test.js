@@ -167,6 +167,23 @@ module.exports = {
             await until(() => r.eng.status().showing, 5000, 'back without the kill file');
         } finally { r.done(); }
     },
+    async 'BMW\'s list in the panel\'s place: never pushed away, and M Track is back when it closes'() {
+        const r = rig();
+        try {
+            r.eng.start();
+            await until(() => r.eng.status().showing && r.cr.panel.state === 'shown', 6000, 'shows');
+            await until(() => r.eng.tableQuiet, 4000, 'the service said what the cluster shows');
+            r.cr.fault('list', true);
+            await until(() => !r.eng.status().showing && r.visible() === 0, 1000, 'gives way');
+            await until(() => /list is open/.test(r.eng.status().reasonText), 1000, 'and knows why');
+            await sleep(2500);
+            assert.deepStrictEqual([r.cr.faults.list, r.cr.listPushed, r.eng.status().showing], [true, false, false], 'the list is still there');
+            r.cr.fault('list', false);
+            const ms = await until(() => r.eng.status().showing, 3000, 'back');
+            assert.ok(ms < 1100, 'back after ' + ms + ' ms');
+            assert.strictEqual(r.eng.status().reason, '');
+        } finally { r.done(); }
+    },
     async 'recovers from a renderer restart and drops on a refused shader'() {
         const r = rig();
         try {

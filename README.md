@@ -63,11 +63,17 @@ sends. **Appearance → BMW's own LIM ASSIST** can open a window onto BMW's symb
 
 When a door opens, BMW's own picture of the car shows in the middle, with BMW's own bar "Door open." under it (the
 screenshots use the emulator's stand-ins for both). BMW takes its car away after a while, so after 8 s, before BMW's map can
-show there, [M Track's gear and speed are back](screenshots/29-door-open-long.png) and BMW's bar stays under them.
+show there, [M Track's gear and speed are back](screenshots/29-door-open-long.png) and BMW's bar stays under them: its seat-belt
+overview, or ["Door open."](screenshots/34-door-open-long-message.png).
 **Diagnostics → BMW's car picture stays** sets the time. Above 5 km/h BMW's whole display takes over.
 
 **Diagnostics → While a door is open** can show [M Track's bar](screenshots/33-door-open-mtrack-bar.png) in place of BMW's,
 until everything is closed, BMW's whole display, or [M Track's bar alone](screenshots/28-door-open-bar.png).
+
+### BMW's own lists
+
+The station list that the steering wheel's roller opens has the same place on the cluster as M Track, and the cluster shows
+only one of the two. M Track goes for as long as the list is open and is back within about a second after it has closed.
 
 ### Engine off, in P
 
@@ -142,9 +148,9 @@ Update, remove and recovery are covered in [docs/INSTALL.md](docs/INSTALL.md).
 
 ```sh
 npm install && npx playwright install chromium   # Playwright, for screenshots only
-npm test                                         # 123 unit and integration tests (also on Node 8.16.2)
+npm test                                         # 160 unit and integration tests (also on Node 8.16.2)
 npm run emu                                      # cluster http://localhost:8090, centre screen http://localhost:8077
-npm run shots                                    # 51 scenarios with expected decisions, screenshots/
+npm run shots                                    # 55 scenarios with expected decisions, screenshots/
 npm run build                                    # the Store's build, locally (inspection only: a placeholder SDK)
 ```
 

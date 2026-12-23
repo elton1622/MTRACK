@@ -12,7 +12,9 @@
  *   - the panel target: acquiring -> shown while a visible layer has content, lingering 3 s after the last one,
  *     then idle; 'preload' keeps it loaded
  *   - layer states: waiting / shown / hidden / error (a shader the page cannot compile is refused as on the car)
- *   - faults: BMW holding the panel (parked behind stock), a warning lock, the service restarting, a quarantine
+ *   - faults: BMW holding the panel (parked behind stock), BMW's list in the panel's place (slot 0x202: the panel is taken
+ *     off, its slot is free again at once, and a client that asks for it then pushes the list away: `listPushed`), a warning
+ *     lock, the service restarting, a quarantine
  *     (the client is parked: everything it sends is dropped until the fault ends, which closes it: an ignition cycle)
  *
  * Not modelled: a shader compiles only once the page draws it (the real service compiles when the layer is made),
@@ -21,7 +23,7 @@
  *   const cr = new FakeClusterRender(socketPath, { log });
  *   cr.on('scene', fn)     a client's state changed (the page redraws)
  *   cr.snapshot()          everything a viewer needs; cr.assetPixels(cid, ref) the bytes of an asset
- *   cr.fault(name, on)     'stock' | 'lock' | 'restart' | 'quarantine' | 'glyphs' (once: every text layer with a
+ *   cr.fault(name, on)     'stock' | 'list' | 'lock' | 'restart' | 'quarantine' | 'glyphs' (once: every text layer with a
  *                          string refuses its glyphs, as the KOMBI can: in error until its string or style changes)
  *   cr.shaderError(cid, ref, reason)   from the page's compiler
  */
@@ -320,7 +322,7 @@ class FakeClusterRender extends EventEmitter {
                 c.cutouts[m.id || 0] = m.w && m.h ? { x: m.x, y: m.y, w: m.w, h: m.h } : null;
                 break;
             case 'status':
-                this._send(c, { ev: 'status', text: 'emulated cluster-render: panel ' + this.panel.state + ', ' + this._layerCount() + ' layers, ' + Math.round(this._pixelUse() / 1024) + ' KB pixel memory' });
+                this._send(c, { ev: 'status', text: 'emulated cluster-render: ' + this._layerCount() + ' layers, ' + Math.round(this._pixelUse() / 1024) + ' KB pixel memory\n' + this._slots() });
                 break;
             default:
                 this._refuse(c, m, 'unknown op');
@@ -376,7 +378,18 @@ class FakeClusterRender extends EventEmitter {
         this._scene();
     }
 
+    /** The slots as the service's status text has them: the target's line, then one for each slot the KOMBI reported. */
+    _slots() {
+        const p = this.panel.state, shown = p === 'shown' || p === 'lingering', list = !!this.faults.list, lock = !!this.faults.lock;
+        const slot = (id, status, rows) => 'slot ' + id + ' status ' + (lock && id !== '0x100' ? 0 : status) + ': ' + rows;
+        return ['target panel: slot 0x203 scene 0x10004f8 1920x720: ' + p, slot('0x100', 2, '0x1000200 class 0 map 1'),
+            slot('0x200', shown || list ? 1 : 2, '0x1000300 class 0 map ' + (shown || list ? 0 : 1)),
+            slot('0x202', list ? 2 : 1, '0x1000351 class 512 map ' + (list ? 1 : 0)),
+            slot('0x203', shown || this.faults.stock ? 2 : 1, this.faults.stock ? '0x1000361 class 512 map 1' : '0x10004f8 class 0 map ' + (shown ? 1 : 0))].join('\n') + '\n';
+    }
+
     fault(name, on) {
+        if (name === 'list') { this.listAt = Date.now(); this.listFree = false; if (on) this.listPushed = false; }
         if (name === 'restart') {
             this.log('service restarting: every client closed, back in 2 s');
             this.faults.down = true;
@@ -408,6 +421,11 @@ class FakeClusterRender extends EventEmitter {
         if (!wants && (p.state === 'parked' || p.state === 'waiting')) { p.state = preload ? 'loaded' : 'idle'; p.holder = ''; p.reason = ''; p.since = now; }
         else if (this.faults.lock && wants && p.state !== 'waiting') { p.state = 'waiting'; p.holder = ''; p.reason = 'slot locked'; p.since = now; }
         else if (this.faults.stock && !this.faults.lock && wants && p.state !== 'parked') { p.state = 'parked'; p.holder = 'stock'; p.reason = 'parked behind stock'; }
+        else if (this.faults.list && !this.listFree) {
+            // BMW's list opens: the panel is off for it, and its slot locked for a moment
+            if (now - this.listAt >= 300) this.listFree = true;
+            if (wants) { if (p.state !== 'waiting') { p.state = 'waiting'; p.holder = ''; p.reason = 'slot locked'; p.since = now; } } else if (p.state !== 'idle' && p.state !== 'loaded') { p.state = 'idle'; p.since = now; }
+        } else if (this.faults.list && wants) { this.faults.list = false; this.listPushed = true; this.log('the panel is asked for: BMW\'s list is pushed away'); }
         else if (!this.faults.stock && !this.faults.lock && (p.state === 'parked' || p.state === 'waiting')) { p.state = wants ? 'acquiring' : 'idle'; p.holder = ''; p.reason = ''; p.since = now; }
         else if (wants && (p.state === 'idle' || p.state === 'loaded')) { p.state = 'acquiring'; p.since = now; }
         else if (wants && p.state === 'acquiring' && now - p.since >= ACQUIRE_MS) { p.state = 'shown'; p.since = now; }
@@ -486,7 +504,7 @@ class FakeClusterRender extends EventEmitter {
             clients.push({ id: c.id, app: c.app, layers, assets, fonts, errors: c.errors.slice(-8), cutouts: c.cutouts });
         });
         const rate = this.window.reduce((a, w) => a + w[1], 0) / 2;
-        return { panel: Object.assign({}, this.panel), faults: Object.assign({}, this.faults), clients, pixelKB: Math.round(this._pixelUse() / 1024),
+        return { panel: Object.assign({}, this.panel), faults: Object.assign({}, this.faults), listPushed: !!this.listPushed, clients, pixelKB: Math.round(this._pixelUse() / 1024),
             layerCount: this._layerCount(), bytesPerSec: Math.round(rate), msgs: this.msgs };
     }
     shader(cid, ref) { const c = this.clients.get(cid), l = c && c.layers.get(ref); return l ? l.fs : null; }

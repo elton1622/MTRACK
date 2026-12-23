@@ -226,7 +226,7 @@ function draw(cv, x0, y0, k, m) {
         if (notice) doorNotice(cv, P, k, msg);
         else if (style === 1) messageBar(cv, P, k, msg);
         else if (style === 5) bmwBar(cv, P, k);
-        if (msg[2]) triangle(cv, P, k, style > 2 ? C.PANELS.doorNotice.tri : C.PANELS.message.tri, msg[2]);
+        if (msg[2]) triangle(cv, P, k, style === 5 ? [C.PANELS.doorNotice.tri[0], C.CAR.doorWindow.bar.triY] : style > 2 ? C.PANELS.doorNotice.tri : C.PANELS.message.tri, msg[2]);
         if (view.show.centre !== false) {
             // gear, setup bars, rule, speed
             const gg = V.gearGlyphs(m.t || {});

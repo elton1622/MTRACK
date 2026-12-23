@@ -1,5 +1,19 @@
 # Changelog
 
+## M Track 0.5.2 (2026-12-23)
+
+From two photos of 0.5.1 on the G21, and from scrolling the station list with the steering wheel.
+
+- **The bright line of BMW's bar is whole.** BMW has two bars while a door is open: "Door open.", and the taller seat-belt
+  overview, whose line is 13 px higher. M Track's window began at the lower one and cut the other's line off. It now
+  begins at the higher one, and M Track's triangle has moved up to make room. Above "Door open." a thin strip of BMW's
+  map can show.
+- **BMW's station list is left alone while it is open, and M Track is back as soon as it has closed.** The list opens in
+  M Track's place on the cluster, and only one of the two can be there. Before, M Track asked for the place every 10 s:
+  it could push an open list away, or stay away for up to 10 s after the list had closed.
+- **New list: *Diagnostics → Car signals → Display***: what BMW's cluster shows, slot by slot, and what changed when, with the
+  doors. It says for how long BMW last took the display, and for what.
+
 ## M Track 0.5.1 (2026-12-23)
 
 From two photos of 0.5.0 on the G21.

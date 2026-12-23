@@ -150,7 +150,7 @@ ${centre ? '' : `    vec2 zc = vec2(${f((left ? ZL : ZR).cx)}, ${f((left ? ZL : 
     // Style 3 retains the KOMBI car, but draws the notice here. The other styles keep their existing bar.
     bool notice = u_msg.x > 2.5, bmwBar = u_msg.x > 4.5;
     vec2 mq = vec2(abs(pp.x - ${f(MS.cx)}), pp.y - ${f(MS.y)});
-    float noticeMark = 0.0;
+    float noticeMark = 0.0, noticeTri = bmwBar ? ${f(DW.bar.triY)} : ${f(DN.tri[1])};
     if (u_msg.x > 0.5 || u_msg.z > 0.5) {
         if (notice && !bmwBar && pp.y >= ${f(DN.top)} && mq.x < ${f(DW.bottom.w / 2)}) {
             // Shallow curved shoulders, chrome lip, dark seam, then a soft graphite face.
@@ -170,7 +170,7 @@ ${centre ? '' : `    vec2 zc = vec2(${f((left ? ZL : ZR).cx)}, ${f((left ? ZL : 
                 paint = vec3(1.0);
             }
         }
-        if (mq.x < ${f(DW.bottom.w / 2)} && pp.y > (notice ? ${f(DN.tri[1] - 21)} : ${f(MS.y - 52)})) {
+        if (mq.x < ${f(DW.bottom.w / 2)} && pp.y > (notice ? noticeTri - 21.0 : ${f(MS.y - 52)})) {
             bool compact = abs(u_msg.x - 1.0) < 0.5 && mq.x < ${f(MS.half + 2)};
             if (compact) {
                 float ex = mq.x - ${f(MS.half - MS.r)};
@@ -192,7 +192,7 @@ ${centre ? '' : `    vec2 zc = vec2(${f((left ? ZL : ZR).cx)}, ${f((left ? ZL : 
                 }
             }
             if (u_msg.z > 0.5) {
-                vec2 t = notice ? (pp - vec2(${f(DN.tri[0])}, ${f(DN.tri[1])})) / 1.77
+                vec2 t = notice ? (pp - vec2(${f(DN.tri[0])}, noticeTri)) / 1.77
                                 : (pp - vec2(${f(MS.tri[0])}, ${f(MS.tri[1])})) / ${f(MS.triK)};
                 float td = max(t.y - 10.0, abs(t.x) * 0.866 - (t.y + 12.0) * 0.5);
                 float mark = max(edge(abs(td + 1.5) - 1.0), max(box(t - vec2(0.0, -0.5), vec2(1.1, 4.0)), box(t - vec2(0.0, 6.0), vec2(1.1, 1.1))) * step(td, -3.0));
@@ -222,7 +222,7 @@ ${right ? `    a *= win(pp, u_holdWin, u_fade.z) * win(pp, u_parkWin, u_fade.w);
     if (u_fade.x > 1.5) a *= win(pp, vec4(${f(LM.x)}, ${f(LM.y)}, ${f(LM.w)}, ${f(LM.h)}), ${f(LM.fade)});
 ` : ''}${centre ? `    // BMW's own door picture (the car in 3D, the seat-belt overview, its message bar) through two windows while a door is open
     if (u_msg.x > 1.5 && u_msg.x < 3.5) a *= win(pp, vec4(${f(DW.top.x)}, ${f(DW.top.y)}, ${f(DW.top.w)}, ${f(DW.top.h)}), ${f(DW.fade)}) * win(pp, vec4(${f(DW.bottom.x)}, ${f(DW.bottom.y)}, ${f(DW.bottom.w)}, ${f(DW.bottom.h)}), ${f(DW.fade)});
-    // the picture has had its time (5): BMW's bar stays, below its lip's upper edge, whose ends slope down
+    // the picture has had its time (5): BMW's bar stays, from its lip's upper edge down, whose ends slope
     if (bmwBar) {
         float s = max(0.0, abs(pp.x - ${f(DW.bar.cx)}) - ${f(DW.bar.half)}), bend = min(s, 35.0);
         a *= max(win(pp, vec4(${f(DW.bottom.x)}, ${f(DW.bottom.y)}, ${f(DW.bottom.w)}, ${f(DW.bottom.h)}), ${f(DW.fade)}), 1.0 - smoothstep(-1.5, 0.5, pp.y - ${f(DW.bar.y)} - 0.0085 * bend * bend - 0.6 * (s - bend)));

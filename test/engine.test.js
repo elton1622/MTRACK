@@ -11,6 +11,7 @@ const EventEmitter = require('events');
 const A = '../apps/markwwd_mtrack/';
 const { Engine } = require(A + 'mt_engine');
 const C = require(A + 'mt_config');
+const Slots = require(A + 'mt_slots');
 const app = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'apps', 'markwwd_mtrack', 'app.json'), 'utf8'));
 
 const quiet = { info() {}, warn() {}, error() {}, debug() {} };
@@ -25,7 +26,15 @@ class FakeOut extends EventEmitter {
     constructor() { super(); this.shown = false; this.test = false; this.wd = []; this.stopped = false; this.throwNext = false; }
     start() {}
     stop() { this.stopped = true; }
-    state() { return { link: 'ready', target: this.shown ? 'shown' : 'idle', layerError: '', quarantine: '' }; }
+    // the panel: taken from M Track (`taken`: until it has let go), else its own
+    state() { if (!this.shown) this.taken = false; return { link: 'ready', target: this.taken ? 'waiting' : this.shown ? 'shown' : 'idle', layerError: '', quarantine: '' }; }
+    // what the cluster shows: `content`, the slot lines; the service answers at once, when the test has made it one that does
+    askSlots() {
+        this.asked = (this.asked || 0) + 1;
+        if (!this.clock || this.mute) return;
+        this.slots = { at: this.clock(), table: Slots.parse('target panel: slot 0x203 scene 0x10004f8 1920x720: idle\n' + this.content.join('\n')) };
+        this.emit('slots');
+    }
     sheets() {}
     setPreload() {}
     apply() { if (this.throwNext) { this.throwNext = false; throw new Error('a view the renderer could not take'); } return 0; }
@@ -72,7 +81,111 @@ function rig(over, dataDir) {
     return r;
 }
 
+const FREE = ['slot 0x202 status 1: 0x1000351 class 512 map 0', 'slot 0x203 status 1: 0x10004f8 class 0 map 0'];
+const LIST = ['slot 0x202 status 2: 0x1000351 class 512 map 1', 'slot 0x203 status 1: 0x10004f8 class 0 map 0'];
+/** M Track showing, with a service that says what the cluster shows; take(lines): BMW takes the panel. */
+function slotRig() {
+    const r = rig();
+    r.show();
+    const out = r.out = r.eng.out;
+    out.clock = r.now; out.content = ['slot 0x202 status 1: 0x1000351 class 512 map 0', 'slot 0x203 status 2: 0x10004f8 class 0 map 1'];
+    r.run(3000, 52, 'D');
+    r.take = (lines) => { out.content = lines; out.taken = true; r.run(300, 52, 'D'); };
+    return r;
+}
+
 module.exports = {
+    'BMW\'s list: left alone for as long as it is open, and M Track is back as soon as it has closed'() {
+        const r = slotRig();
+        assert.ok(r.out.asked >= 1, 'asked once while M Track shows');
+        const n = r.out.asked;
+        r.run(5000, 52, 'D');
+        assert.strictEqual(r.out.asked, n, 'and then no more');
+        r.take(LIST);
+        assert.deepStrictEqual([r.eng.decision.reason, r.out.shown], ['held', false], 'gives way at once');
+        r.run(25000, 52, 'D');
+        assert.deepStrictEqual([r.eng.decision.reason, r.out.shown], ['held', false], 'still open after 25 s: not asked for');
+        assert.ok(/list is open/.test(r.eng.status().reasonText));
+        r.out.content = FREE;
+        let ms = 0;
+        while (!r.out.shown && ms < 5000) { r.run(100, 52, 'D'); ms += 100; }
+        assert.ok(ms <= 800, 'back after ' + ms + ' ms');
+        r.run(300, 52, 'D');
+        const l = r.eng.slotLines();
+        assert.ok(/^# BMW last took the display at \d\d:\d\d:\d\d for 2[5-6]\.?\d* s: BMW's list, 0x1000351 in slot 0x202$/.test(l[0]), l[0]);
+        assert.ok(l.some((x) => /M Track is back after/.test(x)) && l.some((x) => /0x202: in use/.test(x)));
+        // the next list the same way
+        r.run(3000, 52, 'D');
+        r.take(LIST);
+        r.run(3000, 52, 'D');
+        assert.strictEqual(r.out.shown, false);
+        r.out.content = FREE; r.run(800, 52, 'D');
+        assert.strictEqual(r.out.shown, true);
+    },
+    'the list opening again while M Track comes back: it waits again, no asking in between'() {
+        const r = slotRig();
+        r.take(LIST); r.run(2000, 52, 'D');
+        r.out.content = FREE;
+        while (!r.out.shown) r.run(100, 52, 'D');
+        const times = r.out.wd.length;
+        r.take(LIST); r.run(5000, 52, 'D');
+        assert.deepStrictEqual([r.eng.decision.reason, r.out.shown], ['held', false]);
+        assert.strictEqual(r.out.wd.filter((x, i) => i >= times && x === true).length, 0, 'never shown over it');
+    },
+    'anything else that takes the panel, and a service that says nothing: the fixed 10 s, as before'() {
+        [(r) => r.take(FREE), (r) => { r.out.mute = true; r.take(LIST); }, (r) => r.take(['slot 0x202 status 0: 0x1000351 class 512 map 1', 'slot 0x203 status 0: 0x10004f8 class 0 map 0'])].forEach((take, i) => {
+            const r = slotRig();
+            take(r);
+            r.run(C.TIMING.heldBackoffMs - 600, 52, 'D');
+            assert.deepStrictEqual([r.eng.decision.reason, r.out.shown], ['held', false], 'case ' + i);
+            r.run(600 + C.TIMING.showHoldMs + 200, 52, 'D');
+            assert.strictEqual(r.out.shown, true, 'case ' + i);
+        });
+    },
+    'a content that never goes away is not waited for twice; one that was there before is none at all'() {
+        const r = slotRig(), stays = ['slot 0x201 status 2: 0x1000340 class 0 map 1'].concat(FREE);
+        r.take(stays);
+        r.run(C.TIMING.listMaxMs - 1000, 52, 'D');
+        assert.strictEqual(r.out.shown, false);
+        r.run(C.TIMING.heldBackoffMs + 3000, 52, 'D');
+        assert.strictEqual(r.out.shown, true, 'after a minute it is not taken for a list any more');
+        r.take(stays);
+        r.run(C.TIMING.heldBackoffMs + C.TIMING.showHoldMs + 300, 52, 'D');
+        assert.strictEqual(r.out.shown, true, 'and the next time only the fixed time');
+        const q = slotRig();
+        q.out.content = q.out.content.concat('slot 0x201 status 2: 0x1000341 class 0 map 1');
+        q.eng.slotLines(); q.run(1500, 52, 'D');
+        q.take(['slot 0x201 status 2: 0x1000341 class 0 map 1'].concat(FREE));
+        q.run(20000, 52, 'D');
+        assert.strictEqual(q.out.shown, false, 'one that came only later is not known: waited for');
+    },
+    'M Track off for another reason while the list is open: that reason counts, and nothing is asked for after it'() {
+        const r = slotRig();
+        r.take(LIST);
+        r.feed(FES, 'statusFESVehicleDynamicSwitchHMI', { actualValueModeDrivingExperience: 4 });
+        r.out.content = FREE; r.run(2000, 52, 'D');
+        assert.deepStrictEqual([r.eng.decision.reason, r.out.shown], ['mode', false]);
+        r.run(1000, 52, 'D');
+        const n = r.out.asked;
+        r.run(5000, 52, 'D');
+        assert.strictEqual(r.out.asked, n);
+        assert.ok(/^# BMW last took/.test(r.eng.slotLines()[0]));
+    },
+    'what the cluster shows is written down around an open door'() {
+        const r = slotRig(), n = r.out.asked;
+        r.feed(DOORS, 'CentralLockingSystemAndPanelStatus', door({ DRD: 'TUERKONTAKT_OFFEN' }));
+        r.run(3000, 0, 'P');
+        assert.ok(r.out.asked >= n + 2 && r.out.asked <= n + 4, 'once a second');
+        r.out.content = r.out.content.concat('slot 0x110 status 2: 0x1000777 class 0 map 1');
+        r.run(1500, 0, 'P');
+        const l = r.eng.slotLines();
+        assert.ok(l.some((x) => /doors: \S+$/.test(x)) && l.some((x) => /0x110: in use . 0x1000777 shown/.test(x)), l.join('\n'));
+        r.feed(DOORS, 'CentralLockingSystemAndPanelStatus', door({}));
+        r.run(C.TIMING.slotDoorMs + 4000, 0, 'P');
+        const m = r.out.asked;
+        r.run(5000, 0, 'P');
+        assert.strictEqual(r.out.asked, m, 'and not for ever');
+    },
     'shows after the hold in SPORT (the stand-in works)'() {
         const r = rig();
         assert.strictEqual(r.show().show, true);

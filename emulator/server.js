@@ -319,8 +319,8 @@ function control(m) {
     else if (a === 'noSign') Car.sign = !m.value;       // BMW recognizes no speed limit: no sign under the panel
     else if (a === 'limit') speedLimit(m.value, m.more);
     else if (a === 'lim') limiter(m.value === null ? null : Number(m.value), m.assist, m.set);
-    // what stands open: true the driver's door, or 'FL RR'; gone: BMW has taken its picture of the car away again (true), or its bar too ('bar')
-    else if (a === 'door') { Car.door = m.value === true ? 'FL' : m.value || ''; Car.doorGone = m.gone === 'bar' ? 2 : m.gone ? 1 : 0; doors(); }
+    // what stands open: true the driver's door, or 'FL RR'; gone: BMW has taken its picture of the car away again (true), or its bar too ('bar'), or has its seat-belt overview as the bar ('belts')
+    else if (a === 'door') { Car.door = m.value === true ? 'FL' : m.value || ''; Car.doorGone = m.gone === 'belts' ? 3 : m.gone === 'bar' ? 2 : m.gone ? 1 : 0; doors(); }
     else if (a === 'lose') {
         Car.lost[m.value] = !!m.on;
         // the signal back: notified again at once (as a provider that returns), whether or not the value changed

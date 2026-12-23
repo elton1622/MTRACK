@@ -15,10 +15,11 @@
  *   out.sheets(scale, opts)     redraw the static art for a scale (numerals, ticks)
  *   out.watchdog(on)            re-arm the fade the KOMBI plays if the app stops (no effect if it plays none)
  *   out.testPattern(on)         the calibration pattern alone
+ *   out.askSlots()              ask the service what the cluster shows: out.slots = { at, table } (mt_slots), then 'slots'
  *   out.stop()                  close: the service drops every layer and asset at once
  *   out.state()                 { link, target, holder, quarantine, layerError, errors, features, budget, layers }
  *
- * Events: 'change' whenever the state above changes.
+ * Events: 'change' whenever the state above changes, 'slots' when the service has answered.
  */
 const EventEmitter = require('events');
 const C = require('./mt_config');
@@ -27,6 +28,7 @@ const SH = require('./mt_shaders');
 const S = require('./mt_sheets');
 const V = require('./mt_view');
 const G = require('./mt_geom');
+const Slots = require('./mt_slots');
 
 let ClusterRender = null;
 try { ClusterRender = require('./cluster_render_client').ClusterRender; } catch (e) { /* tested without it */ }
@@ -90,6 +92,7 @@ class ClusterOut extends EventEmitter {
         this.gaugeWord = null;      // the word on the fuel dial's sheet once the dials are sent
         this.textAnims = {};
         this.textArmAt = 0;
+        this.slots = null;       // { at, table }: what the cluster showed when last asked
     }
 
     start() {
@@ -140,6 +143,10 @@ class ClusterOut extends EventEmitter {
             this.emit('change');
         });
         cr.on('quarantine', (reason) => { this.quarantine = reason || ''; this.emit('change'); });
+        cr.on('status', (text) => {
+            const table = Slots.parse(text);
+            if (table) { this.slots = { at: this.now(), table }; this.emit('slots'); }
+        });
         cr.on('budget', (cap, max, reason) => { this.budget = { cap, max, reason }; });
         cr.on('refused', (op, ref, reason) => {
             const name = this.names[ref] || '';
@@ -164,6 +171,8 @@ class ClusterOut extends EventEmitter {
         this.errors = errs;
         this.emit('change');
     }
+
+    askSlots() { if (this.cr && this.link === 'ready') this.cr.status(); }
 
     /** The first effect layer in error, or a refusal: the guard's layerError (cleared when the layer recovers). */
     _layerError() {

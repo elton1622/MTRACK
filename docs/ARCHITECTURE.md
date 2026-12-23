@@ -32,6 +32,7 @@
 | `mt_modes.js`, `mt_bc.js` | driving-mode themes; BC button detection, pages, peek |
 | `mt_view.js` | the whole picture as data (pure) |
 | `mt_cluster.js` | the cluster-render transport: build, diff, show/hide, preload, watchdog, test pattern, events |
+| `mt_slots.js` | what BMW's cluster shows, slot by slot, from cluster-render's status text: whether its list has the panel's place |
 | `mt_shaders.js` | GLSL ES 1.00 effect shaders |
 | `mt_sheets.js`, `mt_raster.js` | static art (ticks, numerals, icons) drawn once into R8 coverage sheets |
 | `mt_fonts.js`, `mt_font_*.js` | the two distance-field faces (baked by `tools/bake_font.py`) |

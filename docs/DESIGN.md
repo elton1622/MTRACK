@@ -180,6 +180,7 @@ and the speed-limit sign (an affine fit per photo; the two agree to about 20 px)
 | the car in 3D | x 743-1155, y 293-502 |
 | the seat-belt overview (a seat-belt figure, the car from above with the seats) | x 698-1215, y 466-594 |
 | the message bar: a small car, "Door open." | x 700-1222, y 602-692 (0.5.1, from two photos straightened on M Track's 14 numerals, which agree within 1 px: a bright lip, y 602-608 between x 750 and 1172, its ends sloping down to y 621-626; the car x 731-756, y 634-686; the text x 887-1051, baseline y 671) |
+| the seat-belt overview as a bar of its own, after the car has gone | x 696-1224, y 589 down (0.5.2, from two photos straightened the same way, within 0.5 px: the bright line's upper edge at y 588.8 between x 750 and 1170, falling to y 594 at x 722 and 1195 and y 601 at x 708 and 1210; a dark line under it, y 595-597, then the plate; the figure x 803-875, the car x 913-1115) |
 | the warning triangle beside the bar | centre (1258, 613), about 45 wide |
 | BMW's own speed readout, left of the middle | to about x 692 at y 330-380 |
 
@@ -191,7 +192,7 @@ hidden, as are km/h, the second speed, OFF, the mode and M Track's own message; 
 layers above the picture (`PANELS.doorSpeed`: 40 px figures, baseline 240). The bottom window ended at y 700 until 0.4.7,
 and its soft edge ran through BMW's mileage (y 660-697).
 
-## An open door, step by step (0.4.9, 0.5.1)
+## An open door, step by step (0.4.9, 0.5.1, 0.5.2)
 
 Photos of the G21 show that BMW takes its picture away after a while with the door still open. Its map, its mileage and
 pieces of its bottom line then stood in the two windows. No signal says when the picture goes, and M Track cannot keep it.
@@ -200,13 +201,18 @@ pieces of its bottom line then stood in the two windows. No signal says when the
 | When | The middle | The bottom row |
 |---|---|---|
 | a door opens, for `doorSec` (8 s, a setting) | BMW's picture through the upper window, the speed small above (`u_msg.x` 2) | BMW's own bar "Door open." through the lower window |
-| after that, until everything is closed | M Track's gear and speed, that window closed (`u_msg.x` 5) | BMW's own bar, still; M Track's triangle above its right end |
+| after that, until everything is closed | M Track's gear and speed, that window closed (`u_msg.x` 5) | BMW's own bar, still: "Door open." or the seat-belt overview; M Track's triangle above its right end |
 | another door opens | as the first row again | |
 
 - This is the default again since 0.5.1 (`window`): an open door looks as BMW draws it. Until 0.5.0 M Track's notice came
   in place of BMW's bar when the car's window closed.
 - In the second row the lower window is open only from the upper edge of the bar's lip down (`CAR.doorWindow.bar`): BMW's
-  map ends there. The edge is y 602, and beyond 211 px from x 961 it falls as 0.0085 s² for 35 px, then 0.6 px per px.
+  map ends there. BMW has two bars, and the seat-belt overview's line is 13 px higher than that of "Door open."; which of
+  them shows is not known from any signal. The window follows the higher one: y 588, and beyond 214 px from x 960 it falls
+  as 0.0085 s² for 35 px, then 0.6 px per px. (0.5.1 followed the lower one, y 602, and cut the other's line off.) Over
+  "Door open." a strip of about 13 px of BMW's map can show, fading into the bar's own shadow. A darker strip there
+  looked worse on the photos: it left a second, dim line.
+- The triangle stands at y 558 there, 12 px clear of the higher line; in M Track's own notice it stays at y 570.
 - M Track's triangle stands for BMW's own, which lies under the right "0". It takes a Check Control message's colour
   while one is active; the message's name waits, because its place is BMW's bar's.
 - When BMW takes its bar away with the door still open, its mileage shows in the same place, whole, with the ends of its

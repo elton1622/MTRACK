@@ -58,14 +58,16 @@ const CAR = {
      * y 293-502), under it the rear seat-belt overview when BMW shows it (x 698-1215, y 466-594) and the message
      * bar "Door open." (x 700-1220, y 604-695). When a door opens M Track opens these two windows onto it
      * (setting doorView) and takes its own gear and speed out of the way. BMW takes its picture away after a while with
-     * the door still open: its map is there then, and its odometer (y 660-697) in place of the bar. So `top` closes
-     * after doorSec, and of `bottom` BMW's bar alone stays open, down from the upper edge of its bright lip (`bar`, measured on
-     * two photos: y 602 between x 750 and 1172, its ends sloping down to y 621 at x 700 and 1222). `top` keeps clear of BMW's own speed readout, which ends near x 690 at y 330-380; `bottom` runs from
-     * "0" to "0" and down to the panel's foot, so BMW's bottom row is not cut. (BMW's triangle, at x 1258, y 613, is
-     * under the right bracket's "0" and stays covered.)
+     * the door still open: its map is there then, and in place of the bar its seat-belt overview as a bar of its own or its
+     * odometer (y 660-697). So `top` closes after doorSec, and of `bottom` BMW's bar alone stays open, from the upper edge
+     * of its bright lip down (`bar`): the overview's, the higher one (measured on a photo: y 588.8 between x 750 and 1170,
+     * its ends sloping down to y 601 at x 709 and 1210; "Door open." has its lip 13 px lower). `top` keeps clear of BMW's
+     * own speed readout, which ends near x 690 at y 330-380; `bottom` runs from "0" to "0" and down to the panel's foot,
+     * so BMW's bottom row is not cut. (BMW's triangle, at x 1258, y 613, is under the right bracket's "0" and stays
+     * covered; M Track's stands above the lip, `triY`.)
      */
     doorWindow: { top: { x: 716, y: 272, w: 488, h: 196 }, bottom: { x: 694, y: 456, w: 532, h: 264 }, fade: 12,
-        bar: { cx: 961, y: 602, half: 211 } },
+        bar: { cx: 960, y: 588, half: 214, triY: 558 } },
     /** BMW's seat-belt telltale, drawn over the panel */
     belt: [587, 663, 626, 700],
 };
@@ -265,6 +267,11 @@ const TIMING = {
     ccWaitMs: 10000,         // at start, wait at most this long for the Check Control list
     ccReadMs: 1500,          // ... or this long after its interface subscribed (an empty list may never come)
     heldBackoffMs: 10000,    // BMW took the panel: ask again after this
+    slotPollMs: 240,         // then ask cluster-render this often what the cluster shows: BMW's list keeps the display ...
+    listGoneMs: 200,         // ... until it has been gone this long, and M Track is back
+    listMaxMs: 60000,        // (a list reported for longer than this is not waited for)
+    slotWatchMs: 1000,       // the same for Diagnostics > Car signals > Display: while that is open, and ...
+    slotDoorMs: 120000,      // ... for this long after a door moved
     flashMs: 125,            // shift flash half-period (app-switched: the KOMBI may not play animations)
     watchdogArmMs: 150, watchdogHoldMs: 450, watchdogFadeMs: 40,
     textArmMs: 1000, textHoldMs: 2500,   // text layers (their u_color) fade too, re-armed less often

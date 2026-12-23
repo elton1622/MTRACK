@@ -26,7 +26,7 @@ const PORT = 8190 + Math.floor(Math.random() * 500);
 
 const app = (d) => ({ action: 'app', value: d });
 const wait = (ms) => ({ wait: ms });
-const reset = [{ action: 'fault', value: 'stock', on: false }, { action: 'fault', value: 'lock', on: false }, { action: 'fault', value: 'quarantine', on: false },
+const reset = [{ action: 'fault', value: 'stock', on: false }, { action: 'fault', value: 'list', on: false }, { action: 'fault', value: 'lock', on: false }, { action: 'fault', value: 'quarantine', on: false },
     { action: 'lose', value: 'speed', on: false }, { action: 'lose', value: 'rpm', on: false }, { action: 'lose', value: 'mode', on: false }, { action: 'lose', value: 'kombi', on: false },
     { action: 'kill', on: false }, { action: 'night', value: false }, { action: 'cold', value: false }, { action: 'engine', value: 'diesel' }, { action: 'mode', value: 1 },
     { action: 'scenario', value: 'drive' }, { action: 'at', value: 20 }, app({ do: 'stopDemo' }), app({ do: 'untest' }), app({ do: 'resume' }),
@@ -60,7 +60,8 @@ const SCENARIOS = [
     ['lim-off', [{ action: 'lim', value: 0 }, wait(1500)], { showing: true, lim: 0 }, null, 'The limiter off: no symbol'],
     ['lim-assist-bmw', [{ action: 'lim', value: null }, app({ do: 'set', key: 'carLim', value: true }), { action: 'at', value: 26.3 }, wait(2400)], { showing: true, lim: null }, '32-lim-assist-bmw.png', 'A car that does not say the limiter\'s state, with the setting "BMW\'s own LIM ASSIST" on: its window in the tyre block (BMW\'s dial face shows grey around the symbol), the block\'s car and cross gone'],
     ['door-open', [{ action: 'scenario', value: 'parked' }, wait(1200), { action: 'door', value: true }, wait(2000)], { showing: true }, '26-door-open.png', 'Parked, the driver\'s door just opened: BMW\'s own picture of the car (here a stand-in) through M Track\'s middle, BMW\'s own bar "Door open." under it (a stand-in too), the speed small above'],
-    ['door-open-long', [{ action: 'scenario', value: 'parked' }, wait(1200), { action: 'door', value: 'FL RL RR' }, wait(6500), { action: 'door', value: 'FL RL RR', gone: true }, wait(3500)], { showing: true }, '29-door-open-long.png', 'Three doors open for a while: BMW has taken its picture of the car away (its map is there again, under the panel); M Track\'s gear and speed are back in the middle, and BMW\'s own bar stays under them'],
+    ['door-open-long', [{ action: 'scenario', value: 'parked' }, wait(1200), { action: 'door', value: 'FL RL RR' }, wait(6500), { action: 'door', value: 'FL RL RR', gone: 'belts' }, wait(3500)], { showing: true }, '29-door-open-long.png', 'Three doors open for a while: BMW has taken its picture of the car away (its map is there again, under the panel) and shows its seat-belt overview as the bar; M Track\'s gear and speed are back in the middle, and BMW\'s own bar stays under them, its bright line whole'],
+    ['door-open-long-message', [{ action: 'scenario', value: 'parked' }, wait(1200), { action: 'door', value: 'FL RL RR' }, wait(6500), { action: 'door', value: 'FL RL RR', gone: true }, wait(3500)], { showing: true }, '34-door-open-long-message.png', 'The same with BMW\'s bar "Door open.", whose line is 13 px lower: a thin strip of the map above it'],
     ['door-open-no-bar', [{ action: 'scenario', value: 'parked' }, wait(1200), { action: 'door', value: true }, wait(6500), { action: 'door', value: true, gone: 'bar' }, wait(3500)], { showing: true }, null, 'BMW has taken its bar away too: its own mileage in the same place, no map'],
     ['door-closed', [{ action: 'scenario', value: 'parked' }, { action: 'door', value: true }, wait(1500), { action: 'door', value: '' }, wait(1200)], { showing: true }, null, 'Everything closed again: the gear and the speed are back'],
     ['door-open-notice', [app({ do: 'set', key: 'doorView', value: 'notice' }), { action: 'scenario', value: 'parked' }, wait(1200), { action: 'door', value: true }, wait(2000)], { showing: true }, '33-door-open-mtrack-bar.png', 'Setting "While a door is open: BMW\'s car, M Track\'s bar": M Track\'s notice in place of BMW\'s bar'],
@@ -78,6 +79,8 @@ const SCENARIOS = [
     ['rpm-lost', [{ action: 'lose', value: 'rpm', on: true }, wait(2500)], { showing: false, reason: 'norpm' }, null, 'Engine speed lost: released'],
     ['mode-lost', [{ action: 'lose', value: 'mode', on: true }, wait(1500)], { showing: true }, null, 'Drive-mode signal lost: the last value is kept (a car that never sends one uses the fallback)'],
     ['bmw-holds-panel', [{ action: 'fault', value: 'stock', on: true }, wait(2500)], { showing: false, reason: 'held' }, null, 'BMW takes slot 0x203 (pop-up, speech dialog): M Track backs off 10 s'],
+    ['bmw-list', [{ action: 'fault', value: 'list', on: true }, wait(13000)], { showing: false, reason: 'held', list: true }, null, 'BMW\'s list (the steering wheel\'s roller) in the panel\'s place, open for 13 s: M Track leaves it alone for as long as it is open'],
+    ['bmw-list-closed', [{ action: 'fault', value: 'list', on: true }, wait(4000), { action: 'fault', value: 'list', on: false }, wait(1500)], { showing: true, list: false }, null, 'The list has just closed: M Track is back within 1.5 s'],
     ['warning-lock', [{ action: 'fault', value: 'lock', on: true }, wait(2000)], { showing: false, reason: 'held' }, null, 'A KOMBI warning lock takes the panel off: M Track waits'],
     ['text-glyphs', [{ action: 'fault', value: 'glyphs', on: true }, wait(1800)], { showing: true }, null, 'The renderer refuses every text layer\'s glyphs once (each in error until its string changes): missing labels, never a reason to give up the theme'],
     ['renderer-restart', [{ action: 'fault', value: 'restart' }, wait(6500)], { showing: true }, '13-after-renderer-restart.png', 'cluster-render restarts: the client reconnects, rebuilds every layer and shows again'],
@@ -126,8 +129,9 @@ async function main() {
         for (const st of sc[1]) { if (st.wait) await sleep(st.wait); else await post(st); }
         const app = await page.evaluate(() => window.__emu.app);
         const scene = await page.evaluate(() => window.__emu.scene && window.__emu.scene.panel);
+        const bmw = await page.evaluate(() => { const s = window.__emu.scene; return s ? { list: !!s.faults.list, pushed: !!s.listPushed } : {}; });
         const exp = sc[2];
-        let ok = !!app && app.showing === exp.showing && (!exp.reason || app.reason === exp.reason) && (exp.limit === undefined || app.limit === exp.limit) && (exp.lim === undefined || app.lim === exp.lim) && (exp.limSet === undefined || app.limSet === exp.limSet);
+        let ok = !!app && app.showing === exp.showing && (!exp.reason || app.reason === exp.reason) && (exp.limit === undefined || app.limit === exp.limit) && (exp.lim === undefined || app.lim === exp.lim) && (exp.limSet === undefined || app.limSet === exp.limSet) && (exp.list === undefined || (bmw.list === exp.list && !bmw.pushed));
         if (!ok) fails.push(sc[0] + ': expected ' + JSON.stringify(exp) + ', app says ' + JSON.stringify(app && { showing: app.showing, reason: app.reason, text: app.text, limit: app.limit, lim: app.lim, limSet: app.limSet }));
         if (sc[3]) await page.screenshot({ path: path.join(OUT, sc[3]) });
         report.push({ name: sc[0], ok, file: sc[3], note: sc[4], app: app ? app.text : '-', reason: app ? app.reason : '-', panel: scene ? scene.state : '-' });
