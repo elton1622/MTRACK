@@ -9,7 +9,7 @@ const path = require('path');
 const zlib = require('zlib');
 const { chromium } = require('playwright');
 
-const ROOT = path.join(__dirname, '..'), W = 180, H = 146, S = 4;
+const ROOT = path.join(__dirname, '..'), W = 156, H = 126, S = 4;
 (async () => {
     const svg = fs.readFileSync(path.join(__dirname, 'art', 'car_ahead.svg'), 'utf8').replace('width="640" height="540"', 'width="' + W * S + '" height="' + H * S + '" preserveAspectRatio="none"');
     const b = await chromium.launch();

@@ -317,6 +317,7 @@ function limSheet() {
     sh.line(n0[0], n0[1], n1[0], n1[1], 26 * k); sh.disc(n1[0], n1[1], 21 * k);
     assist();
     sh.oy += r.h;
+    sh.glow(r.h, r.h, 2.6, 0.5);
     return { rect: r, sheet: sh };
 }
 

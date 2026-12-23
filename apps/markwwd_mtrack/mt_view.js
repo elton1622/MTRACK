@@ -212,6 +212,12 @@ function pointer(rpm, sc) {
 /** The frames between two whole views: the rev pointers alone. */
 function motion(rpm, sc) { const p = pointer(rpm, sc); return { revL: p, revR: p }; }
 
+/** Where the cruise control's light is, px below its surface's top edge: run 0 below the last bar, 1 up on the car's bumper. */
+function accLight(run, bars) {
+    const B = P.acc.bars, n = Math.max(1, bars), end = B.lead + B.tail - B.gap + n * (B.h + B.gap) + n * (n - 1) * B.grow / 2, r = P.acc.light.half;
+    return Math.round((end + r - run * (end + 2 * r)) * 10) / 10;
+}
+
 function build(input) {
     const get = input.get, t = input.t, sc = input.sc, pal = palette(get);
     const bright = clamp((num(get('brightness')) ? get('brightness') : 100) / 100, 0.3, 1) *
@@ -262,8 +268,11 @@ function build(input) {
         u_col: (sym.green ? LS.active : LS.standby).concat([Math.round((LS.rise + (LS.h - LS.size[1]) / 2 + LS.lim[1] + 2) / lr.h * 1000) / 1000]) };
     show.acc = !!acc;
     const AC = P.acc.rect;
-    U.acc = { u_rect: [AC.x, AC.y, AC.w, AC.h], u_bright: [bright], u_car: [acc && acc.car ? 1 : 0],
-        u_col: (acc && acc.state === 2 ? LS.active : LS.standby).concat([acc ? acc.bars : 0]) };
+    // its motion (mt_smooth.js Pace); without one, as in the previews: everything as the car says it, no light on the way
+    const am = (acc && acc.pace) || { grow: 1, car: acc && acc.car ? 1 : 0, bars: acc ? acc.bars : 0, green: acc && acc.state === 2 ? 1 : 0, run: null };
+    U.acc = { u_rect: [AC.x, AC.y, AC.w, AC.h], u_bright: [bright], u_car: [am.car],
+        u_col: LS.standby.map((x, i) => Math.round((x + (LS.active[i] - x) * am.green) * 1000) / 1000).concat([am.bars]),
+        u_move: [am.grow, am.run === null ? -999 : accLight(am.run, am.bars), Math.round((0.35 + 0.65 * am.green) * 1000) / 1000] };
     U.bg = {
         u_rect: [0, 0, C.PANEL.w, C.PANEL.h], u_bright: [bright], u_base: [black, black, black * 1.15],
         u_line: pal.silver, u_gearWin: dwin(strip, { x: gx, y: gw.y, w: gw.w, h: gw.h }), u_strip: [strip ? 1 : 0],

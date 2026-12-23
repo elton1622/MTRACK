@@ -38,7 +38,7 @@ class FakeOut extends EventEmitter {
     }
     sheets() {}
     setPreload() {}
-    apply() { if (this.throwNext) { this.throwNext = false; throw new Error('a view the renderer could not take'); } return 0; }
+    apply(view) { this.view = view; if (this.throwNext) { this.throwNext = false; throw new Error('a view the renderer could not take'); } return 0; }
     move(U) { this.moves = (this.moves || 0) + 1; this.moved = U; return 0; }
     batch(fn) { fn(); }
     busy() { return !!this.behind; }
@@ -808,17 +808,27 @@ module.exports = {
             say('LDM_CAR_NORMAL', 'LDM_ACTIVE', 2); say('LDM_CAR_NORMAL', 'LDM_ACTIVE', 2, { cruiseCtrlSpeedHUD: 95 });
             assert.strictEqual(logged.filter((x) => /cruise control: symbolACC LDM_CAR_NORMAL, barsColorACC LDM_ACTIVE, accBarsHUD 2/.test(x)).length, 1);
             // the setting leaves the picture out, never the warning
-            r.st.set('accView', false); assert.deepStrictEqual(panel(), OFF);
+            r.st.set('accLook', 'off'); assert.deepStrictEqual(panel(), OFF);
             say('LDM_CAR_CRITICAL', 'LDM_CRITICAL', 1); r.run(100, 80, 'D');
             assert.deepStrictEqual([r.eng.decision.show, r.eng.decision.reason], [false, 'ahead'], 'BMW\'s display at once');
             say('LDM_CAR_NORMAL', 'LDM_ACTIVE', 1); r.run(C.TIMING.accWarnMs - 200, 80, 'D');
             assert.strictEqual(r.eng.decision.reason, 'ahead', 'and for a moment after it');
             r.run(300 + C.TIMING.showHoldMs + 100, 80, 'D'); assert.strictEqual(r.eng.decision.show, true);
             assert.ok(r.eng.slotLines().some((l) => /M Track hides: BMW warns about the car ahead/.test(l)));
-            r.st.set('accView', true); assert.strictEqual(panel()[0], true);
+            r.st.set('accLook', undefined); assert.strictEqual(panel()[0], true);
             say('LDM_CAR_OFF', 'LDM_OFF', 0); assert.deepStrictEqual(panel(), OFF, 'off: the tyres are back');
         } finally { live.stop(); }
         assert.strictEqual(r.eng._acc(r.now()), null);
+        // the picture in motion, and still (the setting): how many messages a second that is for the cluster
+        await live.start(); say('LDM_CAR_NORMAL', 'LDM_ACTIVE', 2);
+        const moves = (ms) => { let n = 0, was = null; for (let k = 0; k < ms / 33; k++) { r.go(33); say('LDM_CAR_NORMAL', 'LDM_ACTIVE', 2); r.drive(80, 'D'); const u = JSON.stringify(r.eng.out.view.uniforms.acc); if (was !== null && u !== was) n++; was = u; } return n / (ms / 1000); };
+        moves(1500);
+        const moving = moves(9000);
+        assert.ok(moving > 8 && moving < 16, moving.toFixed(1) + ' a second');
+        r.st.set('accLook', 'still'); moves(500);
+        assert.strictEqual(moves(6000), 0);
+        assert.deepStrictEqual(r.eng.out.view.uniforms.acc.u_move, [1, -999, 1]);
+        r.st.set('accLook', undefined); live.stop();
         // the demo shows it as well: with a car ahead and without one
         r.run(300, 0, 'P');
         assert.strictEqual(r.eng.startDemo(), '');

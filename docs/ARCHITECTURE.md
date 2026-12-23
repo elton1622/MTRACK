@@ -39,7 +39,7 @@
 | `mt_fonts.js`, `mt_font_*.js` | the two distance-field faces (baked by `tools/bake_font.py`) |
 | `mt_engine.js` | ties it together; demo, restore, test pattern, watchdog test, status |
 | `mt_page.js`, `mt_preview.js` | the centre-screen app and its live miniature |
-| `mt_smooth.js` | the rev pointers' glide between the car's rpm messages, and the shift lights' optional look-ahead |
+| `mt_smooth.js` | the rev pointers' glide between the car's rpm messages, the cruise control's picture in motion, and the shift lights' optional look-ahead |
 | `mt_format.js`, `mt_readouts.js` | how each readout is written (speed, clock, units) and the BC / side-block readouts |
 | `mt_sim.js` | the deterministic diesel model (demo and emulator) |
 | `mt_sign.js` | M Track's own speed-limit sign and LIM ASSIST: which of the car's limits may be drawn, how its figure counts, and the limiter's state, from the display data (G21) or its own signal; the active cruise control's state from the display data |
@@ -64,7 +64,7 @@ in brackets).
 | centre | effect + num atlas | 448 × 256 (493 × 282) | the gear, its shifter letter and the km/h speed as distance-field glyph cells, the three setup bars, the rule |
 | shift | effect | 740 × 50 | 2 × 10 slanted shift lights, dark until lit |
 | lim | effect + R8 sheet | 72 × 64 | LIM ASSIST, left of the tyre pressures: the symbol in one colour (white in standby, green when active), its second line only with Speed Limit Assist; hidden while the car does not say its state. The sheet's lower half is the cruise control's symbol, shown in the same place |
-| acc | effect + RGBA picture | 280 × 288 | the active cruise control in the tyre block's place while it is on: the car ahead from its picture (`mt_art_car.js`), the distance surface and its bars from the shader; hidden otherwise |
+| acc | effect + RGBA picture | 272 × 272 | the active cruise control in the tyre block's place while it is on: the car ahead from its picture (`mt_art_car.js`), the distance surface, its bars and their glow from the shader, moved by `mt_smooth.js` `Pace`; hidden otherwise |
 | 49 text layers | text (SDF fonts) | mode, DEMO, km/h, mph, OFF, the limiter's set speed, tyre block, engine block, odometer, BC block, drive overview, bottom row | cluster-render lays the strings out; the unused block's layers hold empty strings |
 
 60 layers (of 64 per client; 61 with the parked test pattern), 9 assets (2 font atlases, the 192 × 320 panel art, the car ahead,

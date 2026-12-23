@@ -25,7 +25,7 @@ const Gd = require('./mt_guard');
 const Slots = require('./mt_slots');
 const { BcButton, BcPages, Peek, PAGE_ORDER } = require('./mt_bc');
 const { Telemetry } = require('./mt_telemetry');
-const { Glide, Lead } = require('./mt_smooth');
+const { Glide, Lead, Pace } = require('./mt_smooth');
 const { DieselSim } = require('./mt_sim');
 const Sg = require('./mt_signals');
 const Probe = require('./mt_probe');
@@ -121,6 +121,7 @@ class Engine extends EventEmitter {
         this.due = null;
         this.lastArm = 0;
         this.warnAt = null;       // when BMW last warned about the car ahead
+        this.pace = new Pace();   // the cruise control's picture in motion
         this.decision = { show: false, reason: 'starting', close: false };
         this.ticks = 0;
         this.rate = { msgs: new Rate(), frames: new Rate(), sent: new Rate(), read: new Rate() };
@@ -494,7 +495,7 @@ class Engine extends EventEmitter {
         if (this.get('limSymbol') === false) return null;
         if (this.demo) {      // (standing by, active, then off for the cruise control's two samples: _acc)
             const n = Math.floor(Math.max(0, now - this.demo.start) / 6000) % 4;
-            return { state: this.get('accView') === false ? 1 + n % 2 : n < 2 ? 1 + n : 0, assist: true, set: 80, off: false };
+            return { state: this.get('accLook') === 'off' ? 1 + n % 2 : n < 2 ? 1 + n : 0, assist: true, set: 80, off: false };
         }
         const r = this.probe ? this.probe.limiter(now) : null;
         return r && r.known ? { state: r.state, assist: r.assist, set: r.set, off: r.warn && flashOff(1, now) } : null;
@@ -506,10 +507,10 @@ class Engine extends EventEmitter {
      * or null: off, not known, or left out by the setting. The demo has samples.
      */
     _acc(now) {
-        if (this.get('accView') === false) return null;
+        if (this.get('accLook') === 'off') return null;
         if (this.demo) {
             const n = Math.floor(Math.max(0, now - this.demo.start) / 6000) % 4;
-            return n < 2 ? null : { state: 2, car: n === 3, bars: 2, sym: 2, assist: true, set: 90 };
+            return n < 2 ? null : { state: 2, car: n === 3, bars: n === 3 ? 2 : 3, sym: 2, assist: true, set: 90 };
         }
         const r = this.probe ? this.probe.cruise(now) : null;
         return r && r.known && r.state ? { state: r.state, car: r.car, bars: r.bars, sym: r.sym, assist: r.assist, set: r.set } : null;
@@ -798,10 +799,11 @@ class Engine extends EventEmitter {
         const dn = this.get('nightDim') || 'auto';
         const night = dn === 'on' || (dn === 'auto' && this._dayNight(t.dayNight, now) === 'night');
         this.lastShift = shift; this.lastCold = cold; this.lastScale = sc;
+        const acc = this._acc(now), pace = this.pace.at(acc, now, this.get('accLook') !== 'still');
         return V.build({
             t, sc, cold, rpm: rpmShown, shift, mode: this.demo ? (t.mode || 'sport') : s.mode,
             bc: { page: this.pages.current(), index: this.pages.index(), count: this.pages.count() },
-            demo: !!this.demo, night, get: this.get, message: this._message(now), sign: this._limit(now), lim: this._lim(now), acc: this._acc(now),
+            demo: !!this.demo, night, get: this.get, message: this._message(now), sign: this._limit(now), lim: this._lim(now), acc: acc && Object.assign(acc, { pace }),
         });
     }
 

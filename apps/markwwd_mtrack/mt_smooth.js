@@ -5,6 +5,8 @@
  *   Glide      the rev pointers' motion between the car's rpm messages: runs on along the recent slope until the
  *              next one is due, through a spring as stiff as the messages are frequent. An even sweep at any
  *              frame rate, whatever the car's own rate
+ *   Pace       the cruise control's picture in motion: it opens, the car ahead comes nearer or drives off, the bars and the
+ *              colour change over a moment, and while it holds the speed a light runs up the bars
  *   Lead       an optional look-ahead from the recent slope (Shift Lights' idea): the car reports rpm only when
  *              it changes and not very often, so the lights can come a few ms early while revving. Capped.
  */
@@ -99,4 +101,39 @@ class Lead {
     }
 }
 
-module.exports = { Glide, GLIDE, Lead };
+/**
+ * The cruise control's picture, from what the car says now (Engine._acc) to what is drawn: at(acc, now, moving) ->
+ * { grow: 0..1 how far it has opened, car: 0..1, bars: 0..4 with fractions, green: 0 white .. 1 green, run: how far the light has
+ * come, 0 at the driver's end .. 1 at the car, null while there is none }, or null while it is off: gone at once, no picture outlives
+ * the state it shows. `moving` false, and after a gap (hidden meanwhile, the app held up): everything as it is, without the way there.
+ */
+const PACE = {
+    openMs: 380, carMs: 520, barMs: 240, colorMs: 260,
+    waitMs: 700, runMs: 1300, everyMs: 3000,     // the light: first after waitMs, runMs from end to end, every everyMs
+    gapMs: 400,
+};
+class Pace {
+    constructor() { this.reset(); }
+    reset() { this.t = null; this.grow = 0; this.car = 0; this.bars = 0; this.green = 0; this.since = null; }
+    at(acc, now, moving) {
+        if (!acc) { this.reset(); return null; }
+        const dt = this.t === null ? 0 : now - this.t, car = acc.car ? 1 : 0, green = acc.state === 2 ? 1 : 0;
+        const to = (x, y, ms) => (x < y ? Math.min(y, x + dt / ms) : Math.max(y, x - dt / ms));
+        if (this.t === null) { this.bars = acc.bars; this.green = green; }
+        if (moving === false || dt < 0 || dt > PACE.gapMs) {
+            this.grow = 1; this.car = car; this.bars = acc.bars; this.green = green;
+        } else {
+            this.grow = to(this.grow, 1, PACE.openMs);
+            if (this.grow >= 1 || !car) this.car = to(this.car, car, PACE.carMs);       // (the car once there is a road for it)
+            this.bars = to(this.bars, acc.bars, PACE.barMs);
+            this.green = to(this.green, green, PACE.colorMs);
+        }
+        this.t = now;
+        if (!green || moving === false) this.since = null; else if (this.since === null || now < this.since) this.since = now;
+        const k = this.since === null ? -1 : (now - this.since - PACE.waitMs) % PACE.everyMs;
+        const soft = (x) => x * x * (3 - 2 * x), r3 = (x) => Math.round(x * 1000) / 1000;
+        return { grow: r3(1 - (1 - this.grow) * (1 - this.grow)), car: r3(soft(this.car)), bars: r3(this.bars), green: r3(this.green), run: k >= 0 && k < PACE.runMs ? r3(k / PACE.runMs) : null };
+    }
+}
+
+module.exports = { Glide, GLIDE, Lead, Pace, PACE };

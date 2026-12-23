@@ -587,6 +587,11 @@ module.exports = {
         // green while it holds the speed, white while it does not; one bar for each step, none where the car says no step
         assert.deepStrictEqual(v.uniforms.acc.u_col, L.active.concat([1]));
         assert.deepStrictEqual(on({ state: 1, bars: 4 }).uniforms.acc.u_col, L.standby.concat([4]));
+        // in motion: what its pace says; the light from below the last bar to past the surface's top edge, its glow weaker in white
+        const pace = (o) => on({ bars: 3, pace: Object.assign({ grow: 1, car: 1, bars: 2.5, green: 0.5, run: null }, o) }).uniforms.acc;
+        assert.deepStrictEqual([pace().u_col[3], pace({ car: 0.3 }).u_car, pace({ grow: 0.4 }).u_move[0], pace().u_move[1]], [2.5, [0.3], 0.4, -999]);
+        assert.ok(pace().u_col.slice(0, 3).every((x, i) => Math.abs(x - (L.active[i] + L.standby[i]) / 2) < 0.002));
+        assert.ok(pace({ run: 0 }).u_move[1] > 80 && pace({ run: 1 }).u_move[1] === -A.light.half && pace({ green: 0 }).u_move[2] < 0.5 && pace({ green: 1 }).u_move[2] === 1);
         assert.deepStrictEqual([v.uniforms.acc.u_car, on({ car: false }).uniforms.acc.u_car, on({ bars: 0 }).uniforms.acc.u_col[3]], [[1], [0], 0]);
         // its symbol and speed in LIM ASSIST's place, the limiter's own where that is on
         assert.deepStrictEqual([v.show.lim, v.uniforms.lim.u_row, v.uniforms.lim.u_part, v.texts.limSet.text, v.uniforms.lim.u_col.slice(0, 3)], [true, [1], [1], '90', L.active]);
@@ -597,9 +602,10 @@ module.exports = {
         assert.strictEqual(on({}, { carLim: true }).uniforms.bg.u_fade[0], 1, 'BMW\'s window in the tyre block closed');
         // all of it inside its layer, inside the wing, clear of the symbol, the sign and the bracket
         const B = A.bars, n = B.max, len = B.lead + B.tail - B.gap + n * (B.h + B.gap) + B.grow * n * (n - 1) / 2, foot = A.half + A.slope * len, r = A.rect;
-        assert.ok(A.cx - foot >= r.x + 1 && A.cx + foot <= r.x + r.w - 1 && A.top + len <= r.y + r.h - 1, 'four steps: ' + foot + ' x ' + len);
+        const past = A.glow.reach[1];
+        assert.ok(A.cx - foot - past >= r.x - 1 && A.cx + foot + past <= r.x + r.w + 1 && A.top + len + past <= r.y + r.h, 'four steps and their glow: ' + foot + ' x ' + len);
         const art = require('../apps/markwwd_mtrack/mt_art_car');
-        assert.ok(A.car[0] >= r.x && A.car[1] >= r.y && A.car[0] + art.w <= r.x + r.w && Math.abs(A.car[0] + art.w / 2 - A.cx) < 1, 'the car in the middle');
+        assert.ok(A.car[0] >= r.x && A.car[1] >= r.y && A.car[0] + art.w <= r.x + r.w && Math.abs(A.car[0] + art.w / 2 - A.cx) < 1 && A.car[1] + art.h > A.top, 'the car in the middle, on its surface');
         assert.strictEqual(art.pixels().length, art.w * art.h * 4);
         const z = Geo.zoomOf('left'), wing = (x, y) => { const p = Geo.toDesign(z, x, y); return -Geo.wingDistance(p[0], p[1]); };
         [[A.cx - A.half, A.top], [A.cx - foot, A.top + len]].forEach((p) => assert.ok(wing(p[0], p[1]) > 6, p + ': ' + wing(p[0], p[1]).toFixed(1) + ' px inside the wing'));

@@ -573,31 +573,45 @@ void main() {
 
 /**
  * The active cruise control in the tyre block's place (PANELS.acc): the distance to the car ahead as a dark surface in
- * perspective with u_col.w bright bars on it, and the car itself (u_car) from its picture over them. The colour is u_col's.
+ * perspective with u_col.w bright bars on it (a fraction: the last one still growing), and the car itself from its picture over
+ * them, at u_car 0 farther ahead and not yet there. The bars glow: brightest along their middle, their light on the surface
+ * around them, on the car's bumper and just outside. u_move: how far the surface has opened (0..1), where the light that runs up
+ * the bars is (px below the surface's top edge; far away: none), how strong the glow is.
  */
 function acc() {
-    const A = C.PANELS.acc, B = A.bars, w = art.w, h = art.h, side = 1 / Math.sqrt(1 + A.slope * A.slope);
+    const A = C.PANELS.acc, B = A.bars, Q = A.glow, w = art.w, h = art.h, side = 1 / Math.sqrt(1 + A.slope * A.slope), foot = A.car[1] + h;
     return HEAD + OVER + `
 uniform vec4 u_col;
 uniform float u_car;
+uniform vec3 u_move;
 uniform sampler2D u_sheet;
 float edge(float d) { return 1.0 - smoothstep(-0.55, 0.55, d); }
+float light(float d) { float t = max(1.0 - abs(d) / ${f(A.light.half)}, 0.0); return t * t * (3.0 - 2.0 * t); }
 void main() {
     vec2 p = u_rect.xy + v_uv * u_rect.zw;
     float y = p.y - ${f(A.top)};
     float dx = (abs(p.x - ${f(A.cx)}) - ${f(A.half)} - y * ${f(A.slope)}) * ${f(side)};     // from the surface's side, square to it
     float n = max(u_col.w, 1.0);
-    float len = ${f(B.lead + B.tail - B.gap)} + n * ${f(B.h + B.gap)} + n * (n - 1.0) * ${f(B.grow / 2)};
-    vec4 acc = over(vec4(0.0), u_col.rgb * ${f(A.surface)}, edge(max(max(-y, y - len), dx)));
+    float len = (${f(B.lead + B.tail - B.gap)} + n * ${f(B.h + B.gap)} + n * (n - 1.0) * ${f(B.grow / 2)}) * u_move.x;
+    float end = len - ${f(B.tail)};                                                       // the bars' lower end
+    float lit = min(u_col.w, 1.0) * u_move.x * u_move.z, run = light(y - u_move.y);
+    float nigh = max(1.0 - length(max(vec2(dx + ${f(B.inset)}, max(${f(B.lead)} - y, y - end)), 0.0)) / ${f(Q.reach[0])}, 0.0);
+    float glow = nigh * nigh * lit, past = max(1.0 - length(max(vec2(dx, max(-y, y - len)), 0.0)) / ${f(Q.reach[1])}, 0.0);
+    vec4 acc = over(vec4(0.0), u_col.rgb, past * past * lit * ${f(Q.off)});
+    acc = over(acc, u_col.rgb * (${f(A.surface)} + glow * ${f(Q.on)} + run * 0.10), edge(max(max(-y, y - len), dx)) * u_move.x);
     float at = ${f(B.lead)};
     for (int i = 0; i < ${B.max}; i++) {
-        float tall = ${f(B.h)} + float(i) * ${f(B.grow)};
-        acc = over(acc, u_col.rgb, step(float(i) + 0.5, u_col.w) * edge(max(max(at - y, y - at - tall), dx + ${f(B.inset)})));
+        float tall = ${f(B.h)} + float(i) * ${f(B.grow)}, v = (y - at) / tall * 2.0 - 1.0;
+        vec3 col = mix(u_col.rgb, min(u_col.rgb * 1.2 + 0.12, 1.0), (1.0 - v * v) * u_move.z);       // brightest along its middle
+        col = mix(col, vec3(1.0), run * ${f(A.light.white)});
+        acc = over(acc, col, clamp((u_col.w - float(i)) * 3.0, 0.0, 1.0) * edge(max(max(max(at - y, y - at - tall), y - end), dx + ${f(B.inset)})));
         at += tall + ${f(B.gap)};
     }
-    vec2 q = (p - vec2(${f(A.car[0])}, ${f(A.car[1])})) / vec2(${f(w)}, ${f(h)});
+    float away = 1.0 - u_car;
+    vec2 q = (p - vec2(${f(A.cx)}, ${f(foot)} - away * 7.0)) / (vec2(${f(w)}, ${f(h)}) * (1.0 - away * 0.22)) + vec2(0.5, 1.0);
     vec4 car = texture2D(u_sheet, clamp(q, 0.0, 1.0));
-    acc = over(acc, car.rgb, car.a * u_car * step(max(abs(q.x - 0.5), abs(q.y - 0.5)), 0.5));
+    car.rgb += u_col.rgb * smoothstep(0.72, 1.0, q.y) * lit * (0.12 + 0.30 * light(u_move.y));      // the bars' light on it
+    acc = over(acc, min(car.rgb, vec3(1.0)), car.a * u_car * step(max(abs(q.x - 0.5), abs(q.y - 0.5)), 0.5));
     gl_FragColor = vec4(acc.rgb / max(acc.a, 0.001) * u_bright, clamp(acc.a, 0.0, 1.0) * u_alive);
 }
 `;

@@ -66,9 +66,10 @@ sends. **Appearance → BMW's own LIM ASSIST** can open a window onto BMW's symb
 While the active cruise control is on, its picture takes the place of the tyre pressures (or of the two readouts), and they
 are back when it is off. The car shows while one is ahead ([without one](screenshots/39-cruise-control-free.png) the distance stands
 alone), each bar is one step of the distance set, and BMW's symbol stands beside it with the set speed. Green while it holds the speed,
-white while it does not. When BMW warns about the car ahead, M Track gives way to BMW's own display at once.
-**Appearance → Cruise control in the tyres' place while it is on** turns the picture off. What the G21 sends while the cruise control is on
-has not been seen yet: M Track goes by the names of its values. **Diagnostics → Car signals → Limiter** keeps what the car sent.
+white while it does not. The car comes nearer when one is found, and a light runs up the glowing bars now and then. When BMW warns about the
+car ahead, M Track gives way to BMW's own display at once.
+**Appearance → Cruise control in the tyres' place** has *On, with motion*, *On, still* and *Off*. It shows on the G21, with the car ahead, two steps and
+the set speed; white and other steps have not been seen there yet. **Diagnostics → Car signals → Limiter** keeps what the car sent.
 
 ### Door notice
 
@@ -161,7 +162,7 @@ Update, remove and recovery are covered in [docs/INSTALL.md](docs/INSTALL.md).
 
 ```sh
 npm install && npx playwright install chromium   # Playwright, for screenshots only
-npm test                                         # 175 unit and integration tests (also on Node 8.16.2)
+npm test                                         # 176 unit and integration tests (also on Node 8.16.2)
 npm run emu                                      # cluster http://localhost:8090, centre screen http://localhost:8077
 npm run shots                                    # 68 scenarios with expected decisions, screenshots/
 npm run build                                    # the Store's build, locally (inspection only: a placeholder SDK)

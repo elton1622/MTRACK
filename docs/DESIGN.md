@@ -309,15 +309,24 @@ for off, standby and active, `StatusSLA` for ASSIST, `dispLIMStatus` for the war
 the state, BMW's own window in the tyre block (`CAR.limWindow`, setting `carLim`) stays closed; an invalid or unknown
 value, or a provider that is gone, leaves it to that window.
 
-## The active cruise control (0.5.5)
+## The active cruise control (0.5.5, 0.5.6)
 
 BMW draws it to the right of its speedometer: the car ahead from behind while there is one, a dark green surface in perspective under it with
 a bright bar for each step of the distance set, its symbol (a car, a gauge, ASSIST) at the left. In M Track's layout that place is behind the left rev bracket,
 so no window can show it: M Track draws its own, in the tyre block's place (`PANELS.acc`), as asked for. The proportions are from a photo of the G21's
 display: the surface 1.3 times the car's width at the top, the first bar a little wider than the car, the margin below the bars wider than the one above.
-With more steps the surface grows downwards, its sides going on (up to 98 px half a width at the top, 1 px more for every 3.3 down); how BMW draws two and more has not been photographed.
+With more steps the surface grows downwards, its sides going on (85 px half a width at the top, 1 px more for every 3.3 down); how BMW draws two and more has not been photographed.
+0.5.6 made car and surface 13 % smaller, as asked for; the symbol kept LIM ASSIST's size.
 
-The car is original artwork (`tools/art/car_ahead.svg`, a silver saloon without a maker's badge), 180 × 146 px, drawn 1:1. The symbol is redrawn in strokes from
+**Glow (0.5.6).** Each bar is brightest along its middle. Its light falls off over 22 px on the surface, 16 px past the surface's edges and on the car's bumper; in white
+it is a third as strong. The tail lights' glow is in the car's picture, the symbol's in its sheet (`Sheet.glow`).
+
+**Motion (0.5.6, `mt_smooth.js` `Pace`).** The surface opens in 0.4 s; then the car comes nearer (0.5 s, from 78 % of its size and 7 px farther up), and
+drives off the same way. A step takes 0.24 s, white to green 0.26 s. While the cruise control holds the speed, a light runs from the lowest bar to the car in 1.3 s, every 3 s. It says only that the
+cruise control is working, nothing about the distance on the road. Switched off, all of it goes at once: no motion keeps a state on the display that is over. The app moves it with each whole
+tick (30 a second), not the KOMBI: whether this KOMBI plays animations is not known. Between two lights nothing is sent: about 13 messages a second on average, none with *On, still*.
+
+The car is original artwork (`tools/art/car_ahead.svg`, a silver saloon without a maker's badge), 156 × 126 px, drawn 1:1. The symbol is redrawn in strokes from
 the same photo into the lower half of LIM ASSIST's sheet and shows in LIM ASSIST's place, with the set speed under it; where the limiter
 itself is on, its own symbol stays. Colours are LIM ASSIST's: green for `LDM_ACTIVE`, white for `LDM_STANDBY` and `LDM_PASSOVER`
 (docs/RESEARCH.md). `LDM_CRITICAL` hands the cluster to BMW (docs/SAFETY.md).

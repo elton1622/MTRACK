@@ -42,6 +42,25 @@ class Sheet {
             }
         }
     }
+    /**
+     * A soft glow around what is drawn in the rows from y0 on, h of them: its blur (sigma in px) at `k` of its strength, under the
+     * drawing itself, gone at the edges of those rows.
+     */
+    glow(y0, h, sigma, k) {
+        const n = Math.ceil(sigma * 3), w = this.w, g = [], src = new Float32Array(w * h), mid = new Float32Array(w * h);
+        let sum = 0;
+        for (let i = -n; i <= n; i++) { const v = Math.exp(-i * i / (2 * sigma * sigma)); g.push(v); sum += v; }
+        for (let i = 0; i < w * h; i++) src[i] = this.data[y0 * w + i] / 255;
+        const pass = (from, to, dx, dy) => {
+            for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+                let v = 0;
+                for (let i = -n; i <= n; i++) { const a = x + i * dx, b = y + i * dy; if (a >= 0 && b >= 0 && a < w && b < h) v += from[b * w + a] * g[i + n]; }
+                to[y * w + x] = v / sum;
+            }
+        };
+        pass(src, mid, 1, 0); pass(mid, src, 0, 1);
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) this.plot(x, y0 + y, k * src[y * w + x] * clamp01(Math.min(x, y, w - 1 - x, h - 1 - y) / 3));
+    }
     poly(pts, width) { for (let i = 1; i < pts.length; i++) this.line(pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1], width); }
     disc(cx, cy, r) {
         const b = this._box(cx - r - 1, cy - r - 1, cx + r + 1, cy + r + 1);

@@ -94,9 +94,10 @@ the display data says then is not known yet.
 
 **The active cruise control** is in the same value, `activeCruiseControl`: `symbolACC` (`LDM_CAR_OFF` 0, `LDM_CAR_NORMAL` 1, `LDM_CAR_CRITICAL` 2,
 `LDM_CAR_ANIMATION` 3, `LDM_CAR_FLASH_OFF` 4), `barsColorACC` (as above) and `accBarsHUD` (UInt8). The names are from the type the car lists;
-only `LDM_CAR_OFF`, `LDM_OFF` and 0 have been seen, with the cruise control off. Assumed from the names (0.5.5): `barsColorACC` says that it is on and its
+with the cruise control off the car sends `LDM_CAR_OFF`, `LDM_OFF` and 0. Assumed from the names (0.5.5), and borne out by a photo of 0.5.5 on the road (December 23: green, a car ahead, two bars, ASSIST and the set speed 70): `barsColorACC` says that it is on and its
 colour, `symbolACC` the car ahead, `accBarsHUD` the distance set in steps from 1 to 4. What `ldmSym` calls its symbol is not known: M Track takes
-one with `ACC` in its name, and draws the symbol by `barsColorACC` where it says nothing. *Diagnostics → Car signals → Limiter* keeps what the car last sent while it was on.
+one with `ACC` in its name, and draws the symbol by `barsColorACC` where it says nothing. Its name has `ASSIST` in it, since that line showed. Not seen yet: white, a car gone, one, three and four bars.
+*Diagnostics → Car signals → Limiter* keeps what the car last sent while it was on.
 
 To compare, `FASuS` · `displayDriverAssistenceSystemLongitudinalGuidance` changed with it:
 `activeFunctionDriverAssistenceSystemLDM` (`KEINE_LAENGSDYNAMIKFUNKTION_AKTIV`, `SLD_AKTIV`), `displaySLD` (0, 8), `statusISA2`

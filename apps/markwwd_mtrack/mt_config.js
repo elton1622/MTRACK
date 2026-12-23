@@ -222,9 +222,11 @@ const PANELS = {
     // from its top left corner `car`) and the distance under it as BMW shows it: a dark surface in perspective from `top` down
     // (half its width there, wider by `slope` a px), with one bright bar for each step of the distance the driver has set
     // (`bars`: the first one's height, each next `grow` px higher, `gap` between them, `lead` above and `tail` below them, `inset`
-    // from the surface's sides)
-    acc: { rect: { x: 210, y: 202, w: 280, h: 288 }, cx: 350, car: [260, 208], top: 350, half: 98, slope: 0.30,
-        bars: { max: 4, h: 22, grow: 1, gap: 6, lead: 9, tail: 13, inset: 15 }, surface: 0.30 },
+    // from the surface's sides). `glow`: the bars' light: its reach on the surface and past the surface's edges in px, its
+    // strength there and there. `light`: the light that runs up the bars to the car: half its height, how much whiter it makes them
+    acc: { rect: { x: 214, y: 214, w: 272, h: 272 }, cx: 350, car: [272, 227], top: 350, half: 85, slope: 0.30,
+        bars: { max: 4, h: 19, grow: 1, gap: 5, lead: 8, tail: 11, inset: 13 }, surface: 0.26,
+        glow: { reach: [22, 16], on: 0.34, off: 0.36 }, light: { half: 26, white: 0.45 } },
     // M Track's own LIM ASSIST: between the left wing's edge and the tyre pressures, level with the block's cross (panel
     // px). BMW's symbol at 1.15 times its size: a gauge (centre, radius, stroke), LIM beside it, ASSIST under both. The cruise
     // control's symbol takes the same place (a car, a gauge, ASSIST), `rise` px taller

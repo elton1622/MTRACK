@@ -75,16 +75,16 @@ the cluster with a phone. Write down what Diagnostics says at each step.
 Only after all of this works parked, try a short drive in SPORT on an empty road, with a passenger watching
 the cluster. Never change settings while driving.
 
-## After installing 0.5.5
+## After installing 0.5.6
 
 - **The flicker (0.5.5):** drive as usual with M Track on. If the cluster still flickers, note the time, and parked photograph
   *Diagnostics → Car signals → Display*, page 1 (and 2). It lists with the time when M Track stood still, hid (and why), or lost the display. Whether the
   whole theme goes or only a part of it is worth noting too. Nothing in the list at that time would mean that the cluster itself dropped a frame.
-- **The cruise control (0.5.5):** on a road for it, a passenger watching: switch the active cruise control on. The tyre pressures should make room
-  for the car ahead and the distance bars, BMW's symbol green beside them with the set speed. Change the distance once through all its
-  steps: one bar more each time? Without a car ahead only the bars; cancelled but not off: white; off: the tyre pressures again. If anything
-  differs from BMW's own display, photograph *Diagnostics → Car signals → Limiter*, page 1, when parked: its line about the cruise control says what the car
-  last sent while it was on.
+- **The cruise control (0.5.5, 0.5.6):** the car ahead, two bars, the symbol in green and the set speed showed on December 23. Still to see, a passenger
+  watching: all the steps of the distance, one bar more each time; no car ahead: only the bars; cancelled but not off: white; off: the tyre pressures again.
+  And the motion (0.5.6): the car gliding in and out, the light up the bars, and whether the revs stay as smooth with it (*On, still* in
+  *Appearance → Cruise control in the tyres' place* if not). If anything differs from BMW's own display, photograph *Diagnostics → Car signals → Limiter*, page 1,
+  when parked: its line about the cruise control says what the car last sent while it was on.
 - **The lane symbol (0.5.4):** on a road with clear lane lines, with the lane assistance on, BMW's green symbol should show whole at the
   top left, with nothing of BMW's white speedometer rim beside it. If a side is cut off, photograph it with the whole cluster
   in the picture.

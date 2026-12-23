@@ -10,6 +10,7 @@
  */
 const C = require('./mt_config');
 const G = require('./mt_geom');
+const CAR_W = require('./mt_art_car').w;
 const V = require('./mt_view');
 const S = require('./mt_sheets');
 
@@ -48,9 +49,10 @@ function cruise(cv, P, k, U) {
     strip(0, B.lead + B.tail - B.gap + n * (B.h + B.gap) + n * (n - 1) * B.grow / 2, 0, hex(c.slice(0, 3).map((v) => v * A.surface)));
     for (let i = 0, y = B.lead; i < c[3]; i++) { strip(y, y + B.h + i * B.grow, B.inset, hex(c)); y += B.h + i * B.grow + B.gap; }
     if (!U.u_car[0]) return;
-    // (half widths about the middle, heights from the picture's top)
-    const Q = (y0, w0, y1, w1, col) => cv.quad([P(A.cx - w0, A.car[1] + y0), P(A.cx + w0, A.car[1] + y0), P(A.cx + w1, A.car[1] + y1), P(A.cx - w1, A.car[1] + y1)], col);
-    const box = (x, y, w, h, col) => { const a = P(A.cx + x, A.car[1] + y); cv.fillRect(a[0], a[1], w * k, h * k, col); };
+    // (half widths about the middle, heights from the picture's top, for one 180 px wide)
+    const z = CAR_W / 180, at2 = (x, y) => P(A.cx + x * z, A.car[1] + y * z);
+    const Q = (y0, w0, y1, w1, col) => cv.quad([at2(-w0, y0), at2(w0, y0), at2(w1, y1), at2(-w1, y1)], col);
+    const box = (x, y, w, h, col) => { const a = at2(x, y); cv.fillRect(a[0], a[1], w * z * k, h * z * k, col); };
     [-71, 53].forEach((x) => box(x, 110, 18, 30, '#17191d'));
     [-74, 60].forEach((x) => box(x, 28, 14, 10, '#d9dde2'));
     Q(9, 34, 66, 56, '#eef1f4'); Q(64, 56, 82, 66, '#c9ced5'); Q(82, 68, 128, 68, '#9aa2ac'); Q(94, 66, 108, 66, '#eef1f4'); Q(126, 62, 138, 54, '#14171b');

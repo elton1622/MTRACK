@@ -1,5 +1,15 @@
 # Changelog
 
+## M Track 0.5.6 (2026-12-23)
+
+From a photo of 0.5.5 on the G21: the cruise control's picture works there, with the car ahead, two steps and the set speed.
+
+- **The cruise control's picture is a little smaller** (13 %), and **it glows**: the bars are brightest along their middle and light the
+  surface around them, the car's bumper and a little of the panel; the tail lights and the symbol have a soft glow too.
+- **It moves**: the surface opens when you switch the cruise control on, the car ahead comes nearer when one is found and drives off when it is
+  gone, a bar grows with each step, white and green change over a moment. While it holds the speed, a light runs up the bars to the
+  car every 3 seconds. *Appearance → Cruise control in the tyres' place* has *On, with motion*, *On, still* and *Off* (it replaces 0.5.5's switch, and starts at *On, with motion*).
+
 ## M Track 0.5.5 (2026-12-23)
 
 - **The active cruise control shows in the tyre pressures' place while it is on**: the car ahead, the distance under it with a bar

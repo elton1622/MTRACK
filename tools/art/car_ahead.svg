@@ -19,6 +19,7 @@
   <filter id="b2" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="2"/></filter>
   <filter id="b5" x="-30%" y="-60%" width="160%" height="220%"><feGaussianBlur stdDeviation="5"/></filter>
   <filter id="b9" x="-20%" y="-90%" width="140%" height="280%"><feGaussianBlur stdDeviation="9"/></filter>
+  <filter id="b12" x="-50%" y="-90%" width="200%" height="280%"><feGaussianBlur stdDeviation="12"/></filter>
   <clipPath id="glassclip"><path id="glassp" d="M182 118 Q320 106 458 118 Q465 119 467 126 L484 206 Q486 215 476 216 Q320 228 164 216 Q154 215 156 206 L173 126 Q175 119 182 118 Z"/></clipPath>
 </defs>
 <!-- the shadow on the road -->
@@ -84,6 +85,9 @@
 <!-- body corners turn away -->
 <path d="M470 262 L534 266 L550 300 Q560 380 548 424 Q544 448 524 454 L470 454 Z" fill="url(#hip)" opacity=".55"/>
 <path d="M470 262 L534 266 L550 300 Q560 380 548 424 Q544 448 524 454 L470 454 Z" fill="url(#hip)" opacity=".55" transform="translate(640 0) scale(-1 1)"/>
+<!-- the lamps' own light around them -->
+<g id="lampglow"><path d="M430 327 Q430 320 439 318 L490 310 Q514 304 524 290 L534 285 Q540 283 542 291 L544 317 Q545 328 535 331 L470 342 Q442 347 435 340 Q430 335 430 327 Z" fill="#ff2a1e" stroke="#ff2a1e" stroke-width="14" opacity=".62" filter="url(#b12)"/></g>
+<use xlink:href="#lampglow" transform="translate(640 0) scale(-1 1)"/>
 <!-- a second look at the lamps over the shade -->
 <use xlink:href="#lampr" opacity=".85"/><use xlink:href="#lampr" transform="translate(640 0) scale(-1 1)" opacity=".85"/>
 <!-- the bright shoulder under the lamps -->
