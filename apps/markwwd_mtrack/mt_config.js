@@ -114,7 +114,7 @@ const CENTRE = {
     stack: { minX: 1044, gap: 18, w: 45, bar: 9, barGap: 6 },
     rule: { y: 429, half: 216, cap: 46 },
     speed: { cap: 57, baseline: 525, x: 960 },
-    unit: { cap: 19, baseline: 486, x: 1089 },
+    unit: { cap: 19, baseline: 492, x: 1082 },
     speed2: { cap: 48, baseline: 597, x: 960 },
     unit2: { cap: 15, baseline: 579, x: 1057 },
     mode: { cap: 19, baseline: 700 },
@@ -170,14 +170,14 @@ const GAUGE = {
     // the soft light inside the line between its coloured ends
     glow: { level: 0.38, deep: 44, from: 0.15, to: 0.78 },
     // the printed figures (centre x, y, half-width): the fuel dial's only, as BMW's temperature dial has none
-    labels: { fuel: [[276.8, 606.1, 10], [186.5, 559.1, 18], [171.4, 454.1, 7]], oil: [] },
-    numbers: { fuel: ['0', '1/2', '1'], oil: [] },
-    labelCap: 21,
+    labels: { fuel: [[276.8, 606.1, 10], [186.5, 559.1, 18], [171.4, 454.1, 7]], oil: [[268.0, 605.0, 18], [210.0, 557.0, 22], [196.0, 479.0, 22]] },
+    numbers: { fuel: ['0', '1/2', '1'], oil: ['50', '100', '150'] },
+    labelCap: 22,
     // outside the line's lower part: a symbol with a word under it (DIESEL; COLD while the oil is cold)
     symbol: { pump: [121.0, 597.5], arrow: [150.0, 616.0], can: [146.0, 612.5], word: { fuel: [150.5, 649.0], oil: [146.0, 649.0] }, cap: 18 },
     rect: { x: 80, y: 430, w: 240, h: 232 },
     // the range puts 70 degC at the end of the blue piece and 130 at the start of the red one
-    oil: { min: 53, max: 152, cold: 70, hot: 130, crit: 140 },
+    oil: { min: 50, max: 150, cold: 70, hot: 130, crit: 140 },
     fuel: { low: 0.15, reserveKm: 50 },
 };
 
@@ -204,9 +204,10 @@ const PANELS = {
     // limShift: how far each column moves out while BMW's LIM ASSIST shows through between them (CAR.limWindow)
     tyres: { icon: [339, 255, 14], header: { x: 360, bar: 265, deg: 300 }, cols: [331, 437], rows: [337, 369, 421, 453], cap: 23, divider: [312, 456, 381], limShift: 16 },
     // left, instead of the tyres: two readouts
+    pod: { x0: 300, x1: 486, coolY: 290, turboY: 400, coolIcon: [324, 250], turboIcon: [324, 362], unitX: 484, coolUnitY: 266, turboUnitY: 376, coolLblY: 325, turboLblY: 435 },
     engine: { x: 312, rows: [{ label: 300, value: 340 }, { label: 404, value: 444 }], labelCap: 13, valueCap: 30, unitCap: 15 },
     // right: the odometer over a hairline, the BC page's two title lines, two rows
-    bc: { odo: { x: 1396, baseline: 294 }, rule: [1393, 1698, 312], title: { x: 1465, rows: [356, 396] }, labelX: 1465, valueX: 1520, rows: [450, 501],
+    bc: { odo: { x: 1396, baseline: 294 }, rule: [1393, 1698, 312], title: { x: 1456, rows: [352, 390] }, labelX: 1456, valueX: 1504, rows: [444, 492],
         labelCap: 12, valueCap: 24, unitCap: 15, titleCap: 16 },
     // the message bar, as the M cluster has it (panel px, not zoomed; measured on a photo of BMW's M cluster with a
     // door open, docs/DESIGN.md): a line between the brackets' "0"s at their lower half, each end turning down a
@@ -239,7 +240,7 @@ const PANELS = {
     // right, the drive overview: four rows of an icon, a line of text and slanted level bars, inside the right wing
     // `inside`: how far a line's end stays inside the wing's contour (a longer string is drawn smaller)
     setup: { x: 1474, iconX: 1433, top: 231, rowH: 60, barY: 54, pitch: 78, bar: 72, barH: 4.4, rows: [268, 328, 388, 448], inside: 12 },
-    strip: { baseline: 704, cap: 27, unitCap: 17, rangeX: 283, clockX: 429, tempX: 1490 },
+    strip: { baseline: 704, cap: 27, unitCap: 18, rangeX: 280, clockX: 432, tempX: 1488 },
     off: { x: 1190, baseline: 592, cap: 16 },
 };
 
@@ -259,7 +260,7 @@ const PALETTES = {
 /** Engine profiles: scale and shift-light defaults. Diesel numbers are B47-class defaults: check them against
  *  your own tachometer's red zone and set them on the RPM page. */
 const PROFILES = {
-    diesel: { max: 6000, redline: 5000, warn: 4200, shiftStart: 3000, shiftPoint: 4400,
+    diesel: { max: 6000, redline: 5000, warn: 4600, shiftStart: 3000, shiftPoint: 4400,
         cold: { limit: 3000, fullC: 80, coldC: 30 } },
     petrol: { max: 8000, redline: 6500, warn: 5500, shiftStart: 4200, shiftPoint: 6100,
         cold: { limit: 4000, fullC: 90, coldC: 30 } },

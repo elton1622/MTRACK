@@ -72,25 +72,29 @@ D.CORNERS.forEach((c, i) => {
     TYRE_TEXTS.push(T('p' + c, 'lbl', TY.cap, TY.rows[row], col, 'center', 110, 0, 5));
     TYRE_TEXTS.push(T('t' + c, 'lbl', TY.cap, TY.rows[row + 1], col, 'center', 110, 0, 5));
 });
-const ENGINE_TEXTS = [];
-EN.rows.forEach((row, i) => {
-    const id = 'l' + (i + 1);
-    ENGINE_TEXTS.push(T(id + 'Label', 'lbl', EN.labelCap, row.label, EN.x, 'left', 220, 2.2, 24));
-    ENGINE_TEXTS.push(T(id + 'Value', 'num', EN.valueCap, row.value, EN.x, 'left', 160, 0, 8));
-    ENGINE_TEXTS.push(T(id + 'Unit', 'lbl', EN.unitCap, row.value, EN.x, 'left', 110, 0.6, 10));
-});
+const PD = P.pod;
+const POD_TEXTS = [
+    T('podC', 'lbl', 20, PD.coolUnitY, PD.unitX, 'right', 64, 0.2, 4),
+    T('pod70', 'lbl', 16, PD.coolLblY, PD.x0 + 4, 'center', 64, 0, 4),
+    T('pod100', 'lbl', 16, PD.coolLblY, (PD.x0 + PD.x1) / 2, 'center', 68, 0, 4),
+    T('pod130', 'lbl', 16, PD.coolLblY, PD.x1 - 4, 'center', 68, 0, 4),
+    T('podBar', 'lbl', 20, PD.turboUnitY, PD.unitX, 'right', 76, 0.2, 4),
+    T('pod00', 'lbl', 16, PD.turboLblY, PD.x0 + 6, 'center', 64, 0, 4),
+    T('pod10', 'lbl', 16, PD.turboLblY, (PD.x0 + PD.x1) / 2, 'center', 64, 0, 4),
+    T('pod20', 'lbl', 16, PD.turboLblY, PD.x1 - 6, 'center', 64, 0, 4),
+];
 const BC_TEXTS = [
-    T('odoLabel', 'lbl', 13, BCP.odo.baseline, BCP.odo.x, 'left', 80, 1.5, 8),
-    T('odoValue', 'num', 22, BCP.odo.baseline, BCP.odo.x + 58, 'left', 170, 0, 8),
-    T('odoUnit', 'lbl', 15, BCP.odo.baseline, BCP.odo.x + 150, 'left', 60, 0.5, 4),
-    T('title1', 'lbl', BCP.titleCap, BCP.title.rows[0], BCP.title.x, 'left', 280, 2, 24),
-    T('title2', 'lbl', BCP.titleCap - 2, BCP.title.rows[1], BCP.title.x, 'left', 280, 2, 24),
+    T('odoLabel', 'lbl', 15, BCP.odo.baseline, BCP.odo.x, 'left', 95, 0.2, 10),
+    T('odoValue', 'lbl', 21, BCP.odo.baseline, BCP.odo.x + 64, 'left', 175, 0.2, 10),
+    T('odoUnit', 'lbl', 15, BCP.odo.baseline, BCP.odo.x + 158, 'left', 64, 0.2, 4),
+    T('title1', 'lbl', 15, BCP.title.rows[0], BCP.title.x, 'left', 280, 0.2, 24),
+    T('title2', 'lbl', 20, BCP.title.rows[1], BCP.title.x, 'left', 280, 0.2, 24),
 ];
 BCP.rows.forEach((y, i) => {
     const id = 'r' + (i + 1);
-    BC_TEXTS.push(T(id + 'Label', 'lbl', BCP.labelCap, y, BCP.labelX, 'left', 60, 1.5, 6));
-    BC_TEXTS.push(T(id + 'Value', 'num', BCP.valueCap, y, BCP.valueX, 'left', 130, 0, 8));
-    BC_TEXTS.push(T(id + 'Unit', 'lbl', BCP.unitCap, y, BCP.valueX + 80, 'left', 110, 0.5, 10));
+    BC_TEXTS.push(T(id + 'Label', 'lbl', BCP.labelCap, y, BCP.labelX, 'left', 64, 0.6, 6));
+    BC_TEXTS.push(T(id + 'Value', 'lbl', 22, y, BCP.valueX, 'left', 150, 0.2, 10));
+    BC_TEXTS.push(T(id + 'Unit', 'lbl', 15, y, BCP.valueX + 84, 'left', 115, 0.2, 10));
 });
 // Four lines in the right wing, including a separate icon column and level bars.
 const SETUP_TEXTS = P.setup.rows.map((y, i) => T('setup' + i, 'lbl', 20, y, P.setup.x, 'left', 232, 0.3, 21));
@@ -111,11 +115,11 @@ function setupScale(i, text) {
 }
 const STRIP_TEXTS = [
     T('mode', 'lbl', CE.mode.cap, CE.mode.baseline, 960, 'center', 420, 1, 20),
-    T('range', 'lbl', ST.cap, ST.baseline, ST.rangeX, 'left', 110, 0, 5),
-    T('rangeUnit', 'lbl', ST.unitCap, ST.baseline, ST.rangeX + 70, 'left', 50, 0.5, 3),
-    T('clock', 'lbl', ST.cap, ST.baseline, ST.clockX, 'left', 130, 0, 8),
-    T('period', 'lbl', ST.unitCap, ST.baseline, ST.clockX + 96, 'left', 48, 0, 2),
-    T('temp', 'lbl', ST.cap, ST.baseline, ST.tempX, 'left', 100, 0, 6),
+    T('range', 'lbl', ST.cap, ST.baseline, ST.rangeX, 'left', 130, 0.2, 5),
+    T('rangeUnit', 'lbl', ST.unitCap, ST.baseline, ST.rangeX + 78, 'left', 56, 0.2, 3),
+    T('clock', 'lbl', ST.cap, ST.baseline, ST.clockX, 'left', 150, 0.2, 8),
+    T('period', 'lbl', ST.unitCap, ST.baseline, ST.clockX + 104, 'left', 52, 0, 2),
+    T('temp', 'lbl', ST.cap, ST.baseline, ST.tempX, 'left', 128, 0.2, 6),
     T('tempUnit', 'lbl', ST.unitCap, ST.baseline, ST.tempX + 70, 'left', 40, 0, 3),
 ];
 
@@ -134,7 +138,7 @@ const TEXTS = [
     T('off', 'lbl', P.off.cap, P.off.baseline, P.off.x, 'right', 80, 1.5, 4),
     T('tyreBar', 'lbl', 21, TY.header.bar, TY.header.x, 'left', 70, 0.5, 4),
     T('tyreDeg', 'lbl', 20, TY.header.deg, TY.header.x, 'left', 50, 0, 3),
-].concat(TYRE_TEXTS, ENGINE_TEXTS, BC_TEXTS, SETUP_TEXTS, STRIP_TEXTS);
+].concat(TYRE_TEXTS, POD_TEXTS, BC_TEXTS, SETUP_TEXTS, STRIP_TEXTS);
 // `rect` and `size` in design coordinates, `place` and `psize` on the panel: every text but the bottom row's grows
 // with the layout (C.ZOOM), the bottom row keeps BMW's strip
 const GROUP = {};
@@ -142,7 +146,7 @@ STRIP_TEXTS.forEach((t) => { GROUP[t.name] = null; });
 GROUP.msg = null;            // the message bar is a panel place, in the bottom row
 GROUP.limit = null; GROUP.limSet = null;           // and so are M Track's own speed-limit sign and the limiter's set speed
 GROUP.doorSpeed = null; GROUP.doorUnit = null;     // the small speed above BMW's door picture
-TYRE_TEXTS.concat(ENGINE_TEXTS).forEach((t) => { GROUP[t.name] = 'left'; });
+TYRE_TEXTS.concat(POD_TEXTS).forEach((t) => { GROUP[t.name] = 'left'; });
 GROUP.tyreBar = 'left'; GROUP.tyreDeg = 'left';
 BC_TEXTS.concat(SETUP_TEXTS).forEach((t) => { GROUP[t.name] = 'right'; });
 TEXTS.forEach((t) => {
@@ -232,7 +236,8 @@ function build(input) {
     const flashU = [atPoint ? 1 : 0, lightsOn ? 1 : 0];
     // the active cruise control, while it is on, has the left block's place: tyres or readouts make room
     const acc = input.acc && input.acc.state > 0 ? input.acc : null;
-    const tyres = !acc && (get('leftBlock') || 'tyres') === 'tyres', engine = !acc && !tyres;
+    const lb = get('leftBlock') || 'pod';
+    const pod = !acc && lb === 'pod', tyres = !acc && lb === 'tyres';
     // the recognized speed limit as a figure to show, when M Track knows it; signOn: not in the dark part of a warning's flash
     const sign = input.sign || {}, ownLimit = num(sign.limit) && sign.limit >= 5 && sign.limit <= 160 ? Math.round(sign.limit) : 0;
     const signOn = ownLimit && !sign.off, signSize = num(sign.size) ? sign.size : 1;
@@ -287,8 +292,11 @@ function build(input) {
         // says there is none, or a door is open: with no sign there, a piece of BMW's bottom line would stand in it
         u_fade: [(get('carSign') !== false && !ownLimit && !sign.none && (!doorStyle || cold) ? 1 : 0) + (lim ? 2 : 0), bw.fade, hw.fade, pw.fade],
         u_lines: [TY.divider[0], TY.divider[1], TY.divider[2], tyres && !lim ? 0.82 : 0,
-            r[0], r[1] - 52, r[2], 0.42, r[1] - 44, r[1], r[2], 0.85],
+            r[0], r[1], r[2], 0.42, r[0], r[0], r[2], 0],
         u_ring: [TY.icon[0], TY.icon[1], TY.icon[2], tyres ? 0.75 : 0],
+        u_pod: [num(t.coolant) ? clamp((t.coolant - 70) / 60, 0, 1) : 0, num(t.boost) ? clamp(t.boost / 2.0, 0, 1) : 0, pod ? 1 : 0, 0],
+        u_mBadge: [get('carBadge') === true ? 0 : 1],
+        u_bcIcons: [bcMode === 'mtrack' && input.bc && input.bc.page === 'indiv' ? 1 : 0],
     };
     // the rev brackets
     const fill = get('revFill') === 'pointer' ? 0 : get('revFill') === 'full' ? 2 : 1;
@@ -403,31 +411,34 @@ function build(input) {
         const col = TY.cols[D.CORNERS.indexOf(c) % 2];
         X_['p' + c] = X_['t' + c] = col + (lim ? (col < TY.divider[0] + (TY.divider[1] - TY.divider[0]) / 2 ? -TY.limShift : TY.limShift) : 0);
     });
-    [get('leftTop') || 'oil', get('leftBottom') || 'coolant'].forEach((id, i) => {
-        const rd = readout(id), p = 'l' + (i + 1), v = rd.value(t);
-        TX[p + 'Label'] = { text: engine ? rd.label : '', color: label };
-        TX[p + 'Value'] = { text: engine ? v : '', color: valueCol(v) };
-        TX[p + 'Unit'] = { text: engine ? rd.unit : '', color: unit };
-        X_[p + 'Unit'] = Math.round(EN.x + F.width(F.num, v, EN.valueCap, 0) + 8);
-    });
+    TX.podC = { text: pod ? '\u00b0C' : '', color: label };
+    TX.pod70 = { text: pod ? '70' : '', color: value };
+    TX.pod100 = { text: pod ? '100' : '', color: value };
+    TX.pod130 = { text: pod ? '130' : '', color: value };
+    TX.podBar = { text: pod ? 'bar' : '', color: label };
+    TX.pod00 = { text: pod ? '0.0' : '', color: value };
+    TX.pod10 = { text: pod ? '1.0' : '', color: value };
+    TX.pod20 = { text: pod ? '2.0' : '', color: value };
     // right: the odometer, then the BC page (or two readouts with the BC off)
+    const bcSoft = rgba(pal.value, bright * 0.86);
     const odo = Fm.int(t.odoKm);
-    TX.odoLabel = { text: 'TOTAL', color: label };
-    TX.odoValue = { text: odo, color: valueCol(odo) };
+    TX.odoLabel = { text: 'Totale', color: label };
+    TX.odoValue = { text: odo, color: odo === Fm.DASH ? dim : bcSoft };
     TX.odoUnit = { text: 'km', color: unit };
-    X_.odoValue = Math.round(BCP.odo.x + F.width(F.lbl, 'TOTAL', 13, 1.5) + 11);
-    X_.odoUnit = Math.round(X_.odoValue + F.width(F.num, odo, 22, 0) + 7);
+    X_.odoValue = Math.round(BCP.odo.x + F.width(F.lbl, 'Totale', 15, 0.2) + 12);
+    X_.odoUnit = Math.round(X_.odoValue + F.width(F.lbl, odo, 21, 0.2) + 7);
+    const indivPage = bcMode === 'mtrack' && input.bc && input.bc.page === 'indiv';
     const bcRows = (ids) => ids.forEach((id, i) => {
         const rd = readout(id), p = 'r' + (i + 1), v = rd.value(t);
-        TX[p + 'Label'] = { text: rd.short || '', color: label };
-        TX[p + 'Value'] = { text: v, color: valueCol(v) };
+        TX[p + 'Label'] = { text: indivPage ? '' : (rd.short || ''), color: label };
+        TX[p + 'Value'] = { text: v, color: v === Fm.DASH ? dim : bcSoft };
         TX[p + 'Unit'] = { text: rd.unit, color: unit };
-        X_[p + 'Unit'] = Math.round(BCP.valueX + F.width(F.num, v, BCP.valueCap, 0) + 8);
+        X_[p + 'Unit'] = Math.round(BCP.valueX + F.width(F.lbl, v, 22, 0.2) + 7);
     });
     if (bcMode === 'mtrack' && input.bc && input.bc.page && PAGES[input.bc.page]) {
         const pg = PAGES[input.bc.page];
-        TX.title1 = { text: pg.title, color: value };
-        TX.title2 = { text: pg.sub || '', color: label };
+        TX.title1 = { text: pg.title, color: label };
+        TX.title2 = { text: pg.sub || '', color: bcSoft };
         bcRows(pg.rows);
     } else {
         TX.title1 = { text: '', color: label };
@@ -468,11 +479,11 @@ function build(input) {
     TX.rangeUnit = { text: 'km', color: unit };
     TX.clock = { text: Fm.clock(t.clock, get('clock24') !== false), color: stripCol };
     TX.period = { text: get('clock24') === false && t.clock && num(t.clock.h) && num(t.clock.m) ? (t.clock.h < 12 ? 'am' : 'pm') : '', color: unit };
-    X_.period = Math.round(ST.clockX + F.width(F.lbl, TX.clock.text, ST.cap, 0) + 5);
+    X_.period = Math.round(ST.clockX + F.width(F.lbl, TX.clock.text, ST.cap, 0.2) + 5);
     TX.temp = { text: tempV, color: stripCol };
     TX.tempUnit = { text: '\u00b0C', color: unit };
-    X_.rangeUnit = Math.round(ST.rangeX + F.width(F.lbl, rangeV, ST.cap, 0) + 6);
-    X_.tempUnit = Math.round(ST.tempX + F.width(F.lbl, tempV, ST.cap, 0) + 6);
+    X_.rangeUnit = Math.round(ST.rangeX + F.width(F.lbl, rangeV, ST.cap, 0.2) + 6);
+    X_.tempUnit = Math.round(ST.tempX + F.width(F.lbl, tempV, ST.cap, 0.2) + 6);
     show.strip = strip;
     Object.keys(X_).forEach((k) => { X[k] = X_[k]; });
     Object.keys(X).forEach((k) => { if (TX[k]) TX[k].x = X[k]; });

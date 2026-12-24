@@ -54,7 +54,8 @@ uniform vec4 u_gearWin;
 uniform vec4 u_badgeWin;
 uniform vec4 u_fade;
 uniform float u_strip;
-${centre ? '' : 'uniform vec4 u_lines[3];\n'}${left ? 'uniform vec4 u_ring;\nuniform vec4 u_wheels;\nuniform vec2 u_sign;\n' : ''}${right ? `uniform vec4 u_holdWin;
+${centre ? 'uniform float u_mBadge;\n' : 'uniform vec4 u_lines[3];\n'}${left ? 'uniform vec4 u_ring;\nuniform vec4 u_wheels;\nuniform vec2 u_sign;\nuniform vec4 u_pod;\n' : ''}${right ? `uniform float u_bcIcons;
+uniform vec4 u_holdWin;
 uniform vec4 u_parkWin;
 uniform vec4 u_setup;
 uniform float u_mSetup;
@@ -88,10 +89,37 @@ ${centre ? '' : `    vec2 zc = vec2(${f((left ? ZL : ZR).cx)}, ${f((left ? ZL : 
         vec2 d = vec2(left - x, max(top - p.y, p.y - ${f(W.bottom)}));
         float sd = length(max(d + ${f(W.round)}, vec2(0.0))) + min(max(d.x, d.y) + ${f(W.round)}, 0.0) - ${f(W.round)};
         float fade = 1.0 - smoothstep(448.0, 594.0, x);
-        vec3 blue = vec3(0.007, 0.055, 0.112) * (1.0 + 0.62 * smoothstep(190.0, 510.0, x));
-        col += fade * (blue * edge(sd) + vec3(0.13, 0.17, 0.22) * edge(abs(sd) - 0.75));
+        vec3 blue = vec3(0.016, 0.018, 0.022) * (1.0 + 0.42 * smoothstep(190.0, 510.0, x));
+        col += fade * (blue * edge(sd) + vec3(0.17, 0.18, 0.20) * edge(abs(sd) - 0.75));
     }
-`}${left ? `    if (u_ring.w > 0.0 && p.x < 500.0) {
+`}${left ? `    if (u_pod.z > 0.5 && p.x > 260.0 && p.x < 515.0 && p.y > 220.0 && p.y < 430.0) {
+        if (abs(p.x - 324.0) < 16.0 && abs(p.y - 250.0) < 17.0) { uv = p - vec2(324.0, 250.0) + vec2(20.0, 19.0); paint = vec3(0.95); }
+        if (abs(p.x - 324.0) < 17.0 && abs(p.y - 362.0) < 17.0) { uv = p - vec2(324.0, 362.0) + vec2(58.0, 19.0); paint = vec3(0.95); }
+        float bx = p.x - 300.0, bw = 186.0;
+        float cy = p.y - 290.0;
+        if (bx > -6.0 && bx < bw + 6.0 && abs(cy) < 9.0) {
+            float tx = clamp(bx / bw, 0.0, 1.0);
+            float rail = box(vec2(bx - bw * 0.5, cy), vec2(bw * 0.5, 2.2));
+            vec3 rCol = tx > 0.72 ? vec3(0.90, 0.12, 0.12) : vec3(0.36, 0.38, 0.42);
+            float notch = 1.0 - box(vec2(bx - bw * 0.5, cy), vec2(1.4, 3.6));
+            col = mix(col, rCol, rail * notch);
+            float fillEnd = u_pod.x * bw + cy * 0.45;
+            float fillM = smoothstep(-0.6, 0.6, bx) * (1.0 - smoothstep(fillEnd - 0.6, fillEnd + 0.6, bx)) * (1.0 - smoothstep(3.8, 4.7, abs(cy))) * step(0.01, u_pod.x);
+            vec3 fCol = u_pod.x > 0.75 ? vec3(0.96, 0.16, 0.14) : vec3(0.96, 0.97, 0.99) * (0.72 + 0.28 * (1.0 - smoothstep(-3.8, 3.8, cy)));
+            col = mix(col, fCol, fillM);
+        }
+        float ty = p.y - 400.0;
+        if (bx > -6.0 && bx < bw + 6.0 && abs(ty) < 9.0) {
+            float rail2 = box(vec2(bx - bw * 0.5, ty), vec2(bw * 0.5, 2.2));
+            float notch2 = 1.0 - box(vec2(bx - bw * 0.5, ty), vec2(1.4, 3.6));
+            col = mix(col, vec3(0.36, 0.38, 0.42), rail2 * notch2);
+            float fillEnd2 = u_pod.y * bw + ty * 0.45;
+            float fillM2 = smoothstep(-0.6, 0.6, bx) * (1.0 - smoothstep(fillEnd2 - 0.6, fillEnd2 + 0.6, bx)) * (1.0 - smoothstep(3.8, 4.7, abs(ty))) * step(0.01, u_pod.y);
+            vec3 fCol2 = vec3(0.96, 0.97, 0.99) * (0.72 + 0.28 * (1.0 - smoothstep(-3.8, 3.8, ty)));
+            col = mix(col, fCol2, fillM2);
+        }
+    }
+    if (u_ring.w > 0.0 && p.x < 500.0) {
         vec2 q = p - vec2((u_lines[0].x + u_lines[0].y) * 0.5, u_lines[0].z);
         vec2 a = abs(q);
         if (length(p - u_ring.xy) < 17.0) uv = p - u_ring.xy + vec2(22.0, 62.0);
@@ -128,7 +156,11 @@ ${centre ? '' : `    vec2 zc = vec2(${f((left ? ZL : ZR).cx)}, ${f((left ? ZL : 
     } else if (u_setup.x < 0.0 && p.x > 1380.0) {
         for (int i = 1; i < 3; i++) {
             vec4 l = u_lines[i];
-            col = mix(col, u_line, l.w * box(p - vec2((l.x + l.y) * 0.5, l.z), vec2((l.y - l.x) * 0.5, 0.9)));
+            col = mix(col, u_line, l.w * box(p - vec2((l.x + l.y) * 0.5, l.z), vec2((l.y - l.x) * 0.5, 0.85)));
+        }
+        if (u_bcIcons > 0.5) {
+            if (abs(p.x - 1468.0) < 13.0 && abs(p.y - 435.0) < 11.0) { uv = p - vec2(1468.0, 435.0) + vec2(92.0, 19.0); paint = vec3(0.76, 0.79, 0.84); }
+            if (abs(p.x - 1468.0) < 12.0 && abs(p.y - 483.0) < 13.0) { uv = p - vec2(1468.0, 483.0) + vec2(118.0, 19.0); paint = vec3(0.76, 0.79, 0.84); }
         }
     }
 ` : ''}${left ? `    // the range's pump in the bottom row (a panel place: the atlas's pump, and an arrow), beside the range figures
@@ -152,6 +184,29 @@ ${centre ? '' : `    vec2 zc = vec2(${f((left ? ZL : ZR).cx)}, ${f((left ? ZL : 
     // speed-limit sign): a line between the brackets' "0"s whose ends turn down and fade, the triangle above its right
     // end, the car with its open doors under it in the bottom row.
     // Style 3 retains the KOMBI car, but draws the notice here. The other styles keep their existing bar.
+    if (u_mBadge > 0.5 && abs(pp.x - 960.0) < 46.0 && abs(pp.y - 102.0) < 16.0) {
+        float H = 24.0;
+        float u = (pp.x - 960.0) / H, v = (pp.y - 102.0) / H, y01 = v + 0.5;
+        float aa = 0.65 / H, aaS = aa * 1.24;
+        float hy = smoothstep(-0.5 - aa, -0.5 + aa, v) * (1.0 - smoothstep(0.5 - aa, 0.5 + aa, v));
+        float sl = 0.74, wS = 0.44, wV = 0.36, ws = 0.37, g = 0.035, um = 0.31;
+        float stepM = sl + wS - wV;
+        float sx = u + sl * y01;
+        float sL = um - g - 3.0 * ws, sR = um - g;
+        float b1 = um - g - 2.0 * ws, b2 = um - g - ws;
+        float sMask = smoothstep(sL - aaS, sL + aaS, sx) * (1.0 - smoothstep(sR - aaS, sR + aaS, sx)) * hy;
+        vec3 sCol = mix(vec3(0.14, 0.64, 0.94), vec3(0.09, 0.22, 0.58), smoothstep(b1 - aaS * 0.45, b1 + aaS * 0.45, sx));
+        sCol = mix(sCol, vec3(0.89, 0.12, 0.16), smoothstep(b2 - aaS * 0.45, b2 + aaS * 0.45, sx));
+        float sheen = 0.88 + 0.16 * (1.0 - smoothstep(0.0, 0.85, y01));
+        col = mix(col, sCol * sheen, sMask);
+        float m1 = smoothstep(um - aaS, um + aaS, sx) * (1.0 - smoothstep(um + wS - aaS, um + wS + aaS, sx));
+        float m2 = smoothstep(um + wS - wV - aa, um + wS - wV + aa, u) * (1.0 - smoothstep(um + wS - aa, um + wS + aa, u));
+        float m3 = smoothstep(um + stepM - aaS, um + stepM + aaS, sx) * (1.0 - smoothstep(um + stepM + wS - aaS, um + stepM + wS + aaS, sx));
+        float m4 = smoothstep(um + stepM + wS - wV - aa, um + stepM + wS - wV + aa, u) * (1.0 - smoothstep(um + stepM + wS - aa, um + stepM + wS + aa, u));
+        float mMask = max(max(m1, m2), max(m3, m4)) * hy;
+        float mSheen = mix(1.06, 0.78, smoothstep(0.05, 0.78, y01)) + 0.08 * smoothstep(0.78, 1.0, y01);
+        col = mix(col, vec3(0.88, 0.90, 0.94) * mSheen, mMask);
+    }
     bool notice = u_msg.x > 2.5, bmwBar = u_msg.x > 4.5;
     vec2 mq = vec2(abs(pp.x - ${f(MS.cx)}), pp.y - ${f(MS.y)});
     float noticeMark = 0.0, noticeTri = bmwBar ? ${f(DW.bar.triY)} : ${f(DN.tri[1])};
@@ -301,15 +356,15 @@ void main() {
     // Brushed glass in a double rail. The middle of the bend catches the light.
     float fold = 1.0 - smoothstep(0.20, 0.62, tt);
     float rim = (1.0 - smoothstep(6.0, 25.0, dO)) + smoothstep(-16.0, 0.0, dI);
-    vec3 band = u_unlit * vec3(1.05, 1.67, 2.45) + u_silver * (0.18 * rim + 0.075 * fold);
+    vec3 band = u_unlit * vec3(1.12, 1.15, 1.20) + u_silver * (0.18 * rim + 0.075 * fold);
     float under = p.y - u_ptr.x;
-    float trail = u_style.x > 1.5 ? 1.0 : (u_style.x > 0.5 ? exp(-max(under, 0.0) / 118.0) : 0.0);
-    band = mix(band, mix(u_litLow, u_lit, 0.35 + rim * 0.4), smoothstep(3.0, 7.0, under) * trail * has);
-    // Square red highlights climb away from the bar on the high RPM side.
-    vec2 grid = abs(fract((p - vec2(0.0, u_ptr.x)) / 9.0) - 0.5);
-    float mesh = smoothstep(0.33, 0.50, max(grid.x, grid.y));
-    float haze = has * step(0.5, u_style.x) * (1.0 - smoothstep(0.0, 108.0, -under)) * (1.0 - step(0.0, under));
-    band += vec3(0.94, 0.012, 0.135) * haze * haze * (0.58 + mesh * 0.40) * (1.0 - 0.55 * q);
+    float trail = u_style.x > 1.5 ? 1.0 : (u_style.x > 0.5 ? exp(-max(under, 0.0) / 128.0) : 0.0);
+    vec2 grid = abs(fract((p - vec2(0.0, u_ptr.x)) / 7.0) - 0.5);
+    float mesh = smoothstep(0.32, 0.49, max(grid.x, grid.y));
+    float below = has * smoothstep(2.5, 6.5, under) * trail;
+    vec3 baseTint = mix(u_litLow, u_lit, 0.35 + rim * 0.4);
+    vec3 redFill = mix(baseTint * 0.10, vec3(0.68, 0.02, 0.05) + vec3(0.30, 0.02, 0.04) * mesh, 0.94);
+    band = mix(band, redFill * (1.12 - 0.45 * q), below * 0.94);
     if (s > u_zone.z && s > u_rpm) band = mix(band, u_warn * 0.58, step(0.5, fract((p.x + p.y) / 9.0)));
     float zs = smoothstep(u_zone.x - 0.002, u_zone.x + 0.002, s);
     vec3 zc = mix(u_warn, u_red, smoothstep(u_zone.y - 0.004, u_zone.y + 0.004, s));
@@ -511,13 +566,13 @@ void main() {
     // the scale's coloured ends by their place: red reserve, or the oil dial's blue and red
     vec3 red = vec3(u_red.r * 0.95, u_red.g * 0.9, u_red.b * 1.6);
     float low = step(mix(${f(gc.ends.fuel.bottomX)}, ${f(gc.ends.oil.bottomX)}, oil), p.x) * step(${f(foot[1] - 11)} - max(p.x - ${f(foot[0])}, 0.0) * ${f(fall)}, p.y);
-    float high = oil * step(p.y, ${f(gc.ends.oil.topY)});
+    float high = oil * step(p.y, ${f(gc.ends.oil.topY)}) * step(p.x, 155.0);
     vec3 printCol = mix(u_num, mix(red, u_cold, oil), low);
     printCol = mix(printCol, red, high);
     // the symbol outside the scale: the pump amber in reserve, COLD only while the oil is cold
     if (p.y > 590.0 && p.x < 147.0 + 0.8 * (p.y - 590.0)) {
         printCol = u_zone.w > 0.5 ? u_warn : u_num * 0.86;
-        if (oil > 0.5 && p.y > ${f(gc.symbol.word.oil[1] - gc.symbol.cap - 2)} && (u_value < 0.0 || u_value >= u_zone.x)) ink = 0.0;
+        // oil COLD label removed
     }
 
     vec2 d = p - u_ptr.xy;

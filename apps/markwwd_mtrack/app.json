@@ -74,7 +74,11 @@
       "_optional": "an open door in the message bar"
     }
   },
-  "signalsToTry": {},
+  "signalsToTry": {
+    "de.bmw.infotainment.drivingexcitement.FES": {
+      "statusActualValueTorque2": "s"
+    }
+  },
   "screens": [
     {
       "name": "MAIN",
@@ -419,7 +423,7 @@
       "key": "modeTag",
       "label": "Driving mode in bottom row",
       "type": "bool",
-      "default": true
+      "default": false
     },
     {
       "key": "speed2",
@@ -441,15 +445,15 @@
       "key": "leftBlock",
       "label": "Left block",
       "type": "choice",
-      "default": "tyres",
+      "default": "pod",
       "options": [
         [
-          "tyres",
-          "Tyre pressures and temperatures"
+          "pod",
+          "Acqua e Turbo (M-View)"
         ],
         [
-          "engine",
-          "Two readouts (below)"
+          "tyres",
+          "Pressione gomme"
         ]
       ]
     },
@@ -511,7 +515,7 @@
       "key": "carBadge",
       "label": "The car's own badge (shown through)",
       "type": "bool",
-      "default": true
+      "default": false
     },
     {
       "key": "badgeWindowX",
@@ -616,7 +620,7 @@
       "key": "engineProfile",
       "label": "Engine",
       "type": "choice",
-      "default": "auto",
+      "default": "diesel",
       "options": [
         [
           "auto",
@@ -870,6 +874,12 @@
         30
       ],
       "unit": "s"
+    },
+    {
+      "key": "bcPage_indiv",
+      "label": "BC page: Individuale (M-View)",
+      "type": "bool",
+      "default": true
     },
     {
       "key": "bcPage_setup",

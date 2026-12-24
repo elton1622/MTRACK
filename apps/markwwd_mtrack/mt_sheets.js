@@ -219,23 +219,32 @@ function gaugeLabelPos(s, side) {
  * 1/2 (a small raised 1, a slash and a small lowered 2).
  */
 function figure(sh, v, x, y, h) {
+    if (v.length > 1 && v !== '1/2') {
+        const hh = v.length >= 3 ? h * 0.88 : h * 0.94;
+        const chs = v.split(''), ws = chs.map((c) => (c === '1' ? 0.62 : 0.90) * hh), gap = hh * 0.10;
+        const tot = ws.reduce((a, b) => a + b, 0) + gap * (chs.length - 1);
+        let pen = x - tot / 2;
+        chs.forEach((c, i) => { figure(sh, c, pen + ws[i] / 2, y, hh); pen += ws[i] + gap; });
+        return;
+    }
     const bar = (x0, y0, x1, y1) => sh.fill([[x + x0 * h, y + y0 * h], [x + x1 * h, y + y0 * h], [x + x1 * h, y + y1 * h], [x + x0 * h, y + y1 * h]]);
     if (v === '1/2') {
-        figure(sh, '1', x - 11.8, y - 4.0, h * 0.7);
-        sh.line(x - 6.4, y + 11.0, x + 4.4, y - 10.6, 2.6);
-        figure(sh, '2', x + 10.6, y + 4.9, h * 0.7);
+        figure(sh, '1', x - 11.6, y - 3.8, h * 0.72);
+        sh.line(x - 6.2, y + 10.6, x + 4.2, y - 10.2, 3.3);
+        figure(sh, '2', x + 10.6, y + 4.8, h * 0.72);
     } else if (v === '1') {
-        sh.fill([[x - 0.3 * h, y - 0.5 * h], [x + 0.1 * h, y - 0.5 * h], [x + 0.1 * h, y - 0.27 * h], [x - 0.2 * h, y - 0.27 * h], [x - 0.3 * h, y - 0.33 * h]]);
-        bar(0.02, -0.5, 0.3, 0.5);
+        sh.fill([[x - 0.34 * h, y - 0.5 * h], [x + 0.14 * h, y - 0.5 * h], [x + 0.14 * h, y - 0.24 * h], [x - 0.20 * h, y - 0.24 * h], [x - 0.34 * h, y - 0.31 * h]]);
+        bar(-0.04, -0.5, 0.31, 0.5);
     } else if (v === '2') {
-        bar(-0.46, -0.5, 0.44, -0.28); bar(0.2, -0.46, 0.48, 0.1); bar(-0.44, -0.11, 0.44, 0.11); bar(-0.48, -0.08, -0.2, 0.46); bar(-0.46, 0.28, 0.48, 0.5);
+        bar(-0.47, -0.5, 0.45, -0.23); bar(0.16, -0.46, 0.47, 0.12); bar(-0.46, -0.13, 0.46, 0.13); bar(-0.47, -0.09, -0.16, 0.46); bar(-0.47, 0.23, 0.47, 0.5);
+    } else if (v === '5') {
+        bar(-0.47, -0.5, 0.47, -0.23); bar(-0.47, -0.5, -0.16, 0.10); bar(-0.47, -0.13, 0.45, 0.13); bar(0.16, -0.10, 0.47, 0.46); bar(-0.47, 0.23, 0.47, 0.5);
     } else {
-        // 0: a frame with softly rounded corners, its uprights a little stronger than its bars
         const box = (px, py, w, k, r) => { const dx = Math.abs(px) - w + r, dy = Math.abs(py) - k + r; return Math.min(Math.max(dx, dy), 0) + Math.hypot(Math.max(dx, 0), Math.max(dy, 0)) - r; };
         for (let j = Math.floor(y - h / 2 - sh.oy) - 1; j <= Math.ceil(y + h / 2 - sh.oy) + 1; j++) {
             for (let i = Math.floor(x - h / 2 - sh.ox) - 1; i <= Math.ceil(x + h / 2 - sh.ox) + 1; i++) {
                 const px = i + 0.5 + sh.ox - x, py = j + 0.5 + sh.oy - y;
-                sh.plot(i, j, 0.5 - Math.max(box(px, py, 0.455 * h, 0.5 * h, 0.12 * h), -box(px, py, 0.19 * h, 0.285 * h, 0.03 * h)));
+                sh.plot(i, j, 0.5 - Math.max(box(px, py, 0.47 * h, 0.5 * h, 0.13 * h), -box(px, py, 0.15 * h, 0.23 * h, 0.04 * h)));
             }
         }
     }
@@ -267,14 +276,15 @@ function gaugeSheet(kind, opts) {
         const p = gaugeLabelPos(i / 2, side);
         figure(sh, v, p[0], p[1], Gc.labelCap);
     });
-    const S = Gc.symbol, word = kind === 'oil' ? 'COLD' : (opts && opts.word) || '', wp = at(S.word[kind]);
+    const S = Gc.symbol, word = (opts && opts.word) || '', wp = at(S.word[kind]);
     if (word) sh.text(F.lbl, word, wp[0], wp[1], S.cap, { align: 'center', expand: 0.45 });
     if (kind === 'fuel') {
         fuelIcon(sh, S.pump[0], S.pump[1]);
         sh.fill([[S.arrow[0], S.arrow[1] - 5.2], [S.arrow[0] + 8.6, S.arrow[1]], [S.arrow[0], S.arrow[1] + 5.2]]);
     } else {
         const c = at(S.can);
-        oilCan(sh, c[0] - 21, c[1] - 11, 1.05);
+        oilCan(sh, c[0] - 14, c[1] - 4, 1.0);
+        sh.text(F.lbl, '\u00b0C', c[0] + 17, c[1] - 18, 15, { align: 'center', expand: 0.25 });
     }
     gaugeSweep(sh, r, side);
     return { rect: r, sheet: sh };
@@ -339,7 +349,28 @@ function panelSheet() {
     }
     // A heavier caption than the normal labels, without changing the shared font.
     sh.text(F.lbl, C.PANELS.doorNotice.text, 96, 301, 25, { align: 'center', spacing: 1.2, expand: 1.08 });
-    // (The top 132 x 38 is free: the badge is the car's own, shown through the background's window.)
+    // Top 132 x 38: coolant thermometer (20,19), turbo snail (58,19), BC route (92,19), BC clock (118,19)
+    sh.line(20, 5, 20, 22, 2.8);
+    sh.disc(20, 23, 3.8);
+    [8, 12.5, 17].forEach((yy) => sh.line(23, yy, 27.5, yy, 1.9));
+    sh.poly([[7, 29], [11.5, 27], [16, 29], [20.5, 27], [25, 29], [29.5, 27], [33, 29]], 1.9);
+    sh.poly([[9, 33.5], [14, 31.8], [20, 33.5], [26, 31.8], [31, 33.5]], 1.8);
+    sh.ring(58, 21, 11.2, 3.0);
+    sh.line(47, 11, 60, 11, 3.8);
+    sh.disc(58, 21, 3.0);
+    for (let j = 0; j < 6; j++) {
+        const a = j * Math.PI / 3;
+        sh.poly([[58 + Math.cos(a) * 2.5, 21 + Math.sin(a) * 2.5], [58 + Math.cos(a + 0.35) * 6, 21 + Math.sin(a + 0.35) * 6], [58 + Math.cos(a + 0.65) * 9, 21 + Math.sin(a + 0.65) * 9]], 1.7);
+    }
+    sh.disc(81.5, 19, 2.3);
+    sh.line(85.5, 19, 97, 19, 2.1);
+    sh.poly([[93.5, 15.5], [97.5, 19], [93.5, 22.5]], 2.0);
+    sh.line(101, 12.5, 101, 25.5, 2.2);
+    sh.ring(118, 20, 9.5, 2.1);
+    sh.line(115, 8, 121, 8, 2.1);
+    sh.line(118, 8.5, 118, 11, 2.0);
+    sh.line(118, 20, 118, 14, 2.0);
+    sh.line(118, 20, 123, 22.5, 1.9);
     // Wheel and plan view of the car between the four tyre readings.
     sh.ring(22, 62, 13, 3.8);
     sh.disc(22, 62, 4);

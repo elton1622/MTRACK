@@ -15,8 +15,8 @@ const READOUTS = {
     range: { short: 'RNG', label: 'RANGE', unit: 'km', value: (t) => F.int(t.rangeKm) },
     fuelL: { short: 'FUEL', label: 'FUEL', unit: 'L', value: (t) => F.int(t.fuelL) },
     consumption: { short: 'AVG', label: 'AVG CONSUMPTION', unit: 'l/100 km', value: (t) => F.dec1(t.consumption) },
-    avgSpeed: { short: 'AVG', label: 'AVG SPEED', unit: 'km/h', value: (t) => F.int(t.avgSpeed) },
-    tripKm: { short: 'DIST', label: 'DISTANCE', unit: 'km', value: (t) => F.int(t.tripKm) },
+    avgSpeed: { short: 'MED', label: 'VELOCITA MEDIA', unit: 'km/h', value: (t) => F.dec1(t.avgSpeed) },
+    tripKm: { short: 'DIST', label: 'DISTANZA', unit: 'km', value: (t) => F.dec1(t.tripKm) },
     tripTime: { short: 'TIME', label: 'DRIVE TIME', unit: 'h', value: (t) => F.duration(t.tripMin) },
     none: { short: '', label: '', unit: '', value: () => '' },
 };

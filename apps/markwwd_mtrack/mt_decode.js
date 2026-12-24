@@ -357,6 +357,13 @@ function ccRed(color) { return color === 1 || (typeof color === 'string' && /RED
  * Vehicle.statusDayNightChangeOver.dayNightChangeOver: 'day' (TAG, 1), 'night' (NACHT, 2), null (0 KEINE_AENDERUNG
  * "no change", invalid: the caller keeps what it had).
  */
+/** FES.statusActualValueTorque2.actualValueTorqueCrankshaft: x0.5 - 1023.5 Nm, 4095+ invalid. */
+function torque(v) {
+    const r = member(v, 'actualValueTorqueCrankshaft');
+    if (!num(r) || r < 0 || r >= 4095) return null;
+    return Math.max(0, r * 0.5 - 1023.5);
+}
+
 function dayNight(v) {
     const r = enumOf(member(v, 'dayNightChangeOver'));
     if (r === 'TAG' || r === 'DAY' || r === 1) return 'day';
@@ -368,5 +375,5 @@ module.exports = {
     rpm, speed, engineTemps, gearbox, gearSelection, program, programRaw, rawOf, driveMode, driveModeRaw, engineType, tank, ambient,
     CORNERS, tyreUnit, tyreBar, tyrePressures, tyreTemps, anyCorner,
     toL100, bcAverage, bcTravel, clock, stalk, STALK_BC, bcSelection, ccEntries, ccCount, dayNight, MODE_NAMES,
-    doors, doorMask, ccNames, ccId, ccEmpty, ccRed,
+    doors, doorMask, ccNames, ccId, ccEmpty, ccRed, torque,
 };

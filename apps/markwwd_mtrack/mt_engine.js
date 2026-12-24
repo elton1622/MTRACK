@@ -321,7 +321,8 @@ class Engine extends EventEmitter {
                 const r = D.rpm(v);
                 if (num(r) && r !== t.get('rpm')) this.rate[polled ? 'read' : 'sent'].add(1, now);
                 t.set('rpm', r);
-                if (num(r) && !this.demo) { this.lead.feed(r, now, 0); this.glide.feed(r, now); }      // (the demo has revs of its own)
+                if (num(r) && !this.demo) { this.lead.feed(r, now, 0); this.glide.feed(r, now); }
+                if (t.get('torque') === null) t.set('boost', num(r) && r > 1050 ? Math.round(Math.min(1.95, ((r - 1050) / 3100) * 1.85) * 100) / 100 : 0);
                 break;
             }
             case 'statusEngineTemperature': { const x = D.engineTemps(v); t.set('coolant', x.coolant); t.set('oil', x.oil); break; }
@@ -353,6 +354,17 @@ class Engine extends EventEmitter {
                 const raw = D.programRaw(v);
                 t.set('program', D.program(v));
                 if (raw !== this.progRaw) { this.progRaw = raw; this.log.info('gearbox programme: ' + raw + ' -> ' + (D.program(v) || 'neither S nor M')); this._gearProg(); }
+                break;
+            }
+            case 'statusActualValueTorque2': {
+                const tq = D.torque(v);
+                t.set('torque', tq);
+                const r = t.get('rpm');
+                if (num(tq) && num(r) && r > 950) {
+                    const load = Math.max(0, Math.min(1, tq / 380));
+                    const spool = Math.max(0, Math.min(1, (r - 950) / 1100));
+                    t.set('boost', Math.round(load * spool * 1.95 * 100) / 100);
+                } else t.set('boost', 0);
                 break;
             }
             case 'statusFESVehicleDynamicSwitchHMI': {
@@ -930,7 +942,7 @@ class Engine extends EventEmitter {
         return {
             speed: d.speed, rpm: d.rpm, coolant: d.coolant, oil: d.oil, stage: d.stage, gear: d.gear, program: null,
             mode: live.mode, engine: 'diesel', fuelL: d.fuelL, rangeKm: d.rangeKm, outside: num(live.outside) ? live.outside : d.outside,
-            consumption: d.consumption, avgSpeed: d.avgSpeed, tripKm: d.tripKm, tripMin: d.tripMin,
+            consumption: d.consumption, avgSpeed: d.avgSpeed, tripKm: d.tripKm, tripMin: d.tripMin, boost: d.rpm > 1000 ? Math.min(1.95, Math.max(0, ((d.rpm - 900) / 3200) * 1.85)) : 0,
             clock: live.clock || d.clock, dayNight: live.dayNight,
         };
     }

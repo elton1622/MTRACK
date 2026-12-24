@@ -258,7 +258,7 @@ class ClusterOut extends EventEmitter {
         this.cr.pixels(this.refs['sheet:revL'], null, l.sheet.data);
         this.cr.pixels(this.refs['sheet:revR'], null, r.sheet.data);
         // BMW prints the fuel under the pump; M Track knows it as the engine profile (the car's, or the setting)
-        const word = scale.profile === 'diesel' ? 'DIESEL' : '';
+        const word = '';
         if (this.gaugeWord !== word) {
             this.cr.pixels(this.refs['sheet:fuel'], null, S.gaugeSheet('fuel', { word }).sheet.data);
             if (this.gaugeWord === null) {

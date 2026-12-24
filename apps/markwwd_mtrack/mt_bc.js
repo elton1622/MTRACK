@@ -61,13 +61,13 @@ class BcButton {
 
 /** The M Track BC panel's pages. */
 const PAGES = {
-    trip: { title: 'TRIP AVERAGE', sub: 'SINCE RESET', rows: ['consumption', 'avgSpeed'] },
-    range: { title: 'RANGE', sub: 'TANK', rows: ['range', 'fuelL'] },
-    dist: { title: 'SINCE START', sub: 'DISTANCE AND TIME', rows: ['tripKm', 'tripTime'] },
-    temps: { title: 'TEMPERATURES', sub: 'ENGINE AND OUTSIDE', rows: ['coolant', 'outside'] },
+    indiv: { title: 'Valori da', sub: 'Individuale', rows: ['tripKm', 'avgSpeed'] },
+    trip: { title: 'Consumo medio', sub: 'Da azzeramento', rows: ['consumption', 'avgSpeed'] },
+    range: { title: 'Autonomia', sub: 'Serbatoio', rows: ['range', 'fuelL'] },
+    dist: { title: 'Da partenza', sub: 'Distanza e tempo', rows: ['tripKm', 'tripTime'] },
+    temps: { title: 'Temperature', sub: 'Motore e esterna', rows: ['coolant', 'oil'] },
 };
-// The drive overview has four live rows instead of the two BC readouts.
-const PAGE_ORDER = ['setup', 'trip', 'range', 'dist', 'temps'];
+const PAGE_ORDER = ['indiv', 'trip', 'range', 'dist', 'temps', 'setup'];
 
 class BcPages {
     constructor() { this.list = PAGE_ORDER.slice(); this.i = 0; }
