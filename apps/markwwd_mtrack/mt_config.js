@@ -214,7 +214,7 @@ const PANELS = {
     // row in place of the mode, the car with its open doors (`icon`, the panel art's 28 x 54 car) and the message
     message: { cx: 960, half: 248, y: 629, r: 13, baseline: 683, cap: 20, room: 340, icon: [756, 681], tri: [1187, 600], triK: 1.35 },
     // The warning triangle sits above the curved right shoulder, inside the right "0".
-    doorNotice: { top: 588, cx: 960, half: 248, lip: 598, icon: [753, 652], baseline: 664, tri: [1186, 570], text: 'Door open.', cold: { cap: 23, cx: 985, room: 396 } },
+    doorNotice: { top: 588, cx: 960, half: 248, lip: 598, icon: [753, 652], baseline: 664, tri: [1186, 570], text: 'Door open.' },
     // M Track's own speed-limit sign where the M cluster has it: on the left wing's bottom edge, centred under the tyre
     // block (its cross is at x 350 at this size), its centre just above the contour (panel px; the wing's bottom edge is
     // at y 575 at this size). `ring`: the red ring's inner and outer radius as parts of r; `halo`: how far a new sign's glow
@@ -298,7 +298,7 @@ const TIMING = {
     listMaxMs: 60000,        // (a list reported for longer than this is not waited for)
     slotWatchMs: 1000,       // the same for Diagnostics > Car signals > Display: while that is open, and ...
     slotDoorMs: 120000,      // ... for this long after a door moved, and
-    slotColdMs: 60000,       // ... after it got 3 degC or colder: when BMW's own warning is there
+    slotColdMs: 60000,       // ... after it got 3 degC or colder: BMW's own warning comes and goes then
     flashMs: 125,            // shift flash half-period (app-switched: the KOMBI may not play animations)
     // the fade the KOMBI plays if the app stops: long enough for a busy head unit (a hold of 450 ms, before 0.5.5, let the
     // theme blink when the app came 0.3 s late), and gone within the time a missing speed is given

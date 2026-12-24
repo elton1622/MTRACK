@@ -807,36 +807,44 @@ module.exports = {
         assert.strictEqual(r.eng.glide.look, FEEL.calm);
         assert.strictEqual(rig().eng.glide.look, FEEL.calm, 'the default');
     },
-    'the warning at 3 degrees or colder in the bar: once, after a door and a Check Control message, never in the demo'() {
+    'the warning at 3 degrees or colder: BMW\'s own bar through its window for a while, nothing drawn; a door first, never in the demo'() {
         const ENV = require(A + 'mt_signals').SUBSCRIPTIONS.filter((s) => s[2].indexOf('ExteriorTemperature') >= 0)[0][0];
         const out = (r, c) => r.feed(ENV, 'ExteriorTemperature', { temperatureExterior: Math.round((c + 40) / 0.5) });
-        const bar = (r) => { const v = r.eng.out.view; return [v.uniforms.bg.u_msg[0], v.texts.cold.text]; };
-        const r = rig(), NONE = [0, ''], COLD = [6, 'Outside temperature +3 \u00b0C'];
+        const style = (r) => r.eng.out.view.uniforms.bg.u_msg[0], BMW = 5;
+        const r = rig();
         out(r, 4.5); r.show(50, 'D');
-        r.run(2000, 50, 'D'); assert.deepStrictEqual(bar(r), NONE);
-        out(r, 3); r.run(500, 50, 'D'); assert.deepStrictEqual(bar(r), COLD);
-        assert.strictEqual(r.eng.previewModel().view.texts.cold.text, COLD[1]);
-        r.run(10000, 50, 'D'); assert.deepStrictEqual(bar(r), COLD);
-        r.run(3000, 50, 'D'); assert.deepStrictEqual(bar(r), NONE, 'its time is over');
-        assert.deepStrictEqual(r.eng.tableLog.map((x) => x.text).filter((x) => /warn/.test(x)), ['3 \u00b0C outside: BMW\'s display warns about now', 'M Track shows the warning', 'M Track\'s warning is over'], 'noted for the Display list');
-        // BMW's own bar instead (a setting)
-        const b = rig({ coldBar: 'bmw' });
-        out(b, 1); b.show(50, 'D'); b.run(500, 50, 'D');
-        assert.deepStrictEqual(bar(b), [5, '']);
-        // a door open at the start has the bar first
-        const d = rig();
+        r.run(2000, 50, 'D'); assert.strictEqual(style(r), 0);
+        const texts = Object.keys(r.eng.out.view.texts).filter((k) => r.eng.out.view.texts[k].text).length;
+        out(r, 3); r.run(500, 50, 'D'); assert.strictEqual(style(r), BMW);
+        assert.strictEqual(r.eng.previewModel().view.uniforms.bg.u_msg[0], BMW);
+        assert.strictEqual(Object.keys(r.eng.out.view.texts).filter((k) => r.eng.out.view.texts[k].text).length, texts - 1, 'the driving mode makes room, M Track writes nothing of its own');
+        r.run(19000, 50, 'D'); assert.strictEqual(style(r), BMW, '20 s');
+        r.run(1000, 50, 'D'); assert.strictEqual(style(r), 0, 'its time is over');
+        assert.deepStrictEqual(r.eng.tableLog.map((x) => x.text).filter((x) => /warn/.test(x)), ['3 \u00b0C outside: BMW\'s cold warning now, its bar is seen through M Track', 'the window onto BMW\'s cold warning closes'], 'noted for the Display list');
+        // how long: a setting
+        const b = rig({ coldSec: 5 });
+        out(b, 5); b.show(50, 'D'); out(b, 1); b.run(4500, 50, 'D'); assert.strictEqual(style(b), BMW);
+        b.run(1000, 50, 'D'); assert.strictEqual(style(b), 0);
+        // it counts from the temperature on, also while BMW's display shows it by itself
+        const f = rig({ coldSec: 5 });
+        f.drive(50, 'D'); out(f, 1); f.run(6000, 50, 'D'); f.show(50, 'D'); f.run(200, 50, 'D');
+        assert.strictEqual(f.eng.decision.show, true); assert.strictEqual(style(f), 0);
+        // an open door has its own view; closed again, BMW's bar is still seen for the rest of the time
+        const d = rig({ doorView: 'notice' });
         out(d, -1); d.feed(DOORS, 'CentralLockingSystemAndPanelStatus', door({ DRD: 'TUERKONTAKT_OFFEN' })); d.show(0, 'P');
-        d.run(3000, 0, 'P'); assert.strictEqual(d.eng._message(d.now()).text, 'Door open'); assert.strictEqual(bar(d)[1], '');
+        d.run(3000, 0, 'P'); assert.strictEqual(d.eng._message(d.now()).text, 'Door open'); assert.strictEqual(style(d), 4);
         d.feed(DOORS, 'CentralLockingSystemAndPanelStatus', door({})); d.run(1000, 0, 'P');
-        assert.deepStrictEqual(bar(d), [6, 'Outside temperature -1 \u00b0C']);
+        assert.strictEqual(style(d), BMW);
         // the demo's temperatures are not the car's
         const e = rig();
         out(e, 2); e.show(0, 'P'); e.eng.startDemo(); e.run(5000, 0, 'P');
-        assert.deepStrictEqual(bar(e), NONE);
-        // a new Check Control message: BMW's own display has the cluster, and shows it
+        assert.strictEqual(style(e), 0);
+        // before the name of a Check Control message, which M Track would write over it; its triangle stays
         const c = rig();
-        out(c, 5); c.show(50, 'D'); c.feed(CCM, 'basicList', [{ ccmId: 7, activeState: 'AKTIV' }]); out(c, 2); c.run(C.TIMING.ccHoldMs + C.TIMING.showHoldMs + 2000, 50, 'D');
-        assert.strictEqual(c.eng.decision.show, true); assert.strictEqual(bar(c)[1], '');
+        c.show(50, 'D'); c.feed(CCM, 'basicList', [{ ccmId: 7, activeState: 'AKTIV' }]); c.run(C.TIMING.ccHoldMs + C.TIMING.showHoldMs + 1000, 50, 'D');
+        assert.strictEqual(c.eng.decision.show, true); assert.strictEqual(style(c), 1);
+        out(c, 2); c.run(300, 50, 'D');
+        assert.deepStrictEqual([style(c), c.eng.out.view.texts.msg.text, c.eng.out.view.uniforms.bg.u_msg[2]], [BMW, '', 2]);
         assert.ok(c.eng.tableLog.some((x) => /^Check Control 7: active$/.test(x.text)), JSON.stringify(c.eng.tableLog));
     },
     async 'M Track\'s own LIM ASSIST from the car\'s limiter signal: BMW\'s window only while the car does not say it'() {

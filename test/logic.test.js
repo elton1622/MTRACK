@@ -865,39 +865,34 @@ module.exports = {
         t -= 3000;
         assert.deepStrictEqual(go(80, 33), [{ limit: 80, size: 1, glow: 0 }]);
     },
-    'the warning at 3 degrees: once a drive and once each time it gets that cold, when the bar is free'() {
-        const D3 = (outside, more) => Object.assign({ outside, running: true, parked: false }, more || {});
-        const start = () => { const f = new Frost(); f.t = 1000; f.go = (car, ms, free, taken) => { let on = 0, last = null; for (let i = 0; i < ms; i += 100) { f.t += 100; last = f.at(car, f.t, free !== false, taken); if (last !== null) on += 100; } f.last = last; return on; }; return f; };
+    'the warning at 3 degrees: once a drive and once each time it gets that cold'() {
+        const D3 = (outside, more) => Object.assign({ outside, running: true, parked: false }, more || {}), SHOW = 20000;
+        const start = () => { const f = new Frost(); f.t = 1000; f.go = (car, ms) => { let on = 0; for (let i = 0; i < ms; i += 100) { f.t += 100; if (f.at(car, f.t, SHOW)) on += 100; } return on; }; return f; };
         let f = start();
         assert.strictEqual(f.go(D3(3.5), 5000), 0);
-        assert.strictEqual(f.go(D3(3), 60000), FROST.showMs, 'for its time, once');
+        assert.strictEqual(f.go(D3(3), 60000), SHOW, 'for its time, once');
         assert.strictEqual(f.go(D3(-4), 60000), 0);
         assert.strictEqual(f.go(D3(4.5), 5000) + f.go(D3(2.5), 5000), 0, 'not clearly warmer in between');
-        assert.strictEqual(f.go(D3(6), 1000) + f.go(D3(2.5), 60000), FROST.showMs, 'and again after it was');
+        assert.strictEqual(f.go(D3(6), 1000) + f.go(D3(2.5), 60000), SHOW, 'and again after it was');
         f = start();
-        assert.strictEqual(f.go(D3(2), 3000) + f.go(D3(3.5), 1000), 4000, 'half a degree more does not end it,');
+        assert.strictEqual(f.go(D3(2), 3000) + f.go(D3(3.5), 1000) + f.go(D3(null), 1000), 5000, 'half a degree more, or no value for a moment, does not end it,');
         assert.strictEqual(f.go(D3(7), 1000), 0, 'clearly warmer does');
         // a drive that starts that cold: not before the engine runs
         f = start();
         assert.strictEqual(f.go(D3(-2, { running: false, parked: true }), 30000), 0);
-        assert.strictEqual(f.go(D3(-2), 1000), 1000); assert.strictEqual(f.last, -2);
-        // the bar is not free yet: it waits, but not for ever; M Track gives way to BMW's own display: that has shown it
-        f = start();
-        assert.strictEqual(f.go(D3(1), 20000, false), 0);
-        assert.strictEqual(f.go(D3(1), 30000), FROST.showMs);
-        f = start();
-        assert.strictEqual(f.go(D3(1), FROST.waitMs + 1000, false) + f.go(D3(1), 5000), 0);
-        f = start();
-        assert.strictEqual(f.go(D3(1), 500, false, true) + f.go(D3(1), 5000), 0);
+        assert.strictEqual(f.go(D3(-2), 1000), 1000);
         // the engine stopped at a red light is no new drive; parked for a while, it is
-        f = start(); f.go(D3(0), 20000);
+        f = start(); f.go(D3(0), 30000);
         assert.strictEqual(f.go(D3(0, { running: false }), 90000) + f.go(D3(0), 5000), 0);
         assert.strictEqual(f.go(D3(0, { running: false, parked: true }), 30000) + f.go(D3(0), 5000), 0, 'parked for a moment');
         f.go(D3(0, { running: false, parked: true }), FROST.parkedMs + 1000);
-        assert.strictEqual(f.go(D3(0), 30000), FROST.showMs);
+        assert.strictEqual(f.go(D3(0), 30000), SHOW);
         // the car says no temperature: nothing, and no error
         f = start();
         [null, undefined, NaN].forEach((x) => assert.strictEqual(f.go(D3(x), 1000), 0));
+        // the clock going back does not stretch it
+        f = start(); f.go(D3(1), 1000); f.t -= 5000;
+        assert.strictEqual(f.go(D3(1), 1000), 0);
     },
     'lead only while revving fast, capped'() {
         const l = new Lead();

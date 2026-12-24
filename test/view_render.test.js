@@ -281,29 +281,17 @@ module.exports = {
         assert.strictEqual(sh.data[50 * sh.w + 175], 255, 'solid bonnet');
         assert.strictEqual(sh.data[59 * sh.w + 175], 0, 'windscreen cutout');
     },
-    'view: 3 degrees or colder: the notice with a snowflake and the temperature, or BMW\'s own bar; the sign\'s window stays as it is'() {
+    'view: 3 degrees or colder: the window onto BMW\'s own bar, as with an open door, and nothing drawn in its place; the sign\'s window stays as it is'() {
         const at = (m, more) => build(T0, { speed2: 'mph' }, Object.assign({ message: Object.assign({ text: '', doors: 0, triangle: 0, view: 'bar' }, m) }, more || {}));
-        const own = at({ cold: 2.5 }), bmw = at({ cold: 2.5, view: 'bmwbar' });
-        assert.deepStrictEqual([own.uniforms.bg.u_msg, bmw.uniforms.bg.u_msg], [[6, 0, 0, 0], [5, 0, 0, 0]]);
-        assert.deepStrictEqual([own.texts.cold.text, bmw.texts.cold.text], ['Outside temperature +2.5 \u00b0C', '']);
-        assert.strictEqual(at({ cold: -10.5 }).texts.cold.text, 'Outside temperature -10.5 \u00b0C');
-        assert.strictEqual(at({ cold: 0 }).texts.cold.text, 'Outside temperature 0 \u00b0C');
-        [own, bmw].forEach((v) => {
-            assert.deepStrictEqual([v.show.centre, v.texts.mode.text, v.texts.msg.text, v.texts.speed2.text, v.texts.unit.text], [true, '', '', '', 'km/h'], 'gear and speed stay, the bar has the bottom row');
-            assert.strictEqual(v.uniforms.bg.u_fade[0], 1, 'BMW\'s own speed-limit sign is still seen');
-        });
-        assert.strictEqual(at({ cold: 1, triangle: 2 }).uniforms.bg.u_msg[2], 2, 'an active Check Control message keeps its triangle');
-        // a door has the bar before it, and without the warning nothing changes
-        const d = at({ cold: 1, doors: 1, text: 'Door open', triangle: 1, view: 'bmwbar' });
-        assert.deepStrictEqual([d.uniforms.bg.u_msg[0], d.texts.cold.text], [5, '']);
-        assert.deepStrictEqual([at({}).uniforms.bg.u_msg[0], at({}).texts.cold.text], [0, '']);
-        // it fits between the snowflake and the bar's end, in every length
-        const n = C.PANELS.doorNotice, place = V.TEXT.cold.place;
-        assert.deepStrictEqual([V.TEXT.cold.zoom, V.TEXT.cold.psize, place.x + place.w / 2], [null, V.TEXT.cold.rect.size, n.cold.cx], 'a panel place, as the bar is');
-        [-29.5, -10.5, 2.5, 3].forEach((c) => {
-            const t = at({ cold: c }).texts.cold, w = F.width(F.lbl, t.text, n.cold.cap, 0.4) * t.scale;
-            assert.ok(n.cold.cx - w / 2 > n.icon[0] + 22 && n.cold.cx + w / 2 < n.cx + n.half - 10, t.text + ': ' + w);
-        });
+        const cold = at({ cold: true, view: 'bmwbar' }), door = at({ doors: 1, text: 'Door open', view: 'bmwbar' }), none = at({});
+        assert.deepStrictEqual(cold.uniforms.bg.u_msg, [5, 0, 0, 0]);
+        assert.deepStrictEqual(Object.keys(cold.uniforms.bg).filter((k) => String(cold.uniforms.bg[k]) !== String(door.uniforms.bg[k])), ['u_fade'], 'the window of an open door');
+        assert.deepStrictEqual([cold.show.centre, cold.texts.mode.text, cold.texts.msg.text, cold.texts.speed2.text, cold.texts.unit.text], [true, '', '', '', 'km/h'], 'gear and speed stay, the bar has the bottom row');
+        const own = Object.keys(cold.texts).filter((k) => cold.texts[k].text && !none.texts[k].text);
+        assert.deepStrictEqual(own, [], 'no text of M Track\'s for it');
+        assert.deepStrictEqual([cold.uniforms.bg.u_fade[0], door.uniforms.bg.u_fade[0], none.uniforms.bg.u_fade[0]], [1, 0, 1], 'BMW\'s own speed-limit sign is still seen');
+        assert.strictEqual(at({ cold: true, view: 'bmwbar', triangle: 2 }).uniforms.bg.u_msg[2], 2, 'an active Check Control message keeps its triangle');
+        assert.strictEqual(none.uniforms.bg.u_msg[0], 0);
     },
     'view: M Track\'s sign in motion: its size and glow go to the wing, the figure\'s size to its text; without them it stands'() {
         const at = (sign) => { const v = build(T0, {}, { sign }); return [v.uniforms.bg.u_msg[3], v.uniforms.bg.u_sign, v.texts.limit.text, v.texts.limit.grow, v.uniforms.bg.u_fade[0]]; };

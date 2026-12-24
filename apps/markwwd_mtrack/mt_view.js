@@ -125,7 +125,6 @@ const TEXTS = [
     T('demo', 'lbl', 14, 243, 960, 'center', 300, 5, 8),
     T('unit', 'lbl', CE.unit.cap, CE.unit.baseline, CE.unit.x, 'left', 90, 0.5, 6),
     T('msg', 'lbl', P.message.cap, P.message.baseline, P.message.cx, 'center', P.message.room + 20, 0.4, 40),
-    T('cold', 'lbl', P.doorNotice.cold.cap, P.doorNotice.baseline, P.doorNotice.cold.cx, 'center', P.doorNotice.cold.room + 20, 0.4, 40),
     T('limit', 'lbl', P.limit.cap, P.limit.cy + P.limit.cap / 2, P.limit.cx, 'center', 2 * P.limit.r, 0, 3),
     T('limSet', 'lbl', P.lim.set.cap, P.lim.set.baseline, P.lim.cx, 'center', P.lim.w, 0.5, 3),
     T('doorSpeed', 'num', P.doorSpeed.cap, P.doorSpeed.baseline, P.doorSpeed.x, 'left', 150, 0, 4),
@@ -140,7 +139,7 @@ const TEXTS = [
 // with the layout (C.ZOOM), the bottom row keeps BMW's strip
 const GROUP = {};
 STRIP_TEXTS.forEach((t) => { GROUP[t.name] = null; });
-GROUP.msg = null; GROUP.cold = null;               // the message bar is a panel place, in the bottom row
+GROUP.msg = null;            // the message bar is a panel place, in the bottom row
 GROUP.limit = null; GROUP.limSet = null;           // and so are M Track's own speed-limit sign and the limiter's set speed
 GROUP.doorSpeed = null; GROUP.doorUnit = null;     // the small speed above BMW's door picture
 TYRE_TEXTS.concat(ENGINE_TEXTS).forEach((t) => { GROUP[t.name] = 'left'; });
@@ -240,10 +239,10 @@ function build(input) {
     // an open door (setting doorView): 2 BMW's own picture and bar through its windows (CAR.doorWindow), 3 the picture with
     // M Track's notice in place of BMW's bar: M Track's gear, speed and mode make room, the speed stands small above.
     // 4: BMW's picture has had its time; no window, M Track's gear and speed, the notice until everything is closed.
-    // 5: the same after 2: BMW's own bar stays, through a window along its lip (CAR.doorWindow.bar)
-    // and the warning that it is 3 °C or colder: 6 the notice with a snowflake and the temperature, or 5
-    const im = input.message || {}, cold = !im.doors && num(im.cold);
-    const doorStyle = cold ? (im.view === 'bmwbar' ? 5 : 6) : im.doors ? { window: 2, notice: 3, after: 4, bmwbar: 5 }[im.view] || 0 : 0, doorView = doorStyle === 2 || doorStyle === 3, notice = doorStyle === 3 || doorStyle === 4;
+    // 5: the same after 2: BMW's own bar stays, through a window along its lip (CAR.doorWindow.bar); it is also where
+    // BMW's display warns that it is 3 °C or colder (cold)
+    const im = input.message || {}, cold = !im.doors && im.cold === true;
+    const doorStyle = im.doors || cold ? { window: 2, notice: 3, after: 4, bmwbar: 5 }[im.view] || 0 : 0, doorView = doorStyle === 2 || doorStyle === 3, notice = doorStyle === 3 || doorStyle === 4;
 
     // background: black, BMW's gear letter open, the side blocks' hairlines and the tyre symbol
     const bw = C.CAR.badgeWindow;
@@ -373,8 +372,6 @@ function build(input) {
     const style = doorStyle || (msgText ? 1 : 0);
     U.bg.u_msg = [style, notice || msgText ? (im.doors || 0) : 0, tri, signOn ? 1 : 0];
     U.bg.u_sign = signOn ? [signSize, sign.glow || 0] : [0, 0];
-    const coldText = doorStyle === 6 ? 'Outside temperature ' + Fm.outside(im.cold) + ' \u00b0C' : '', coldW = F.width(F.lbl, coldText, P.doorNotice.cold.cap, 0.4);
-    TX.cold = { text: coldText, color: value, scale: coldW > P.doorNotice.cold.room ? Math.floor(P.doorNotice.cold.room / coldW * 100) / 100 : 1 };
     show.centre = !doorView;
     const DS = P.doorSpeed, dsText = doorView ? Fm.speed(t.speed, get('speedCal')) : '';
     const dsW = F.width(F.num, dsText, DS.cap, 0), duW = F.width(F.lbl, 'km/h', DS.unitCap, 0.5);

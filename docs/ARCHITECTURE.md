@@ -40,7 +40,7 @@
 | `mt_fonts.js`, `mt_font_*.js` | the two distance-field faces (baked by `tools/bake_font.py`) |
 | `mt_engine.js` | ties it together; demo, restore, test pattern, watchdog test, status |
 | `mt_page.js`, `mt_preview.js` | the centre-screen app and its live miniature; what opens over a page is a sheet of the kit (`ctx.sheet`), which has the knob while it is open |
-| `mt_frost.js` | when the warning at 3 °C or colder shows in the bar under the speed |
+| `mt_frost.js` | when BMW's display warns of 3 °C or colder, so that its bar is seen through M Track |
 | `mt_smooth.js` | the rev pointers' glide between the car's rpm messages, the speed-limit sign and the cruise control's picture in motion, and the shift lights' optional look-ahead |
 | `mt_format.js`, `mt_readouts.js` | how each readout is written (speed, clock, units) and the BC / side-block readouts |
 | `mt_sim.js` | the deterministic diesel model (demo and emulator) |
@@ -67,9 +67,9 @@ in brackets).
 | shift | effect | 748 × 54 | 2 × 10 slanted shift lights, dark until lit, one halo around the lit ones of each side |
 | lim | effect + R8 sheet | 72 × 64 | LIM ASSIST, left of the tyre pressures: the symbol in one colour (white in standby, green when active), its second line only with Speed Limit Assist; hidden while the car does not say its state. The sheet's lower half is the cruise control's symbol, shown in the same place |
 | acc | effect + RGBA picture | 272 × 272 | the active cruise control in the tyre block's place while it is on: the car ahead from its picture (`mt_art_car.js`), the distance surface, its bars and their glow from the shader, moved by `mt_smooth.js` `Pace`; hidden otherwise |
-| 50 text layers | text (SDF fonts) | mode, DEMO, km/h, mph, OFF, the limiter's set speed, tyre block, engine block, odometer, BC block, drive overview, bottom row | cluster-render lays the strings out; the unused block's layers hold empty strings |
+| 49 text layers | text (SDF fonts) | mode, DEMO, km/h, mph, OFF, the limiter's set speed, tyre block, engine block, odometer, BC block, drive overview, bottom row | cluster-render lays the strings out; the unused block's layers hold empty strings |
 
-61 layers (of 64 per client; 62 with the parked test pattern), 9 assets (2 font atlases, the 192 × 320 panel art, the car ahead,
+60 layers (of 64 per client; 61 with the parked test pattern), 9 assets (2 font atlases, the 192 × 320 panel art, the car ahead,
 5 sheets: about 1.6 MB of cluster-render's 16 MB pixel memory), 9 distinct shaders (under the 16-shader burst). The speed and gear are drawn by M Track's shader, not text
 layers, so the watchdog value can fade them. An rpm change costs two uniform messages per bracket (its scale
 position and its pointer's place, about 100 bytes each).

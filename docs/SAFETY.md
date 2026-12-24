@@ -45,8 +45,8 @@ it should, and never shows numbers it does not have.
   show M Track's bar "Door open." instead of BMW's until everything is closed, or BMW's whole display.
 - **The message bar is M Track's own notice, never a replacement.** BMW's Check Control pop-up always comes first: M
   Track gives way to it. The bar (an open door; afterwards the message's name; a triangle while a message is active)
-  only says what the car's own signals say, and shows nothing when they are missing. The warning at 3 °C or colder, which
-  BMW's display gives in the place of this bar, is shown there from the car's outside temperature (0.5.9); it can be BMW's own bar instead, but not switched off. The door switches are read only
+  only says what the car's own signals say, and shows nothing when they are missing. For BMW's own warning at 3 °C or
+  colder, which has the same place, M Track opens a window (0.6.0): it can be made shorter or longer, but not switched off. The door switches are read only
   where the build on the head unit could add them (Diagnostics says so); without them an open door is not shown by M
   Track, as before 0.3.3. BMW's telltales stay above everything.
 - **Nothing is written to the car.** Every signal is a read-only subscription or getter. There is no coding, no

@@ -1,5 +1,12 @@
 # Changelog
 
+## M Track 0.6.0 (2026-12-24)
+
+- **The low outside temperature warning is BMW's own bar**, seen through M Track like BMW's "Door open.". The bar 0.5.9 drew itself is gone. When it gets
+  3 °C or colder, or a drive starts that cold, M Track opens the window under the speed for 20 s; the gear, the speed and everything else stay.
+- *Diagnostics → BMW's cold warning stays* sets the time (5 to 30 s). It takes the place of *Warning at 3 °C or colder*.
+- The name of a Check Control message, which M Track writes in the same place, waits until BMW's warning has had its time.
+
 ## M Track 0.5.9 (2026-12-24)
 
 - **Calmer rev pointers.** At a steady speed the engine's revs wander a little all the time, and the pointers followed every bit of it. Now they settle

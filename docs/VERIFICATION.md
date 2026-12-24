@@ -12,7 +12,7 @@ the parked test below.
 |---|---|---|
 | Package build (kit `build.py`, RHMI screens, manifest, signals) | built and parsed; flags match those other installed apps use | the Store's build on the head unit with its own oap-sdk; installation; the tile |
 | Node 8 compatibility | every app file compiled and the whole app run on Node 8.16.2; 212 automated tests on 8.16.2 and 22 | — |
-| cluster-render messages (assets, fonts, effect and text layers, uniforms, values, links, animations) | exact message stream checked against the protocol, layer and asset limits, field ranges, refs and frames as the real service checks them, pixel memory (about 1.4 MB of assets of 16 MB; 61 layers of 64, 62 with the test pattern) | the real service accepting every message (0.9.0+) |
+| cluster-render messages (assets, fonts, effect and text layers, uniforms, values, links, animations) | exact message stream checked against the protocol, layer and asset limits, field ranges, refs and frames as the real service checks them, pixel memory (about 1.4 MB of assets of 16 MB; 60 layers of 64, 61 with the test pattern) | the real service accepting every message (0.9.0+) |
 | Shaders (GLSL ES 1.00) | compiled and drawn in WebGL 1; budgets inside the KOMBI marks (≤ 2 texture reads, ≤ 22 uniform vectors, small fixed loops, under 4,000 tokens) | the KOMBI's GPU compiling them, frame rate, no restarts (cluster-render's loss guard would quarantine) |
 | Text layers (distance-field fonts) | laid out as the service does, drawn in WebGL | the service's own SDF text shader on the KOMBI |
 | Geometry: 1920 × 720, hood line, BMW gear window, seat-belt light | every layer checked against the X3 measurements; test pattern | **the G21's real visible area** (photograph the test pattern) and where BMW's gear letter really sits |
@@ -75,12 +75,11 @@ the cluster with a phone. Write down what Diagnostics says at each step.
 Only after all of this works parked, try a short drive in SPORT on an empty road, with a passenger watching
 the cluster. Never change settings while driving.
 
-## After installing 0.5.9
+## After installing 0.6.0
 
-- **The warning at 3 °C (0.5.9):** with 3 °C or less outside, start a drive with M Track on: its bar with the snowflake and the temperature should show under the speed for 12 s. To make it look like
-  BMW's own, a photo of BMW's bar is needed: the same start in COMFORT with BMW's display (parked, or taken by a passenger). Afterwards, parked, photograph *Diagnostics → Car signals → Display*: it says when the
-  warning was due and what BMW's display showed after it. *Diagnostics → Warning at 3 °C or colder → BMW's own bar* shows BMW's bar through a window: if a
-  piece of BMW's mileage stands there instead, its bar was already gone.
+- **BMW's cold warning (0.6.0):** with 3 °C or less outside, start a drive with M Track on: BMW's own bar should show under the speed. Is it whole, with its upper line? How long does it stay, and does
+  BMW's mileage stand in its place before M Track's row is back? *Diagnostics → BMW's cold warning stays* sets the time. If the bar is cut or missing, photograph it (a passenger, or parked), and parked
+  *Diagnostics → Car signals → Display*: it says when M Track opened the window and what BMW's display showed then.
 - **The rev pointers (0.5.9):** calm at a steady speed, and quick enough in a pull and at a gear change? *Appearance → Rev pointers → Quick* is the other choice.
 - **The sign's motion (0.5.9):** when a new limit is read, the figure should grow together with its disc. If it stands still while the disc grows, or is
   missing, this KOMBI does not scale text layers: report it. *Play demo* changes the sign every 6 s.

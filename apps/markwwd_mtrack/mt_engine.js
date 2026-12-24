@@ -110,7 +110,7 @@ class Engine extends EventEmitter {
         this.table = null;         // the cluster's slots as last reported, and what changed in them ({ at (clock), text })
         this.tableLog = [];
         this.doorNames = ''; this.doorMoveAt = null;
-        this.coldAt = null;        // when it was last due that BMW's display warns of 3 °C or colder
+        this.coldAt = null;        // when BMW's display last began to warn of 3 °C or colder
         this.hid = null;           // while hidden after having shown: { at, reason }
         this.still = { n: 0, max: 0, last: null };     // the app late with a frame while M Track shows: how often, the longest (ms)
         this.loopAt = null;
@@ -130,8 +130,8 @@ class Engine extends EventEmitter {
         this.warnAt = null;       // when BMW last warned about the car ahead
         this.pace = new Pace();   // the cruise control's picture in motion
         this.pop = new SignPop(); // M Track's speed-limit sign in motion
-        this.frost = new Frost(); // the warning at 3 °C or colder, and the temperature it shows now (null: none)
-        this.frostNow = null;
+        this.frost = new Frost(); // BMW's warning at 3 °C or colder, and whether its bar may be there now
+        this.frostNow = false;
         this.decision = { show: false, reason: 'starting', close: false };
         this.ticks = 0;
         this.rate = { msgs: new Rate(), frames: new Rate(), sent: new Rate(), read: new Rate() };
@@ -518,8 +518,9 @@ class Engine extends EventEmitter {
     /**
      * What the message bar says: an open door (while it is open), else a Check Control message's own name for
      * TIMING.msgShowMs after M Track came back from giving way to it. The triangle: 2 (amber) or 3 (red, while a red
-     * one is among them) while any Check Control message is active, else 1 (white) with a door open. cold: the outside
-     * temperature while the warning at 3 °C or colder has the bar (_frost), which is after both.
+     * one is among them) while any Check Control message is active, else 1 (white) with a door open. cold: BMW's
+     * own warning that it is 3 °C or colder has the bar (_frost), through the window BMW's "Door open." has; a door is
+     * before it, a message's name after it.
      */
     _message(now) {
         const mask = D.doorMask(this.doorState);
@@ -536,19 +537,19 @@ class Engine extends EventEmitter {
         let text = '';
         if (mask) text = 'Door open';
         else if (active && num(this.ccNewAt) && now - this.ccNewAt >= 0 && now - this.ccNewAt < T.ccHoldMs + T.msgShowMs) text = cc.m ? cc.m.name : 'Check Control message';
-        const m = { text, doors: mask, triangle: active ? (cc.red ? 3 : 2) : (mask ? 1 : 0), view };
-        if (!text && this.frostNow !== null && !this.demo) { m.cold = this.frostNow; if (this.get('coldBar') === 'bmw') m.view = 'bmwbar'; }
-        return m;
+        const triangle = active ? (cc.red ? 3 : 2) : (mask ? 1 : 0);
+        if (!mask && this.frostNow && !this.demo) return { text: '', doors: 0, triangle, view: 'bmwbar', cold: true };
+        return { text, doors: mask, triangle, view };
     }
-    /** The warning that it is 3 °C or colder: BMW's own is in the bar M Track covers (mt_frost.js). */
+    /** BMW's warning that it is 3 °C or colder: its bar is seen through M Track for coldSec (mt_frost.js). */
     _frost(now) {
         const t = this.tele, rpm = t.get('rpm'), speed = t.get('speed'), stage = t.get('stage'), was = this.frostNow;
         const running = (num(rpm) && rpm > 0) || (num(speed) && speed > T.parkedKmh);
-        const taken = num(this.ccNewAt) && now - this.ccNewAt >= 0 && now - this.ccNewAt < T.ccHoldMs;
-        const free = this.decision.show && !this.demo && !this.test && !this._message(now).text, due = this.frost.due;
-        this.frostNow = this.frost.at({ outside: t.get('outside'), running, parked: !running && (stage === 'P' || !stage) }, now, free, taken);
-        if (this.frost.due !== null && this.frost.due !== due) { this.coldAt = now; this._noteSlots(t.get('outside') + ' \u00b0C outside: BMW\'s display warns about now'); }
-        if ((was === null) !== (this.frostNow === null)) this._noteSlots(was === null ? 'M Track shows the warning' : 'M Track\'s warning is over');
+        const showMs = Math.max(1, Math.min(60, Number(this.get('coldSec')) || 20)) * 1000;
+        this.frostNow = this.frost.at({ outside: t.get('outside'), running, parked: !running && (stage === 'P' || !stage) }, now, showMs);
+        if (this.frostNow === was) return;
+        if (this.frostNow) this.coldAt = now;
+        this._noteSlots(this.frostNow ? t.get('outside') + ' \u00b0C outside: BMW\'s cold warning now, its bar is seen through M Track' : 'the window onto BMW\'s cold warning closes');
     }
     /**
      * The speed limit M Track draws itself: { limit: km/h, off: in the dark part of the flash of BMW's speed warning }, or

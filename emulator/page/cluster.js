@@ -364,10 +364,8 @@
             ctx.fillStyle = '#04060b'; ctx.fillRect(694, 624, 534, 96);
             ctx.fillStyle = bar; ctx.beginPath(); lip(); ctx.lineTo(1221, 696); ctx.lineTo(701, 696); ctx.closePath(); ctx.fill();
             ctx.strokeStyle = '#f4f1ea'; ctx.lineWidth = 6; ctx.beginPath(); lip(); ctx.stroke();
-            if (bmwCold) {       // the warning at 3 °C or colder: its place is the door message's, its look a guess
-                ctx.strokeStyle = '#ffb819'; ctx.lineWidth = 3;
-                for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; ctx.beginPath(); ctx.moveTo(744, 660); ctx.lineTo(744 + Math.sin(a) * 17, 660 - Math.cos(a) * 17); ctx.stroke(); }
-                ctx.fillStyle = '#f7f5f0'; ctx.font = '700 31px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('+' + car.outside + ' \u00b0C (stand-in)', 969, 671);
+            if (bmwCold) {       // the warning at 3 °C or colder: in the door message's place; what BMW writes there is not known
+                ctx.fillStyle = '#f7f5f0'; ctx.font = '600 27px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('(stand-in for BMW\'s own bar)', 960, 670);
             } else {
             // the small car from above, its open doors swung out
             ctx.fillStyle = '#f2f3f5'; ctx.beginPath(); ctx.moveTo(735, 637); ctx.quadraticCurveTo(744, 632, 753, 637); ctx.lineTo(756, 646); ctx.lineTo(756, 680); ctx.quadraticCurveTo(744, 690, 732, 680); ctx.lineTo(732, 646); ctx.closePath(); ctx.fill();

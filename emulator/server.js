@@ -330,7 +330,7 @@ function control(m) {
     else if (a === 'cc') ccMessage();
     else if (a === 'night') Car.dayNight = m.value ? 'NACHT' : 'TAG';
     else if (a === 'cold') Car.cold = !!m.value;
-    else if (a === 'outside') { const c = Number(m.value); if (c <= 3 && Car.outside > 3) Car.coldUntil = Date.now() + 15000; Car.outside = c; }
+    else if (a === 'outside') { const c = Number(m.value); if (c <= 3 && Car.outside > 3) Car.coldUntil = Date.now() + 20000; Car.outside = c; }
     else if (a === 'tyreLow') Car.tyreLow = !!m.value;
     else if (a === 'program') programme(m.value);
     else if (a === 'lane') Car.lane = !!m.value;        // BMW's lane symbol, at the top left under the panel

@@ -147,13 +147,12 @@ ${centre ? '' : `    vec2 zc = vec2(${f((left ? ZL : ZR).cx)}, ${f((left ? ZL : 
         col = mix(col, vec3(0.86, 0.06, 0.08), edge(abs(sr - ${f(LS.r * (LS.ring[0] + LS.ring[1]) / 2)} * u_sign.x) - ${f(LS.r * (LS.ring[1] - LS.ring[0]) / 2)} * u_sign.x) * step(0.05, u_sign.x));
     }
 ` : ''}${centre ? `    // The message bar, as the M cluster's (u_msg: x 1 shown, 2 BMW's own door picture through its windows instead, 3 the same
-    // with M Track's notice, 4 the notice alone, no window, 5 BMW's own bar alone, through a window along its lip, 6 the
-    // notice with a snowflake: 3 degC or colder, its text a layer of its own;
+    // with M Track's notice, 4 the notice alone, no window, 5 BMW's own bar alone, through a window along its lip;
     // y the open doors as bits 1 FL 2 FR 4 RL 8 RR, z the warning triangle 1 white 2 amber 3 red, w M Track's own
     // speed-limit sign): a line between the brackets' "0"s whose ends turn down and fade, the triangle above its right
     // end, the car with its open doors under it in the bottom row.
     // Style 3 retains the KOMBI car, but draws the notice here. The other styles keep their existing bar.
-    bool notice = u_msg.x > 2.5, bmwBar = abs(u_msg.x - 5.0) < 0.5, frost = u_msg.x > 5.5;
+    bool notice = u_msg.x > 2.5, bmwBar = u_msg.x > 4.5;
     vec2 mq = vec2(abs(pp.x - ${f(MS.cx)}), pp.y - ${f(MS.y)});
     float noticeMark = 0.0, noticeTri = bmwBar ? ${f(DW.bar.triY)} : ${f(DN.tri[1])};
     if (u_msg.x > 0.5 || u_msg.z > 0.5) {
@@ -170,7 +169,7 @@ ${centre ? '' : `    vec2 zc = vec2(${f((left ? ZL : ZR).cx)}, ${f((left ? ZL : 
             col = mix(col, vec3(1.0, 0.99, 0.96) - vec3(0.08 * depth), rim);
             // The caption is baked into the panel sheet with a heavier weight than the readouts.
             vec2 label = pp - vec2(${f(DN.cx)}, ${f(DN.baseline)});
-            if (!frost && abs(label.x) < 84.0 && label.y > -35.0 && label.y < 14.0) {
+            if (abs(label.x) < 84.0 && label.y > -35.0 && label.y < 14.0) {
                 uv = vec2(96.0, 301.0) + label * vec2(1.12, 1.0);
                 paint = vec3(1.0);
             }
@@ -194,15 +193,6 @@ ${centre ? '' : `    vec2 zc = vec2(${f((left ? ZL : ZR).cx)}, ${f((left ? ZL : 
                     vec2 pa = c - vec2(sx * 12.5, mix(2.0, -11.5, front)), dv = vec2(sx * 10.0, 8.5);
                     float seg = length(pa - dv * clamp(dot(pa, dv) / dot(dv, dv), 0.0, 1.0));
                     col = mix(col, vec3(0.95), edge(seg - (notice ? 2.5 : 1.25)) * mod(floor(u_msg.y / bit), 2.0));
-                }
-                if (frost && abs(c.x) < 24.0 && abs(c.y) < 24.0) {
-                    // the snowflake: one arm with its two twigs, folded six ways
-                    vec2 q = abs(c);
-                    q -= 2.0 * max(dot(q, vec2(0.866, -0.5)), 0.0) * vec2(0.866, -0.5);
-                    q.x = abs(q.x);
-                    vec2 twig = q - vec2(0.0, 11.0);
-                    twig -= vec2(5.2, 4.2) * clamp(dot(twig, vec2(5.2, 4.2)) / 44.7, 0.0, 1.0);
-                    col = mix(col, vec3(1.0, 0.72, 0.10), max(box(q - vec2(0.0, 9.5), vec2(1.2, 9.5)), edge(length(twig) - 1.15)));
                 }
             }
             if (u_msg.z > 0.5) {
