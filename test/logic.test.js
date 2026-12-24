@@ -5,7 +5,8 @@ const D = require(A + 'mt_decode');
 const R = require(A + 'mt_rpm');
 const M = require(A + 'mt_modes');
 const F = require(A + 'mt_format');
-const { Glide, GLIDE, Lead } = require(A + 'mt_smooth');
+const { Glide, GLIDE, FEEL, Lead, SignPop, POP } = require(A + 'mt_smooth');
+const { Frost, FROST } = require(A + 'mt_frost');
 const { DieselSim } = require(A + 'mt_sim');
 const C = require(A + 'mt_config');
 
@@ -746,7 +747,7 @@ module.exports = {
         // the engine pulls at 1,800 rpm/s, the car sends the rpm every 100 ms, drawn 60 times a second
         const g = new Glide(), rpm = (t) => 1000 + 1.8 * Math.min(t, 1500), out = [];
         let sent = -1;
-        for (let k = 0; k * 1000 / 60 < 3000; k++) {
+        for (let k = 0; k * 1000 / 60 < 4500; k++) {
             const t = k * 1000 / 60;
             if (Math.floor(t / 100) > sent && t < 1600) { sent = Math.floor(t / 100); g.feed(Math.round(rpm(sent * 100)), t); }
             out.push([t, g.at(t, 1 / 60)]);
@@ -784,13 +785,119 @@ module.exports = {
             if (k % 9 === 0 && k <= 27) { v = 800 + 1500 * k / 9; hard.feed(v, t); }
             top = Math.max(top, hard.at(t, 1 / 60) - v);
         }
-        assert.ok(top > 50 && top <= GLIDE.cap, 'past the last value by ' + top.toFixed(0));
+        assert.ok(top <= GLIDE.cap, 'past the last value by ' + top.toFixed(0));
         // the engine stops: down to 0 and never below
         g.feed(700, 1000); g.feed(0, 1100);
-        for (let t = 1100; t < 3000; t += 17) assert.ok(g.at(t, 0.017) >= 0);
-        assert.strictEqual(g.at(3017, 0.017), 0);
+        for (let t = 1100; t < 4500; t += 17) assert.ok(g.at(t, 0.017) >= 0);
+        assert.strictEqual(g.at(4517, 0.017), 0);
         g.reset(0);
         assert.strictEqual(g.at(4000, 0.016), 0);
+    },
+    'the rev glide, calm: the wandering of a steady cruise hardly moves it, a gear change is followed at once and hardly swung past'() {
+        // 1,500 rpm with the wandering of a real engine: some 30 rpm up and down, twice a second and slower, 12 values a second
+        const engine = (t) => 1500 + 26 * Math.sin(t / 80) + 18 * Math.sin(t / 230 + 1), dt = 1000 / 30;
+        const run = (feel) => {
+            const g = new Glide(feel);
+            let path = 0, turns = 0, last = null, way = 0, next = 0;
+            for (let t = 0; t < 12000; t += dt) {
+                if (t >= next) { g.feed(engine(t), t); next += 83; }
+                const x = g.at(t, dt / 1000);
+                if (t > 2000) { const d = x - last; path += Math.abs(d); if (Math.abs(d) > 0.2) { if (way && Math.sign(d) !== way) turns++; way = Math.sign(d); } }
+                last = x;
+            }
+            return { path: path / 10, turns: turns / 10 };
+        };
+        let car = 0;
+        for (let t = 2000; t < 12000; t += 83) car += Math.abs(engine(t + 83) - engine(t)) / 10;
+        const calm = run('calm'), quick = run('quick');
+        assert.ok(calm.path < 0.25 * car, 'calm goes ' + calm.path.toFixed(0) + ' rpm a second, the engine ' + car.toFixed(0));
+        assert.ok(calm.path < 0.6 * quick.path, 'and quick ' + quick.path.toFixed(0));
+        // an upshift, 3,000 to 1,900 rpm in 0.15 s: nearly there 0.35 s after its start, and under it by no more than the last trend's run-on
+        Object.keys(FEEL).forEach((feel) => {
+            const g = new Glide(feel), rpm = (t) => (t < 1000 ? 3000 : Math.max(1900, 3000 - (t - 1000) / 150 * 1100));
+            let next = 0, low = 1e9, at = null;
+            for (let t = 0; t < 3000; t += dt) {
+                if (t >= next) { g.feed(rpm(t), t); next += 60; }
+                const x = g.at(t, dt / 1000);
+                low = Math.min(low, x);
+                if (at === null && x < 2150) at = t - 1000;
+            }
+            assert.ok(at !== null && at <= 360, feel + ': most of the way after ' + at + ' ms');
+            assert.ok(low >= 1900 - (feel === 'calm' ? 75 : GLIDE.cap), feel + ': down to ' + low.toFixed(0));
+        });
+        // an unknown word (an old setting): calm
+        assert.strictEqual(new Glide('x').look, FEEL.calm);
+        // changed on the way: no jump
+        const g = new Glide('calm');
+        g.feed(2000, 0); g.at(0, 0); g.feed(2600, 100); g.at(133, 0.033);
+        const x = g.x; g.feel('quick');
+        assert.strictEqual(g.x, x);
+        assert.strictEqual(g.look, FEEL.quick);
+    },
+    'the speed-limit sign in motion: the old one goes, the new one opens a little past its size and settles, its glow fades'() {
+        const p = new SignPop(), dt = 33;
+        let t = 0;
+        const go = (limit, ms) => { const out = []; for (const end = t + ms; t < end;) { t += dt; out.push(p.at(limit, t)); } return out; };
+        assert.deepStrictEqual(p.at(50, t), { limit: 50, size: 1, glow: 0 }, 'there already when M Track shows: as it is');
+        assert.ok(go(50, 1000).every((s) => s.limit === 50 && s.size === 1 && s.glow === 0));
+        const s = go(90, 2000), k = s.findIndex((x) => x.limit === 90);
+        assert.ok(k * dt <= POP.outMs + dt, 'the old one is gone after ' + k * dt + ' ms');
+        for (let i = 1; i < k; i++) assert.ok(s[i].size < s[i - 1].size && s[i].limit === 50 && s[i].glow === 0);
+        assert.strictEqual(s[k].size, 0); assert.strictEqual(s[k].glow, 1);
+        const top = Math.max.apply(null, s.map((x) => x.size));
+        assert.ok(top > 1.04 && top <= 1.1, 'a little past its size: ' + top);
+        for (let i = k + 1; i < s.length; i++) assert.ok(s[i].glow <= s[i - 1].glow && s[i].limit === 90);
+        assert.deepStrictEqual(s[s.length - 1], { limit: 90, size: 1, glow: 0 });
+        assert.strictEqual(s[k + Math.ceil(POP.inMs / dt)].size, 1, 'at its size when the opening is over');
+        // back to the limit it was just leaving: from the size it has, no jump and no glow
+        const half = go(50, 66), back = go(90, 400);
+        assert.ok(half[1].size > 0 && half[1].size < 0.7);
+        assert.ok(back[0].size > half[1].size && back[0].size < 1 && back.every((x) => x.limit === 90 && x.glow === 0) && back[back.length - 1].size === 1);
+        // no limit any more: it goes the same way; BMW's own sign in its place: gone at once
+        const off = go(0, 400);
+        assert.ok(off[1].limit === 90 && off[1].size < 1 && off[off.length - 1].limit === 0 && off[off.length - 1].size === 0);
+        assert.strictEqual(go(70, 66)[0].limit, 70, 'the first one after none: it opens');
+        go(70, 1500);
+        assert.deepStrictEqual(go(null, 33), [{ limit: 0, size: 0, glow: 0 }]);
+        // hidden or held up meanwhile, or a clock set back: the sign as it is
+        go(70, 1500); t += 5000;
+        assert.deepStrictEqual(go(120, 33), [{ limit: 120, size: 1, glow: 0 }]);
+        t -= 3000;
+        assert.deepStrictEqual(go(80, 33), [{ limit: 80, size: 1, glow: 0 }]);
+    },
+    'the warning at 3 degrees: once a drive and once each time it gets that cold, when the bar is free'() {
+        const D3 = (outside, more) => Object.assign({ outside, running: true, parked: false }, more || {});
+        const start = () => { const f = new Frost(); f.t = 1000; f.go = (car, ms, free, taken) => { let on = 0, last = null; for (let i = 0; i < ms; i += 100) { f.t += 100; last = f.at(car, f.t, free !== false, taken); if (last !== null) on += 100; } f.last = last; return on; }; return f; };
+        let f = start();
+        assert.strictEqual(f.go(D3(3.5), 5000), 0);
+        assert.strictEqual(f.go(D3(3), 60000), FROST.showMs, 'for its time, once');
+        assert.strictEqual(f.go(D3(-4), 60000), 0);
+        assert.strictEqual(f.go(D3(4.5), 5000) + f.go(D3(2.5), 5000), 0, 'not clearly warmer in between');
+        assert.strictEqual(f.go(D3(6), 1000) + f.go(D3(2.5), 60000), FROST.showMs, 'and again after it was');
+        f = start();
+        assert.strictEqual(f.go(D3(2), 3000) + f.go(D3(3.5), 1000), 4000, 'half a degree more does not end it,');
+        assert.strictEqual(f.go(D3(7), 1000), 0, 'clearly warmer does');
+        // a drive that starts that cold: not before the engine runs
+        f = start();
+        assert.strictEqual(f.go(D3(-2, { running: false, parked: true }), 30000), 0);
+        assert.strictEqual(f.go(D3(-2), 1000), 1000); assert.strictEqual(f.last, -2);
+        // the bar is not free yet: it waits, but not for ever; M Track gives way to BMW's own display: that has shown it
+        f = start();
+        assert.strictEqual(f.go(D3(1), 20000, false), 0);
+        assert.strictEqual(f.go(D3(1), 30000), FROST.showMs);
+        f = start();
+        assert.strictEqual(f.go(D3(1), FROST.waitMs + 1000, false) + f.go(D3(1), 5000), 0);
+        f = start();
+        assert.strictEqual(f.go(D3(1), 500, false, true) + f.go(D3(1), 5000), 0);
+        // the engine stopped at a red light is no new drive; parked for a while, it is
+        f = start(); f.go(D3(0), 20000);
+        assert.strictEqual(f.go(D3(0, { running: false }), 90000) + f.go(D3(0), 5000), 0);
+        assert.strictEqual(f.go(D3(0, { running: false, parked: true }), 30000) + f.go(D3(0), 5000), 0, 'parked for a moment');
+        f.go(D3(0, { running: false, parked: true }), FROST.parkedMs + 1000);
+        assert.strictEqual(f.go(D3(0), 30000), FROST.showMs);
+        // the car says no temperature: nothing, and no error
+        f = start();
+        [null, undefined, NaN].forEach((x) => assert.strictEqual(f.go(D3(x), 1000), 0));
     },
     'lead only while revving fast, capped'() {
         const l = new Lead();

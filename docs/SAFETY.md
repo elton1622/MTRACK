@@ -45,7 +45,8 @@ it should, and never shows numbers it does not have.
   show M Track's bar "Door open." instead of BMW's until everything is closed, or BMW's whole display.
 - **The message bar is M Track's own notice, never a replacement.** BMW's Check Control pop-up always comes first: M
   Track gives way to it. The bar (an open door; afterwards the message's name; a triangle while a message is active)
-  only says what the car's own signals say, and shows nothing when they are missing. The door switches are read only
+  only says what the car's own signals say, and shows nothing when they are missing. The warning at 3 °C or colder, which
+  BMW's display gives in the place of this bar, is shown there from the car's outside temperature (0.5.9); it can be BMW's own bar instead, but not switched off. The door switches are read only
   where the build on the head unit could add them (Diagnostics says so); without them an open door is not shown by M
   Track, as before 0.3.3. BMW's telltales stay above everything.
 - **Nothing is written to the car.** Every signal is a read-only subscription or getter. There is no coding, no
@@ -71,7 +72,7 @@ the conditions all hold again, it waits 1 s before showing.
 | A door is open | a door switch reads open and the speed is above 5 km/h: BMW's display, until the door is closed. With *Diagnostics → While a door is open: BMW's whole display*, at any speed | the standstill part: setting |
 | Waiting for the Check Control signal | at start, until the Check Control list has come (at most 10 s, or 1.5 s after its interface subscribed) | no |
 | The cluster is showing a warning / BMW is using the cluster panel | the panel is locked, or parked behind BMW's content; M Track then waits 10 s before asking again. BMW's own list or dialog in the panel's place (the station list): M Track does not ask while it is open (at most 60 s, then the 10 s again), and is back when it has been gone for 0.2 s; every other reason in this table still comes first | no |
-| No current vehicle speed | no valid `statusCarSpeed2` for 1 s (0.5 to 3 s; no saved value can go outside these bounds), or at once when the car marks it invalid | the time only |
+| No current vehicle speed | no valid `statusCarSpeed2` for 1 s (0.5 to 3 s; no saved value can go outside these bounds; after a hold-up of the app see below), or at once when the car marks it invalid | the time only |
 | No current engine speed | no valid `statusEngineSpeed2` for 1.5 s, or at once when the car marks it invalid | no |
 | An error | any error in a callback hides the theme at once and keeps it hidden for 2 s; the supervisor's loop always goes on | no |
 | BMW's BC card (BC peek) | BC button setting "Show BMW's BC" after a press | setting |
@@ -98,6 +99,10 @@ therefore released, not frozen on screen.
   KOMBI was seen not to play renderer animations (adam_shiftlights, adam_mtrack). On such a car the own value 1
   keeps the theme drawn, so it never goes blank by mistake, and only a crash or exit removes it. Whether the
   G21's KOMBI plays them is a car check (VERIFICATION.md). Setting: Diagnostics → Renderer watchdog.
+- **A short hold-up (0.5.9):** the head unit busy, the app 0.3 to 1.2 s late with a frame. The car's values of that time wait to be read, and at a steady speed
+  the car says its speed only when asked. M Track reads what waits, asks at once and gives the answer 0.2 s before it takes the speed for lost; until 0.5.8 it hid for about 1.3 s with nothing
+  wrong. This holds only where the speed was fresh when the hold-up began and only once until a new one comes, so the last speed stands for at most 1.7 s. A longer hold-up, a speed marked
+  invalid or one the car had stopped sending before: released at once.
 - **cluster-render dies:** the KOMBI drops its content within about 10 s (its per-client watchdog), and the
   service restarts. M Track reconnects, rebuilds and checks every guard again before showing.
 

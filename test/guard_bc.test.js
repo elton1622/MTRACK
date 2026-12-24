@@ -38,6 +38,11 @@ module.exports = {
         // a saved 60 s timeout is not taken: the default 1 s applies
         assert.strictEqual(G.blocker(ok(now, { speedStaleMs: 60000, speedAt: now - 1500 }), now), 'nospeed');
         assert.strictEqual(G.blocker(ok(now, { speedStaleMs: 3000, speedAt: now - 1500 }), now), '');
+        // the app itself stood still: a moment for the car's answer, never more, and none for a speed marked invalid
+        assert.strictEqual(G.blocker(ok(now, { speedAt: now - 1500, lateUntil: now + 100 }), now), '');
+        assert.strictEqual(G.blocker(ok(now, { speedAt: now - 1500, lateUntil: now }), now), 'nospeed');
+        assert.strictEqual(G.blocker(ok(now, { speedAt: now - 1500, lateUntil: now + 60000 }), now), 'nospeed');
+        assert.strictEqual(G.blocker(ok(now, { speedAt: null, lateUntil: now + 100 }), now), 'nospeed');
     },
     'demo while parked ignores telemetry and the mode, never a safety guard'() {
         const now = 100000;

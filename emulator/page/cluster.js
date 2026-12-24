@@ -203,6 +203,12 @@
             v.push(cx0, cy0, u0, v0, cx1, cy0, u1, v0, cx0, cy1, u0, v1, cx0, cy1, u0, v1, cx1, cy0, u1, v0, cx1, cy1, u1, v1);
         });
         if (!v.length) return;
+        // the layer's own scale, about its pivot (the rect's centre by default)
+        const sx = l.sx === undefined ? 1 : l.sx, sy = l.sy === undefined ? 1 : l.sy;
+        if (sx !== 1 || sy !== 1) {
+            const ox = l.x + (l.px === undefined ? l.w / 2 : l.px), oy = l.y + (l.py === undefined ? l.h / 2 : l.py);
+            for (let i = 0; i < v.length; i += 4) { v[i] = ox + (v[i] - ox) * sx; v[i + 1] = oy + (v[i + 1] - oy) * sy; }
+        }
         const tp = textProgram();
         gl.useProgram(tp.p);
         gl.bindBuffer(gl.ARRAY_BUFFER, tp.buf);
@@ -336,7 +342,7 @@
         // message bar "Door open." with its small car (x 700-1222, y 602-692) and the warning triangle (1258, 613). BMW
         // takes them away again, the car (doorGone 1) and the bar (2) each at its own time; the odometer is where the bar was, or
         // its seat-belt overview as a bar of its own, 13 px higher (3)
-        const bmwDoor = car && car.door && !car.doorGone, bmwBar = car && car.door && !(car.doorGone > 1), belts = car && car.door && car.doorGone === 3;
+        const bmwDoor = car && car.door && !car.doorGone, bmwCold = car && !car.door && !!car.coldBar, bmwBar = bmwCold || (car && car.door && !(car.doorGone > 1)), belts = car && car.door && car.doorGone === 3;
         if (!bmwBar && !belts) { ctx.fillStyle = '#f2f3f5'; ctx.font = '600 32px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('Total 23810 km', 945, 692); }
         if (bmwDoor) {
             ctx.fillStyle = '#04060b'; ctx.fillRect(700, 170, 520, 432);
@@ -358,6 +364,11 @@
             ctx.fillStyle = '#04060b'; ctx.fillRect(694, 624, 534, 96);
             ctx.fillStyle = bar; ctx.beginPath(); lip(); ctx.lineTo(1221, 696); ctx.lineTo(701, 696); ctx.closePath(); ctx.fill();
             ctx.strokeStyle = '#f4f1ea'; ctx.lineWidth = 6; ctx.beginPath(); lip(); ctx.stroke();
+            if (bmwCold) {       // the warning at 3 °C or colder: its place is the door message's, its look a guess
+                ctx.strokeStyle = '#ffb819'; ctx.lineWidth = 3;
+                for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; ctx.beginPath(); ctx.moveTo(744, 660); ctx.lineTo(744 + Math.sin(a) * 17, 660 - Math.cos(a) * 17); ctx.stroke(); }
+                ctx.fillStyle = '#f7f5f0'; ctx.font = '700 31px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('+' + car.outside + ' \u00b0C (stand-in)', 969, 671);
+            } else {
             // the small car from above, its open doors swung out
             ctx.fillStyle = '#f2f3f5'; ctx.beginPath(); ctx.moveTo(735, 637); ctx.quadraticCurveTo(744, 632, 753, 637); ctx.lineTo(756, 646); ctx.lineTo(756, 680); ctx.quadraticCurveTo(744, 690, 732, 680); ctx.lineTo(732, 646); ctx.closePath(); ctx.fill();
             ctx.fillStyle = '#2b2a30'; ctx.fillRect(736, 650, 16, 4); ctx.fillRect(736, 675, 16, 4); ctx.fillRect(735, 657, 2, 14); ctx.fillRect(751, 657, 2, 14);
@@ -366,6 +377,7 @@
             ctx.fillStyle = '#f7f5f0'; ctx.font = '700 31px sans-serif'; ctx.textAlign = 'center'; ctx.fillText('Door open.', 969, 671);
             ctx.strokeStyle = '#e9ebee'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(1258, 592); ctx.lineTo(1281, 632); ctx.lineTo(1235, 632); ctx.closePath(); ctx.stroke();
             ctx.fillStyle = '#e9ebee'; ctx.font = '700 24px sans-serif'; ctx.fillText('!', 1258, 628);
+            }
         }
         if (belts) {
             // measured on a photo: the lip's upper edge at y 589 between x 750 and 1170, a dark line under it, then the plate

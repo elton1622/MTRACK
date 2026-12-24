@@ -54,6 +54,7 @@ const CLOSE = { off: true, kill: true, tripped: true };
  *   target: the panel's last state ('idle' 'acquiring' 'shown' 'lingering' 'waiting' 'parked' 'unavailable' ...),
  *   heldUntil (ms: after BMW took the panel, wait before asking again),
  *   speedAt, rpmAt (ms of the last valid value), speedStaleMs,
+ *   lateUntil (the app itself stood still for a moment: until then an old speed may still be answered),
  *   lastErrorAt, demo (a demo is playing), moving (speed over the parked limit, or unknown),
  *   bcPeek, theme ('mtrack' | 'factory'), themeWhy ('mode' | 'fallback' | 'fixed'),
  * }
@@ -79,7 +80,8 @@ function blocker(s, now) {
     if (!s.demo) {
         const staleMs = num(s.speedStaleMs) && s.speedStaleMs >= T.speedStaleMinMs && s.speedStaleMs <= T.speedStaleMaxMs
             ? s.speedStaleMs : T.speedStaleMs;
-        if (!num(s.speedAt) || now - s.speedAt > staleMs || now < s.speedAt) return 'nospeed';
+        const late = num(s.lateUntil) && now < s.lateUntil && s.lateUntil - now <= T.lateMs;
+        if (!num(s.speedAt) || (now - s.speedAt > staleMs && !late) || now < s.speedAt) return 'nospeed';
         if (!num(s.rpmAt) || now - s.rpmAt > T.rpmStaleMs || now < s.rpmAt) return 'norpm';
     }
     if (num(s.lastErrorAt) && now - s.lastErrorAt >= 0 && now - s.lastErrorAt < T.errorHoldMs) return 'error';

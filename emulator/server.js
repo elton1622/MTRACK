@@ -74,6 +74,8 @@ const Car = {
     lost: {},                // signal name -> true: not sent (and the provider reported unavailable)
     engineType: 'DIESEL_B47',
     cold: false,
+    outside: 4.5,            // degC; at 3 or colder BMW's display warns in its bar for a while (coldUntil)
+    coldUntil: 0,
     limit: 90,               // the recognized limit the car sends (km/h); 0: no provider for it
     lim: 1, limAssist: true, // the limiter: 0 off, 1 standby, 2 active, null not said; with Speed Limit Assist
     limSet: 80,              // the speed it is set to, km/h (0: BMW's display shows none)
@@ -178,7 +180,7 @@ function sendSlow() {
         feed(IF.KIF, 'statusShowTimeDate', { displayHour: now.getHours(), displayMinute: now.getMinutes(), displaySecond: now.getSeconds(), statusDisplayClockTimeDate: 1 });
         feed(IF.KIF, 'statusKombiSelection', { statusActivationInstrumentPackBC: Car.bcSel, statusActivationInstrumentPackContent: 3 });
     }
-    if (!Car.lost.outside) feed(IF.ENV, 'ExteriorTemperature', { temperatureExterior: Math.round((4.5 + 40) / 0.5) });
+    if (!Car.lost.outside) feed(IF.ENV, 'ExteriorTemperature', { temperatureExterior: Math.round((Car.outside + 40) / 0.5) });
     if (!Car.lost.tyres) {
         // TPMS (x0.1 bar, temperature + 40): the tyres warm from the 4.5 degC morning over the first minutes of the drive
         const warm = Math.min(1, (Car.at !== null ? Car.at : (Date.now() - Car.t0) / 1000) / 120);
@@ -328,6 +330,7 @@ function control(m) {
     else if (a === 'cc') ccMessage();
     else if (a === 'night') Car.dayNight = m.value ? 'NACHT' : 'TAG';
     else if (a === 'cold') Car.cold = !!m.value;
+    else if (a === 'outside') { const c = Number(m.value); if (c <= 3 && Car.outside > 3) Car.coldUntil = Date.now() + 15000; Car.outside = c; }
     else if (a === 'tyreLow') Car.tyreLow = !!m.value;
     else if (a === 'program') programme(m.value);
     else if (a === 'lane') Car.lane = !!m.value;        // BMW's lane symbol, at the top left under the panel
@@ -364,7 +367,7 @@ setInterval(() => {
     const snap = cr.snapshot();
     snap.clients.forEach((c) => c.layers.forEach((l) => { if (l.visible && l.links.u_alive) aliveLow = Math.min(aliveLow, Number(l.links.u_alive[0])); }));
     const msg = JSON.stringify({ t: 'scene', scene: snap, car: { scenario: Car.scenario, mode: Car.mode, at: Car.at, dayNight: Car.dayNight, lost: Car.lost, cold: Car.cold,
-        tyreLow: !!Car.tyreLow, sign: Car.sign !== false, limit: Car.limit || 90, lim: Car.lim, limAssist: Car.limAssist, acc: Car.acc, program: Car.program, lane: Car.lane, door: Car.door || '', doorGone: Car.doorGone || 0, kill: fs.existsSync(killFile()), anims: cr.playAnims !== false, aliveLow, ccShown: Date.now() < (Car.ccPopupUntil || 0),
+        tyreLow: !!Car.tyreLow, outside: Car.outside, coldBar: Date.now() < Car.coldUntil, sign: Car.sign !== false, limit: Car.limit || 90, lim: Car.lim, limAssist: Car.limAssist, acc: Car.acc, program: Car.program, lane: Car.lane, door: Car.door || '', doorGone: Car.doorGone || 0, kill: fs.existsSync(killFile()), anims: cr.playAnims !== false, aliveLow, ccShown: Date.now() < (Car.ccPopupUntil || 0),
         sim: raw() }, app: appStatus, logs: logs.slice(-40), centre: NO_CENTRE ? null : 'http://localhost:' + CENTRE_PORT });
     if (msg === lastPush) return;
     lastPush = msg;

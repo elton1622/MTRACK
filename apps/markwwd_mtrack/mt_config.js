@@ -214,11 +214,12 @@ const PANELS = {
     // row in place of the mode, the car with its open doors (`icon`, the panel art's 28 x 54 car) and the message
     message: { cx: 960, half: 248, y: 629, r: 13, baseline: 683, cap: 20, room: 340, icon: [756, 681], tri: [1187, 600], triK: 1.35 },
     // The warning triangle sits above the curved right shoulder, inside the right "0".
-    doorNotice: { top: 588, cx: 960, half: 248, lip: 598, icon: [753, 652], baseline: 664, tri: [1186, 570], text: 'Door open.' },
+    doorNotice: { top: 588, cx: 960, half: 248, lip: 598, icon: [753, 652], baseline: 664, tri: [1186, 570], text: 'Door open.', cold: { cap: 23, cx: 985, room: 396 } },
     // M Track's own speed-limit sign where the M cluster has it: on the left wing's bottom edge, centred under the tyre
     // block (its cross is at x 350 at this size), its centre just above the contour (panel px; the wing's bottom edge is
-    // at y 575 at this size). `ring`: the red ring's inner and outer radius as parts of r
-    limit: { cx: 350, cy: 571, r: 41, ring: [0.77, 0.98], cap: 25, cap3: 20 },
+    // at y 575 at this size). `ring`: the red ring's inner and outer radius as parts of r; `halo`: how far a new sign's glow
+    // reaches
+    limit: { cx: 350, cy: 571, r: 41, ring: [0.77, 0.98], cap: 25, cap3: 20, halo: 26 },
     // The active cruise control while it is on, in the tyre block's place (panel px): the car ahead (mt_art_car.js, drawn 1:1
     // from its top left corner `car`) and the distance under it as BMW shows it: a dark surface in perspective from `top` down
     // (half its width there, wider by `slope` a px), with one bright bar for each step of the distance the driver has set
@@ -296,13 +297,15 @@ const TIMING = {
     listGoneMs: 200,         // ... until it has been gone this long, and M Track is back
     listMaxMs: 60000,        // (a list reported for longer than this is not waited for)
     slotWatchMs: 1000,       // the same for Diagnostics > Car signals > Display: while that is open, and ...
-    slotDoorMs: 120000,      // ... for this long after a door moved
+    slotDoorMs: 120000,      // ... for this long after a door moved, and
+    slotColdMs: 60000,       // ... after it got 3 degC or colder: when BMW's own warning is there
     flashMs: 125,            // shift flash half-period (app-switched: the KOMBI may not play animations)
     // the fade the KOMBI plays if the app stops: long enough for a busy head unit (a hold of 450 ms, before 0.5.5, let the
     // theme blink when the app came 0.3 s late), and gone within the time a missing speed is given
     watchdogArmMs: 200, watchdogHoldMs: 1200, watchdogFadeMs: 300,
     textArmMs: 1500, textHoldMs: 3000, textsAtOnce: 6,   // text layers (their u_color) fade too, re-armed less often and so many at a time
-    stallMs: 300,            // the app later than this with a frame: noted in Diagnostics > Car signals > Display
+    stallMs: 300,            // the app later than this with a frame: noted in Diagnostics > Car signals > Display ...
+    lateMs: 200,             // ... and the car, not asked meanwhile, has this long to say its speed again
     gapHoldMs: 500,          // a readout the car marks invalid keeps its last value this long (never speed or rpm)
     dayNightMs: 2000,        // the car's day or night must stay this long before M Track follows (a bridge, a tunnel's end)
     killPollMs: 1000,

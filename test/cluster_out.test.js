@@ -143,6 +143,33 @@ module.exports = {
         const middle = y[0] + (spec.baseline - spec.cap / 2 - spec.rect.y) * v.texts.limit.scale;
         assert.ok(Math.abs(middle - L.cy) <= 0.6, 'the middle at ' + middle + ', the sign\'s at ' + L.cy);
     },
+    'the sign in motion: its figure grows about the sign\'s middle by the layer\'s own scale, with nothing written anew'() {
+        const out = new ClusterOut({ log: quiet, now: () => 0, Client: MockClient });
+        out.start();
+        const c = MockClient.last;
+        c.texts = true; c.emit('ready');
+        const get = () => undefined, sc = R.resolveScale(get, 'diesel'), L = require(A + 'mt_config').PANELS.limit, spec = V.TEXT.limit;
+        const view = (limit, size) => V.build({ t: { speed: 0, rpm: 800, stage: 'P', gear: 0, mode: 'sport' }, sc, cold: null, rpm: 800, shift: { lit: 0, flash: false, on: true },
+            mode: 'sport', bc: { page: 'trip', index: 0, count: 4 }, demo: false, night: false, get, sign: { limit, off: false, size, glow: 0 } });
+        [50, 120].forEach((limit) => {
+            out.apply(view(limit, 1));
+            c.sent = [];
+            out.apply(view(limit, 0.5));
+            const set = c.sent.filter((x) => x[0] === 'set');
+            assert.strictEqual(set.length, 1);
+            assert.deepStrictEqual([set[0][2].sx, set[0][2].sy, set[0][2].px], [0.5, 0.5, spec.place.w / 2]);
+            assert.ok(c.sent.every((x) => x[0] === 'set' || x[0] === 'uniform'), 'no text, no style');
+            // the pivot on the panel is the sign's centre
+            const top = spec.place.y + Math.round((1 - view(limit, 1).texts.limit.scale) * (spec.baseline - spec.cap / 2 - spec.rect.y));
+            assert.ok(Math.abs(top + set[0][2].py - L.cy) <= 1, limit + ': about y ' + (top + set[0][2].py));
+            assert.ok(Math.abs(spec.place.x + set[0][2].px - L.cx) <= 1);
+            c.sent = [];
+            out.apply(view(limit, 0.5));
+            assert.deepStrictEqual(c.sent, [], 'nothing twice');
+            out.apply(view(limit, 1));
+            assert.strictEqual(c.sent.filter((x) => x[0] === 'set')[0][2].sx, 1);
+        });
+    },
     'no service for 10 s: reported down; a service without text layers: unsupported'() {
         let t = 1000;
         const out = new ClusterOut({ log: quiet, now: () => t, Client: MockClient });

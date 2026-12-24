@@ -334,6 +334,13 @@ class ClusterOut extends EventEmitter {
                 this.cr.set(ref, { y: spec.place.y + Math.round((1 - scale) * (spec.baseline - (want.mid ? spec.cap / 2 : 0) - spec.rect.y) * k) });
                 sent.scale = scale; n += 2;
             }
+            // in motion (the sign): about its figures' middle, by the layer's own scale: no glyph is written anew
+            const grow = typeof want.grow === 'number' ? want.grow : 1;
+            if ((sent.grow === undefined ? 1 : sent.grow) !== grow) {
+                const k = spec.psize / spec.rect.size, y = Math.round((1 - scale) * (spec.baseline - spec.cap / 2 - spec.rect.y) * k);
+                this.cr.set(ref, { sx: grow, sy: grow, px: spec.place.w / 2, py: Math.round((spec.baseline - spec.cap / 2 - spec.rect.y) * k) - y });
+                sent.grow = grow; n++;
+            }
             if (typeof want.x === 'number' && sent.x !== want.x) {
                 // want.x is a design x: through the text's zoom onto the panel, against its placed width
                 const w = spec.place.w, X = G.toPanel(G.zoomOf(spec.zoom), want.x, 0)[0];

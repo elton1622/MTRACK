@@ -31,6 +31,7 @@ const reset = [{ action: 'fault', value: 'stock', on: false }, { action: 'fault'
     { action: 'kill', on: false }, { action: 'night', value: false }, { action: 'cold', value: false }, { action: 'engine', value: 'diesel' }, { action: 'mode', value: 1 },
     { action: 'scenario', value: 'drive' }, { action: 'at', value: 20 }, app({ do: 'stopDemo' }), app({ do: 'untest' }), app({ do: 'resume' }),
     app({ do: 'set', key: 'bcMode', value: 'mtrack' }), app({ do: 'set', key: 'enabled', value: true }), app({ do: 'set', key: 'shiftFlash', value: true }),
+    { action: 'outside', value: 8 }, app({ do: 'set', key: 'coldBar', value: 'own' }),
     { action: 'tyreLow', value: false }, app({ do: 'set', key: 'leftBlock', value: 'tyres' }),
     { action: 'noSign', value: false }, { action: 'program', value: '' }, { action: 'lane', value: false }, app({ do: 'set', key: 'modeComfortPlus', value: 'comfort' }), app({ do: 'set', key: 'carLim', value: false }), { action: 'door', value: '' },
     app({ do: 'set', key: 'doorView', value: 'window' }), { action: 'limit', value: 90 }, { action: 'lim', value: 1 }, { action: 'acc', value: 0 }];
@@ -68,6 +69,16 @@ async function seen(page, app) {
     const texts = on.filter((l) => l.kind === 'text' && l.text && !l.error).map((l) => ({ text: l.text, color: l.color })), centre = with_('u_gearCol'), alive = on.filter((l) => l.links.u_alive)[0];
     return { app, texts, with: with_, has: (s) => texts.some((x) => x.text === s), bg: with_('u_msg') || { u_msg: [], u_fade: [] }, layers: on.length,
         gear: centre ? GEARS[JSON.stringify(centre.u_src.slice(0, 12))] || '?' : '', alive: alive ? Number(alive.links.u_alive[0]) : null, refused: layers.filter((l) => l.kind === 'text' && l.error).length,
+        /** What a uniform was, one frame after the other, for `ms` after an action. */
+        during: (action, ms, name) => page.evaluate((a) => new Promise((done) => {
+            const out = [], t0 = Date.now();
+            window.__emu.post(a[0]);
+            const id = setInterval(() => {
+                const s = window.__emu.scene, l = s && [].concat.apply([], s.clients.map((c) => c.layers)).filter((x) => x.uniforms[a[2]])[0], x = l && l.uniforms[a[2]].v;
+                if (x && (!out.length || String(x) !== String(out[out.length - 1]))) out.push(x);
+                if (Date.now() - t0 >= a[1]) { clearInterval(id); done(out); }
+            }, 5);
+        }), [action, ms, name]),
         /** The mean colour of a place on the panel, 0..255. */
         colour: async (r) => {
             const png = (await page.screenshot({ clip: { x: r[0], y: r[1], width: r[2], height: r[3] } })).toString('base64');
@@ -94,6 +105,14 @@ const SCENARIOS = [
     ['left-engine-block', [app({ do: 'set', key: 'leftBlock', value: 'engine' }), { action: 'at', value: 26.3 }, wait(2200)], { showing: true, is: (d) => d.has('OIL') && d.has('COOLANT') && !d.has('bar') }, '21-left-engine-block.png', 'Left block set to two readouts (oil and coolant temperature) instead of the tyres'],
     ['sport-individual', [{ action: 'mode', value: 3 }, { action: 'at', value: 26.3 }, wait(2400)], { showing: true, is: (d) => d.has('SPORT INDIVIDUAL') }, '23-sport-individual.png', 'SPORT INDIVIDUAL: the overview\'s long first line drawn smaller, inside the wing'],
     ['speed-limit', [{ action: 'limit', value: 40 }, { action: 'at', value: 26.3 }, wait(2200)], { showing: true, limit: 40, is: (d) => d.has('40') && !(d.bg.u_fade[0] & 1) }, '30-speed-limit.png', 'The car sends its recognized limit (the G21\'s displaySpeedLimitAndNoPassingRestriction): M Track\'s own sign on the left wing\'s bottom edge, BMW\'s window closed'],
+    ['speed-limit-new', [{ action: 'limit', value: 40 }, { action: 'at', value: 26.3 }, wait(2200)], { showing: true, limit: 40, is: async (d) => {
+        // (both ends of its way are seen even where the emulator draws only a few frames a second)
+        const s = (await d.during({ action: 'limit', value: 90 }, 2200, 'u_sign')).map((x) => x[0]), end = s[s.length - 1];
+        return Math.min.apply(null, s) < 0.7 && Math.max.apply(null, s) > 1.02 && end === 1;
+    } }, null, 'A new limit is read: the old sign draws together, the new one opens a little past its size and settles'],
+    ['cold-warning', [{ action: 'outside', value: 8 }, wait(400), { action: 'outside', value: 2.5 }, { action: 'at', value: 26.3 }, wait(2200)], { showing: true, is: (d) => d.bg.u_msg[0] === 6 && d.has('Outside temperature +2.5 \u00b0C') && d.gear === 'D3' && d.texts.filter((x) => x.text === 'SPORT').length === 1 }, '41-cold-warning.png', 'It gets 3 °C or colder: the warning BMW shows in its bar, in M Track\'s own, for 12 s'],
+    ['cold-warning-over', [{ action: 'outside', value: 8 }, wait(400), { action: 'outside', value: 3 }, wait(14000)], { showing: true, is: (d) => d.bg.u_msg[0] === 0 && d.texts.filter((x) => x.text === 'SPORT').length === 2 && !d.texts.some((x) => /^Outside/.test(x.text)) }, null, 'After that: the driving mode is back in the bottom row, the warning does not come again while it stays cold'],
+    ['cold-warning-bmw', [app({ do: 'set', key: 'coldBar', value: 'bmw' }), { action: 'outside', value: 8 }, wait(400), { action: 'outside', value: 2 }, { action: 'at', value: 26.3 }, wait(2200)], { showing: true, is: async (d) => d.bg.u_msg[0] === 5 && !d.texts.some((x) => /^Outside/.test(x.text)) && bright(await d.colour([800, 603, 300, 3])) > 150 }, null, 'The same with the setting "BMW\'s own bar": its bar through M Track\'s window (a stand-in for it)'],
     ['speed-limit-rain', [{ action: 'limit', value: 90, more: { displaySpeedLimitSupplemental: 'REGEN' } }, { action: 'at', value: 26.3 }, wait(2200)], { showing: true, limit: 0, is: (d) => d.bg.u_fade[0] === 1 }, '31-speed-limit-bmw.png', 'A limit with a supplementary sign (rain), or a car that sends none: BMW\'s own sign shows through its round window beside the left bracket'],
     ['speed-limit-gone', [{ action: 'limit', value: 90 }, wait(1200), { action: 'limit', value: 0 }, wait(1200)], { showing: true, limit: 0, is: (d) => d.bg.u_fade[0] === 1 }, null, 'The signal\'s provider goes away: BMW\'s own sign'],
     ['no-sign', [{ action: 'noSign', value: true }, { action: 'limit', value: 90, more: { displaySpeedLimit: 255 } }, { action: 'at', value: 26.3 }, wait(2200)], { showing: true, limit: 0, is: (d) => d.bg.u_fade[0] === 0 }, '24-no-sign.png', 'The car says it recognizes no speed limit: the sign\'s window is closed'],
@@ -181,6 +200,7 @@ async function main() {
         await sleep(600);
         const back = await page.waitForFunction(() => window.__emu.app && window.__emu.app.showing, null, { timeout: 20000 }).then(() => true, () => false);
         if (!back) fails.push(sc[0] + ': M Track did not show again after the reset');
+        await post({ action: 'outside', value: 4.5 });       // (8 before: a warning of the scenario before is over)
         await sleep(400);
         for (const st of sc[1]) { if (st.wait) await sleep(st.wait); else await post(st); }
         const app = await page.evaluate(() => window.__emu.app);
@@ -207,6 +227,7 @@ async function main() {
     // the car view of the hero shot
     if (!words.length || words.indexOf('carview') >= 0) {
         for (const r of reset) await post(r);
+        await post({ action: 'outside', value: 4.5 });
         await post({ action: 'at', value: 26.3 });
         // (a Check Control message in the scenario before holds M Track back for 15 s)
         const back = await page.waitForFunction(() => window.__emu.app && window.__emu.app.showing, null, { timeout: 20000 }).then(() => true, () => false);

@@ -36,7 +36,7 @@ const LIMITS = { layersPerClient: 64, layers: 96, assetsPerClient: 16, assets: 3
     uniformsPerLayer: 32, floatsPerLayer: 4096, animsPerLayer: 16 };
 const CLASSES = { ambient: true, content: true, overlay: true, alert: true };
 /** The real service's ranges for a layer's settable fields (server.cpp layer_params). */
-const RANGES = { z: [-1000, 1000], x: [-4096, 4096], y: [-4096, 4096], w: [1, 4096], h: [1, 4096], opacity: [0, 1] };
+const RANGES = { z: [-1000, 1000], x: [-4096, 4096], y: [-4096, 4096], w: [1, 4096], h: [1, 4096], opacity: [0, 1], sx: [-1000, 1000], sy: [-1000, 1000], px: [-8192, 8192], py: [-8192, 8192] };
 const TARGETS = { panel: [1920, 720], map: [1088, 480], hud: [800, 480] };
 const LINGER_MS = 3000, ACQUIRE_MS = 350;
 // only what this stand-in does: a client that asks for more (canvas, meshes, shared-memory frames) is told "no"
@@ -235,7 +235,7 @@ class FakeClusterRender extends EventEmitter {
                 if (!l) return this._refuse(c, m, 'no such layer');
                 const bad = this._params(m);
                 if (bad) return this._refuse(c, m, bad);
-                ['x', 'y', 'w', 'h', 'z', 'visible', 'preload', 'opacity'].forEach((k) => { if (m[k] !== undefined) l[k] = m[k]; });
+                ['x', 'y', 'w', 'h', 'z', 'visible', 'preload', 'opacity', 'sx', 'sy', 'px', 'py'].forEach((k) => { if (m[k] !== undefined) l[k] = m[k]; });
                 if (m.class) l.klass = m.class;
                 break;
             }
@@ -496,6 +496,7 @@ class FakeClusterRender extends EventEmitter {
                 visible: l.visible, state: l.state, error: l.error || l.glyphError || '', uniforms: l.uniforms, binds: l.binds,
                 links: Object.keys(l.links).reduce((o, k) => { o[k] = values[l.links[k]]; return o; }, {}),
                 fsHash: l.fs ? hash(l.fs) : null, font: l.font, max: l.max, text: l.text, align: l.align, spacing: l.spacing, size: l.size, color: animColor(l), opacity: l.opacity,
+                sx: l.sx, sy: l.sy, px: l.px, py: l.py,
             }));
             const assets = [];
             c.assets.forEach((a) => assets.push({ ref: a.ref, format: a.format, w: a.w, h: a.h, sampling: a.sampling, version: a.version, have: a.have }));

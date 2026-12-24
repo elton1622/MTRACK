@@ -1,5 +1,20 @@
 # Changelog
 
+## M Track 0.5.9 (2026-12-24)
+
+- **Calmer rev pointers.** At a steady speed the engine's revs wander a little all the time, and the pointers followed every bit of it. Now they settle
+  on small changes and stay quick on big ones: in a simulated steady cruise they move about a fifth as much as before, and a gear change or a pull is
+  still followed closely. *Appearance → Rev pointers → Quick* follows more closely. The shift lights still use the engine's own value.
+- **A new speed limit comes with a motion.** M Track's own sign draws together, and the new one opens a little past its size and settles, with a soft
+  glow that fades within about a second. BMW's own sign, where it shows, stays as BMW draws it.
+- **The warning at 3 °C or colder shows.** BMW's display gives it in the bar under the speed, which M Track covers. M Track now shows it in a
+  bar of its own like that of an open door: a snowflake and the outside temperature, for 12 s, once when it gets that cold (or a drive starts that cold), and again
+  only after it was 6 °C or warmer or the car was parked. An open door and a Check Control message come first. *Diagnostics → Warning at 3 °C or colder* can show
+  BMW's own bar through a window instead.
+- **No more blinking away when the head unit is busy for a moment.** After about a second in which the app could not run, M Track took the speed for lost, because it
+  had not read or asked for it meanwhile, and hid for about 1.3 s. Now it reads what is waiting, asks the car at once and hides only if there is no answer within 0.2 s.
+- *Diagnostics → Car signals → Display* also notes the Check Control messages, when the warning is due, and what BMW's display shows in the minute after it.
+
 ## M Track 0.5.8 (2026-12-23)
 
 A pass through all of the code. Nothing here changes how the cluster looks; everything below was wrong or could go wrong.

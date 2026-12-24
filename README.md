@@ -49,7 +49,7 @@ from photos of the real cluster ([docs/DESIGN.md](docs/DESIGN.md)) and redrawn b
 With **Appearance → Speed limit sign** on, supported km/h signs appear on the lower edge of the left panel, centred
 under the tyre pressures. The screenshots use a simulated signal, in the G21's own format. BMW's original sign stays
 [in its own position](screenshots/31-speed-limit-bmw.png) for anything but a plain limit, and until the car sends one. The G21 does send it:
-M Track's own sign showed there on the road.
+M Track's own sign showed there on the road. When a new limit is read, the old sign goes and the new one opens with a short glow.
 
 ### LIM ASSIST
 
@@ -83,6 +83,14 @@ overview, or ["Door open."](screenshots/34-door-open-long-message.png).
 
 **Diagnostics → While a door is open** can show [M Track's bar](screenshots/33-door-open-mtrack-bar.png) in place of BMW's,
 until everything is closed, BMW's whole display, or [M Track's bar alone](screenshots/28-door-open-bar.png).
+
+### Cold weather
+
+![The warning at 3 °C or colder](screenshots/41-cold-warning.png)
+
+BMW's display warns at 3 °C and below in the bar under the speed, which M Track covers. So M Track shows the warning itself, with the outside temperature,
+for 12 s: when it gets that cold on the way, or when a drive starts that cold. **Diagnostics → Warning at 3 °C or colder** can show BMW's own bar through a
+window instead.
 
 ### BMW's own lists
 
@@ -162,9 +170,9 @@ Update, remove and recovery are covered in [docs/INSTALL.md](docs/INSTALL.md).
 
 ```sh
 npm install && npx playwright install chromium   # Playwright, for screenshots only
-npm test                                         # 201 unit and integration tests (also on Node 8.16.2)
+npm test                                         # 212 unit and integration tests (also on Node 8.16.2)
 npm run emu                                      # cluster http://localhost:8090, centre screen http://localhost:8077
-npm run shots                                    # 68 scenarios: the decision and what is drawn, screenshots/
+npm run shots                                    # 72 scenarios: the decision and what is drawn, screenshots/
 npm run build                                    # the Store's build, locally (inspection only: a placeholder SDK)
 ```
 

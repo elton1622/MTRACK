@@ -10,7 +10,7 @@
                                         │   ├─ mt_rpm (scale, cold limit, shift lights)     as they come
                                         │   ├─ mt_bc (BC button, pages, peek)
                                         │   ├─ mt_modes (theme per driving mode)
-                                        │   └─ mt_smooth (rev glide, lead)
+                                        │   └─ mt_smooth (rev glide, sign, lead)
                                         ▼
                                      mt_view (pure: uniforms + strings per layer) ──▶ mt_cluster ──▶ cluster_render_client.js ──▶ socket
                                         ▲                                                (diffs)        (MPL-2.0, unmodified)
@@ -40,7 +40,8 @@
 | `mt_fonts.js`, `mt_font_*.js` | the two distance-field faces (baked by `tools/bake_font.py`) |
 | `mt_engine.js` | ties it together; demo, restore, test pattern, watchdog test, status |
 | `mt_page.js`, `mt_preview.js` | the centre-screen app and its live miniature; what opens over a page is a sheet of the kit (`ctx.sheet`), which has the knob while it is open |
-| `mt_smooth.js` | the rev pointers' glide between the car's rpm messages, the cruise control's picture in motion, and the shift lights' optional look-ahead |
+| `mt_frost.js` | when the warning at 3 °C or colder shows in the bar under the speed |
+| `mt_smooth.js` | the rev pointers' glide between the car's rpm messages, the speed-limit sign and the cruise control's picture in motion, and the shift lights' optional look-ahead |
 | `mt_format.js`, `mt_readouts.js` | how each readout is written (speed, clock, units) and the BC / side-block readouts |
 | `mt_sim.js` | the deterministic diesel model (demo and emulator) |
 | `mt_sign.js` | M Track's own speed-limit sign and LIM ASSIST: which of the car's limits may be drawn, how its figure counts, and the limiter's state, from the display data (G21) or its own signal; the active cruise control's state from the display data |
@@ -66,9 +67,9 @@ in brackets).
 | shift | effect | 748 × 54 | 2 × 10 slanted shift lights, dark until lit, one halo around the lit ones of each side |
 | lim | effect + R8 sheet | 72 × 64 | LIM ASSIST, left of the tyre pressures: the symbol in one colour (white in standby, green when active), its second line only with Speed Limit Assist; hidden while the car does not say its state. The sheet's lower half is the cruise control's symbol, shown in the same place |
 | acc | effect + RGBA picture | 272 × 272 | the active cruise control in the tyre block's place while it is on: the car ahead from its picture (`mt_art_car.js`), the distance surface, its bars and their glow from the shader, moved by `mt_smooth.js` `Pace`; hidden otherwise |
-| 49 text layers | text (SDF fonts) | mode, DEMO, km/h, mph, OFF, the limiter's set speed, tyre block, engine block, odometer, BC block, drive overview, bottom row | cluster-render lays the strings out; the unused block's layers hold empty strings |
+| 50 text layers | text (SDF fonts) | mode, DEMO, km/h, mph, OFF, the limiter's set speed, tyre block, engine block, odometer, BC block, drive overview, bottom row | cluster-render lays the strings out; the unused block's layers hold empty strings |
 
-60 layers (of 64 per client; 61 with the parked test pattern), 9 assets (2 font atlases, the 192 × 320 panel art, the car ahead,
+61 layers (of 64 per client; 62 with the parked test pattern), 9 assets (2 font atlases, the 192 × 320 panel art, the car ahead,
 5 sheets: about 1.6 MB of cluster-render's 16 MB pixel memory), 9 distinct shaders (under the 16-shader burst). The speed and gear are drawn by M Track's shader, not text
 layers, so the watchdog value can fade them. An rpm change costs two uniform messages per bracket (its scale
 position and its pointer's place, about 100 bytes each).
@@ -109,8 +110,20 @@ was due: neither their work nor a late timer adds up.
 
 Motion is made in the app, because the G01's KOMBI was seen not to play renderer animations. The car sends the rpm
 only now and then (how often is not known for the G21; Diagnostics' `Revs` row counts it), so `Glide` runs the
-pointers on along the recent slope until the next value is due (60 % of it, at most 150 rpm past the last value),
-through a spring as stiff as the values are frequent. Measured from the simulated car to the stand-in service on Node
+pointers on along the recent slope until the next value is due (at most 150 rpm past the last value) in a real pull.
+
+An engine never stands still, though: at a steady cruise its revs wander by some 50 rpm, several times a second. Until 0.5.8 the pointers
+followed that with a slight swing of their own, and twitched. Since 0.5.9 they close in on the car's value the faster the further they are from it: 2.6
+times a second (calm) within 50 rpm, 22 times beyond 400, and then through a second, quick step that softens the start. A trend counts only from about
+220 rpm/s on, so wandering is not run ahead of. In a simulation with 12 values a second (rpm; `quick` is the setting's other choice):
+
+| | 0.5.8 | calm | quick |
+|---|---|---|---|
+| steady cruise: movement a second, turns a second | 183, 4.5 | 35, 2.2 | 83, 2.2 |
+| light throttle: movement a second | 226 | 92 | 153 |
+| a pull of 900 rpm/s: off by, on average | 24 | 42 | 18 |
+
+Measured for 0.4.4 from the simulated car to the stand-in service on Node
 8.16.2, on a pull of 1,800 rpm/s with an rpm every 100 ms, against 0.4.3:
 
 | | 0.4.3 | 0.4.4 |

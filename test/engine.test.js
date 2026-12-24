@@ -209,6 +209,14 @@ module.exports = {
         const m = r.out.asked;
         r.run(5000, 0, 'P');
         assert.strictEqual(r.out.asked, m, 'and not for ever');
+        // and when it gets 3 degrees or colder: BMW's own warning is on its display then
+        r.feed('de.bmw.infrastructure.EnvironmentalInformation', 'ExteriorTemperature', { temperatureExterior: 85 });
+        r.run(3000, 0, 'P');
+        assert.ok(r.out.asked >= m + 2 && r.out.asked <= m + 4, 'once a second again');
+        r.run(C.TIMING.slotColdMs + 1000, 0, 'P');
+        const k = r.out.asked;
+        r.run(5000, 0, 'P');
+        assert.strictEqual(r.out.asked, k);
     },
     'shows after the hold in SPORT (the stand-in works)'() {
         const r = rig();
@@ -267,6 +275,56 @@ module.exports = {
         r.st.set('frameRate', undefined);
         run(10000);
         assert.ok(Math.abs(frames.length - 300) <= 2 && ticks.length === frames.length, 'the default: 30, each a whole tick');
+    },
+    async 'after a hold-up the values that came meanwhile are read before the tick looks at their age'() {
+        const r = rig(), e = r.eng, order = [];
+        const mono = () => { const h = process.hrtime(); return h[0] * 1000 + h[1] / 1e6; };
+        const busy = (ms) => { const end = mono() + ms; while (mono() < end) { /* the head unit busy */ } };
+        e.mono = mono;
+        e.decision = { show: true, reason: '' };
+        e._tick = e._motion = () => { order.push('tick'); };
+        e._schedule(0);
+        await new Promise((done) => setTimeout(done, 150));
+        assert.ok(order.length >= 2, 'the loop runs');
+        // the app stands still in the middle of something it received, and a value comes meanwhile
+        const stat = require('fs').stat;
+        const held = (onValue) => new Promise((done) => stat(__filename, () => {
+            order.length = 0;
+            stat(__filename, () => { onValue(); setTimeout(done, 100); });
+            busy(C.TIMING.stallMs + 60);
+        }));
+        await held(() => order.push('value'));
+        assert.deepStrictEqual(order.slice(0, 2), ['value', 'tick']);
+        assert.ok(order.length >= 3, 'and the loop goes on');
+        // ended while such a tick waits: it does not come any more
+        await held(() => { order.push(e.after ? 'a tick waits' : 'none waits'); e.stop(); });
+        assert.deepStrictEqual(order, ['a tick waits']);
+        assert.strictEqual(e.after, null);
+    },
+    'after a hold-up at a steady speed the car has a moment to answer; a speed it had stopped sending is gone at once'() {
+        const T = C.TIMING, fresh = () => { const r = rig(); r.show(); r.eng.mono = r.now; r.eng.loopAt = r.now(); return r; };
+        /** The loop's next frame `ms` after the last one. */
+        const late = (r, ms) => { const tick = r.eng._tick; r.eng._tick = () => {}; r.go(ms); r.eng._tick = tick; r.eng._loop(); return r.eng.decision.reason; };
+        let r = fresh();
+        assert.strictEqual(late(r, 1100), '', 'it stays');
+        assert.strictEqual(late(r, 100), '');
+        r.drive(52); assert.strictEqual(late(r, 150), '', 'answered: it goes on');
+        assert.strictEqual(late(r, T.speedStaleMs - 200), '');
+        r = fresh();
+        late(r, 1100);
+        assert.strictEqual(late(r, T.lateMs), 'nospeed', 'no answer: BMW\'s display');
+        // not one moment after the other without a speed in between
+        r = fresh();
+        late(r, 600);
+        assert.strictEqual(late(r, 600), 'nospeed');
+        // the car had stopped sending it before the hold-up
+        r = fresh();
+        for (let k = 0; k < 20; k++) late(r, 33);
+        assert.strictEqual(r.eng.decision.reason, '');
+        assert.strictEqual(late(r, 500), 'nospeed');
+        // marked invalid, or held up for so long that the theme fades: at once
+        r = fresh(); r.drive(null); assert.strictEqual(late(r, 500), 'nospeed');
+        r = fresh(); assert.strictEqual(late(r, T.watchdogHoldMs), 'nospeed');
     },
     async 'the running loop moves the pointers between its ticks, and counts them for Diagnostics'() {
         const r = rig({ frameRate: '60' }), e = r.eng, t0 = Date.now();
@@ -724,6 +782,62 @@ module.exports = {
             assert.deepStrictEqual(Object.keys(seen).sort(), [['', 0, 2].join(), own(130).join()].sort());
         } finally { live.stop(); }
         assert.deepStrictEqual(shows(), BMW, 'stopped');
+    },
+    'a new speed limit: the cluster gets the sign in motion, the centre screen\'s picture the sign as it is'() {
+        const r = rig(), at = () => { const v = r.eng.out.view; return [v.texts.limit.text, v.uniforms.bg.u_sign[0]]; };
+        let limit = 50;
+        r.eng._limit = () => (limit === null ? null : { limit, off: false });
+        r.show(50, 'D');
+        const step = (n) => { const o = []; for (let i = 0; i < n; i++) { r.drive(50, 'D'); r.go(33); o.push(at()); } return o; };
+        step(30);
+        assert.deepStrictEqual(at(), ['50', 1]);
+        limit = 90;
+        const s = step(40);
+        assert.deepStrictEqual([s[0][0], s[0][1] < 1], ['50', true], 'the old one goes first');
+        assert.strictEqual(r.eng.previewModel().view.texts.limit.text, '90');
+        assert.ok(s.some((x) => x[0] === '90' && x[1] < 0.5) && s.some((x) => x[1] > 1));
+        assert.deepStrictEqual(s[39], ['90', 1]);
+        limit = null;
+        assert.deepStrictEqual(step(1), [['', 0]], 'BMW\'s own sign shows: M Track\'s is gone at once');
+    },
+    'the rev pointers\' motion follows its setting at once'() {
+        const { FEEL } = require(A + 'mt_smooth'), r = rig({ revFeel: 'quick' });
+        assert.strictEqual(r.eng.glide.look, FEEL.quick);
+        r.st.set('revFeel', 'calm');
+        assert.strictEqual(r.eng.glide.look, FEEL.calm);
+        assert.strictEqual(rig().eng.glide.look, FEEL.calm, 'the default');
+    },
+    'the warning at 3 degrees or colder in the bar: once, after a door and a Check Control message, never in the demo'() {
+        const ENV = require(A + 'mt_signals').SUBSCRIPTIONS.filter((s) => s[2].indexOf('ExteriorTemperature') >= 0)[0][0];
+        const out = (r, c) => r.feed(ENV, 'ExteriorTemperature', { temperatureExterior: Math.round((c + 40) / 0.5) });
+        const bar = (r) => { const v = r.eng.out.view; return [v.uniforms.bg.u_msg[0], v.texts.cold.text]; };
+        const r = rig(), NONE = [0, ''], COLD = [6, 'Outside temperature +3 \u00b0C'];
+        out(r, 4.5); r.show(50, 'D');
+        r.run(2000, 50, 'D'); assert.deepStrictEqual(bar(r), NONE);
+        out(r, 3); r.run(500, 50, 'D'); assert.deepStrictEqual(bar(r), COLD);
+        assert.strictEqual(r.eng.previewModel().view.texts.cold.text, COLD[1]);
+        r.run(10000, 50, 'D'); assert.deepStrictEqual(bar(r), COLD);
+        r.run(3000, 50, 'D'); assert.deepStrictEqual(bar(r), NONE, 'its time is over');
+        assert.deepStrictEqual(r.eng.tableLog.map((x) => x.text).filter((x) => /warn/.test(x)), ['3 \u00b0C outside: BMW\'s display warns about now', 'M Track shows the warning', 'M Track\'s warning is over'], 'noted for the Display list');
+        // BMW's own bar instead (a setting)
+        const b = rig({ coldBar: 'bmw' });
+        out(b, 1); b.show(50, 'D'); b.run(500, 50, 'D');
+        assert.deepStrictEqual(bar(b), [5, '']);
+        // a door open at the start has the bar first
+        const d = rig();
+        out(d, -1); d.feed(DOORS, 'CentralLockingSystemAndPanelStatus', door({ DRD: 'TUERKONTAKT_OFFEN' })); d.show(0, 'P');
+        d.run(3000, 0, 'P'); assert.strictEqual(d.eng._message(d.now()).text, 'Door open'); assert.strictEqual(bar(d)[1], '');
+        d.feed(DOORS, 'CentralLockingSystemAndPanelStatus', door({})); d.run(1000, 0, 'P');
+        assert.deepStrictEqual(bar(d), [6, 'Outside temperature -1 \u00b0C']);
+        // the demo's temperatures are not the car's
+        const e = rig();
+        out(e, 2); e.show(0, 'P'); e.eng.startDemo(); e.run(5000, 0, 'P');
+        assert.deepStrictEqual(bar(e), NONE);
+        // a new Check Control message: BMW's own display has the cluster, and shows it
+        const c = rig();
+        out(c, 5); c.show(50, 'D'); c.feed(CCM, 'basicList', [{ ccmId: 7, activeState: 'AKTIV' }]); out(c, 2); c.run(C.TIMING.ccHoldMs + C.TIMING.showHoldMs + 2000, 50, 'D');
+        assert.strictEqual(c.eng.decision.show, true); assert.strictEqual(bar(c)[1], '');
+        assert.ok(c.eng.tableLog.some((x) => /^Check Control 7: active$/.test(x.text)), JSON.stringify(c.eng.tableLog));
     },
     async 'M Track\'s own LIM ASSIST from the car\'s limiter signal: BMW\'s window only while the car does not say it'() {
         const { Live } = require(A + 'mt_probe');
@@ -1317,7 +1431,7 @@ module.exports = {
                 r.drive(0, 'P'); rpm(); r.go(33);
                 if (i > 60) worst = Math.max(worst, Math.abs(r.eng.glide.x - r.eng.demo.sim.at((r.now() - r.eng.demo.start) / 1000).rpm));
             }
-            assert.ok(worst < 450, 'engine at ' + idle + ': ' + Math.round(worst) + ' off at most');
+            assert.ok(worst < 560, 'engine at ' + idle + ': ' + Math.round(worst) + ' off at most');
             r.eng.stopDemo(''); rpm(); r.go(33);
             assert.strictEqual(r.eng.glide.x, idle);
         });

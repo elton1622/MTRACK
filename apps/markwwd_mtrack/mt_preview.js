@@ -89,6 +89,15 @@ function doorNotice(cv, P, k, msg) {
         edge.push(P(n.cx + x, n.lip + 0.0085 * d * d));
     }
     cv.polyline(edge, Math.max(1, 5 * k), ink);
+    if (msg[0] === 6) {          // 3 °C or colder: the snowflake (the text is a layer's)
+        const c = P(n.icon[0], n.icon[1]), arm = (a, r) => [c[0] + Math.sin(a) * r * k, c[1] - Math.cos(a) * r * k];
+        for (let i = 0; i < 6; i++) {
+            const a = i * Math.PI / 3;
+            cv.polyline([c, arm(a, 19)], Math.max(1, 2.4 * k), '#ffb819');
+            cv.polyline([arm(a - 0.33, 16), arm(a, 11), arm(a + 0.33, 16)], Math.max(1, 2.2 * k), '#ffb819');
+        }
+        return;
+    }
     const label = P(n.cx, n.baseline);
     cv.text(n.text, label[0], label[1], 35 * k, ink, { font: 'bold', literal: true, align: 'center' });
     doorCar(cv, P, k, n.icon, msg[1], 5);
@@ -246,7 +255,7 @@ function draw(cv, x0, y0, k, m) {
             }
         });
         // the message bar, the notice, or where BMW's own door picture is; the triangle by itself too
-        const msg = bgU.u_msg, style = msg[0], notice = style === 3 || style === 4;
+        const msg = bgU.u_msg, style = msg[0], notice = style === 3 || style === 4 || style === 6;
         if (style > 1 && style < 4) doorWindow(cv, P, k, notice ? C.PANELS.doorNotice.tri[1] - 24 : C.CAR.doorWindow.bottom.y + C.CAR.doorWindow.bottom.h);
         if (notice) doorNotice(cv, P, k, msg);
         else if (style === 1) messageBar(cv, P, k, msg);

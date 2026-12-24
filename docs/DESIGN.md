@@ -230,6 +230,17 @@ pieces of its bottom line then stood in the two windows. No signal says when the
   different times. 8 s was a careful guess; cluster-render's source has a door warning of 8.2 s from another car's log
   (docs/RESEARCH.md).
 
+## The warning at 3 °C or colder (0.5.9)
+
+BMW's display shows it in its bar under the speed, where "Door open." stands, and M Track covers that place. How it looks on the G21 and how long it stays has not been photographed
+yet, and no message M Track reads is known to say it. So M Track shows a warning of its own from the outside temperature (`mt_frost.js`): its notice (as with an open door,
+`u_msg.x` 6) with an amber snowflake in the small car's place and "Outside temperature +2.5 °C" (`PANELS.doorNotice.cold`: 23 px capitals, made to fit 396 px).
+
+- Due at 3.0 °C or colder with the engine running or the car moving, once; again after 6 °C or more (which also ends one that shows), or after 60 s parked with the engine off.
+- It shows for 12 s, once M Track shows and the bar is free: an open door and a Check Control message come first. Not free within 60 s: BMW's own display has shown it.
+- *BMW's own bar* (a setting) opens the window of an open door's second row (`u_msg.x` 5) for those 12 s instead. If BMW's bar goes earlier, its
+  mileage shows there.
+
 ## M Track's own speed-limit sign (0.3.4)
 
 On BMW's M cluster the recognized limit sits on the left wing's bottom edge, between the fuel dial and the bracket
@@ -244,6 +255,11 @@ the car says so (`none`, 0.4.8), and while a door is open. The KOMBI draws its o
 Track's sign needs the limit as a number, and shows only when it has one (`build({ sign })`; BMW's window is then
 closed). `mt_sign.js` reads it from the car's own signals as the G21 defines them (docs/RESEARCH.md) and says why when
 it does not; Diagnostics → Car signals shows that on its first line.
+
+**Motion (0.5.9, `mt_smooth.js` `SignPop`).** Another limit: the sign there draws together within 0.15 s, the new one opens in 0.38 s, to 1.08 times its size and
+back, and a soft reddish glow (`PANELS.limit.halo`, 26 px) fades within 1.1 s. `u_sign` has size and glow; the figure's layer is scaled about the sign's
+middle, so no glyph is written again. The sign stands as it is when M Track appears, after a gap of 0.4 s, and in BMW's flashing
+speed warning. No limit any more: it goes the same way; BMW's own sign in its place: at once.
 
 ## The dials as on the G21 (0.4.2)
 

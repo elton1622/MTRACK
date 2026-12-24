@@ -25,7 +25,8 @@ const Gd = require('./mt_guard');
 const Slots = require('./mt_slots');
 const { BcButton, BcPages, Peek, PAGE_ORDER } = require('./mt_bc');
 const { Telemetry } = require('./mt_telemetry');
-const { Glide, Lead, Pace } = require('./mt_smooth');
+const { Glide, Lead, Pace, SignPop } = require('./mt_smooth');
+const { Frost } = require('./mt_frost');
 const { DieselSim } = require('./mt_sim');
 const Sg = require('./mt_signals');
 const Probe = require('./mt_probe');
@@ -68,7 +69,7 @@ class Engine extends EventEmitter {
         this.pages = new BcPages();
         this.peek = new Peek();
         this.lights = new R.ShiftLights(C.SHIFT.perSide);
-        this.glide = new Glide();
+        this.glide = new Glide(this.get('revFeel'));
         this.glideAt = 0;
         this.lead = new Lead();
         this.sup = new Gd.Supervisor(T.showHoldMs);
@@ -80,6 +81,8 @@ class Engine extends EventEmitter {
         this.out = null;
         this.sig = null;
         this.timer = null;
+        this.after = null;         // the tick that waits for what came during a hold-up (_schedule)
+        this.lateUntil = null;     // after one: until when the car may still answer with its speed (_stoodStill)
         this.killed = false;
         this.restoreOn = false;
         this.demo = null;          // { start, sim } while a demo plays
@@ -107,6 +110,7 @@ class Engine extends EventEmitter {
         this.table = null;         // the cluster's slots as last reported, and what changed in them ({ at (clock), text })
         this.tableLog = [];
         this.doorNames = ''; this.doorMoveAt = null;
+        this.coldAt = null;        // when it was last due that BMW's display warns of 3 °C or colder
         this.hid = null;           // while hidden after having shown: { at, reason }
         this.still = { n: 0, max: 0, last: null };     // the app late with a frame while M Track shows: how often, the longest (ms)
         this.loopAt = null;
@@ -125,6 +129,9 @@ class Engine extends EventEmitter {
         this.lastArm = 0;
         this.warnAt = null;       // when BMW last warned about the car ahead
         this.pace = new Pace();   // the cruise control's picture in motion
+        this.pop = new SignPop(); // M Track's speed-limit sign in motion
+        this.frost = new Frost(); // the warning at 3 °C or colder, and the temperature it shows now (null: none)
+        this.frostNow = null;
         this.decision = { show: false, reason: 'starting', close: false };
         this.ticks = 0;
         this.rate = { msgs: new Rate(), frames: new Rate(), sent: new Rate(), read: new Rate() };
@@ -163,7 +170,8 @@ class Engine extends EventEmitter {
         this.stopped = true;
         if (this.timer) clearTimeout(this.timer);
         if (this.killTimer) clearInterval(this.killTimer);
-        this.timer = this.killTimer = null;
+        if (this.after) clearImmediate(this.after);
+        this.timer = this.killTimer = this.after = null;
         if (this.sig) this.sig.stop();
         if (this.probeTimer) clearTimeout(this.probeTimer);
         this.probeTimer = null;
@@ -233,12 +241,23 @@ class Engine extends EventEmitter {
         try { fs.unlinkSync(this.probeMark); } catch (e) { /* gone */ }
     }
 
-    /** The loop. It always goes on: a tick that throws is counted by the guard and the next one runs. */
+    /**
+     * The loop. It always goes on: a tick that throws is counted by the guard and the next one runs.
+     * After a hold-up (the head unit busy) the timer comes first and the car's values of that time wait behind it. They
+     * are read before the tick looks at their age: else the speed seems lost, and M Track is gone for a moment.
+     */
     _schedule(ms) {
         if (this.timer) clearTimeout(this.timer);
+        if (this.after) clearImmediate(this.after);
+        this.after = null;
+        const run = () => {
+            this.after = null;
+            if (this.stopped) return;
+            try { this.loopGuarded(); } finally { if (!this.stopped) this._schedule(this._nextMs()); }
+        };
         this.timer = setTimeout(() => {
             this.timer = null;
-            try { this.loopGuarded(); } finally { if (!this.stopped) this._schedule(this._nextMs()); }
+            if (this.loopAt !== null && this.mono() - this.loopAt >= T.stallMs) this.after = setImmediate(run); else run();
         }, ms);
     }
     /**
@@ -265,8 +284,12 @@ class Engine extends EventEmitter {
     /**
      * The app came late with a frame (the head unit busy): the cluster stood still, and from watchdogHoldMs on it faded.
      * Kept for Diagnostics > Car signals > Display, several in a row as one line.
+     * At a steady speed the car says it only when asked, and nobody asked meanwhile: this tick does, and the answer has
+     * lateMs. Only after a speed that was fresh when it began, and while the theme has not begun to fade.
      */
     _stoodStill(ms) {
+        const now = this.now(), a = this.tele.validAt('speed');
+        this.lateUntil = ms < T.watchdogHoldMs && a !== null && now - a - ms <= T.stallMs ? now + T.lateMs : null;
         const s = this.still, at = this._clock(new Date()), sec = (x) => (x / 1000).toFixed(1) + ' s';
         s.n++; s.max = Math.max(s.max, ms);
         const l = this.tableLog[this.tableLog.length - 1];
@@ -385,6 +408,7 @@ class Engine extends EventEmitter {
                         if (!x.active) { over(x.id); return; }
                         if (this.ccIds[x.id]) return;
                         if (!first) this.ccNewAt = now;
+                        this._noteSlots('Check Control ' + this._ccSay(x.id) + (first ? ': active since before' : ': active'));
                         this.ccIds[x.id] = ++this.ccSeq;
                         delete this.ccEnded[x.id];
                     });
@@ -412,6 +436,7 @@ class Engine extends EventEmitter {
                 const read = starting ? this.ccMsgKey === null || same : same && back;
                 this.ccMsgKey = key;
                 this._ccNames(v, true);
+                this._noteSlots('Check Control message ' + this._ccSay(this.ccLast && this.ccLast.id) + (read ? ': the last one, read back' : ': new'));
                 if (!read) { this.ccNewAt = now; this.log.info('new Check Control message: M Track gives way'); }
                 break;
             }
@@ -476,6 +501,8 @@ class Engine extends EventEmitter {
         const m = (this.ccLast && this.ccName[this.ccLast.id]) || (this.tele.get('ccText') === null ? list[list.length - 1] : null);
         if (m) this.tele.set('ccText', m.name.slice(0, 40));
     }
+    /** A message for the Display list: its number, and its name where the cluster has said it. */
+    _ccSay(id) { const m = this.ccName && this.ccName[id]; return (id === null || id === undefined ? 'without a number' : id) + (m && m.name ? ' "' + m.name.slice(0, 40) + '"' : ''); }
     /**
      * The active Check Control message to name: { m: { name, color } or null (its name is not known), red }. The one
      * that came last, by newCCMessage or by becoming active, whichever was later; one the car said is over is left
@@ -491,7 +518,8 @@ class Engine extends EventEmitter {
     /**
      * What the message bar says: an open door (while it is open), else a Check Control message's own name for
      * TIMING.msgShowMs after M Track came back from giving way to it. The triangle: 2 (amber) or 3 (red, while a red
-     * one is among them) while any Check Control message is active, else 1 (white) with a door open.
+     * one is among them) while any Check Control message is active, else 1 (white) with a door open. cold: the outside
+     * temperature while the warning at 3 °C or colder has the bar (_frost), which is after both.
      */
     _message(now) {
         const mask = D.doorMask(this.doorState);
@@ -508,7 +536,19 @@ class Engine extends EventEmitter {
         let text = '';
         if (mask) text = 'Door open';
         else if (active && num(this.ccNewAt) && now - this.ccNewAt >= 0 && now - this.ccNewAt < T.ccHoldMs + T.msgShowMs) text = cc.m ? cc.m.name : 'Check Control message';
-        return { text, doors: mask, triangle: active ? (cc.red ? 3 : 2) : (mask ? 1 : 0), view };
+        const m = { text, doors: mask, triangle: active ? (cc.red ? 3 : 2) : (mask ? 1 : 0), view };
+        if (!text && this.frostNow !== null && !this.demo) { m.cold = this.frostNow; if (this.get('coldBar') === 'bmw') m.view = 'bmwbar'; }
+        return m;
+    }
+    /** The warning that it is 3 °C or colder: BMW's own is in the bar M Track covers (mt_frost.js). */
+    _frost(now) {
+        const t = this.tele, rpm = t.get('rpm'), speed = t.get('speed'), stage = t.get('stage'), was = this.frostNow;
+        const running = (num(rpm) && rpm > 0) || (num(speed) && speed > T.parkedKmh);
+        const taken = num(this.ccNewAt) && now - this.ccNewAt >= 0 && now - this.ccNewAt < T.ccHoldMs;
+        const free = this.decision.show && !this.demo && !this.test && !this._message(now).text, due = this.frost.due;
+        this.frostNow = this.frost.at({ outside: t.get('outside'), running, parked: !running && (stage === 'P' || !stage) }, now, free, taken);
+        if (this.frost.due !== null && this.frost.due !== due) { this.coldAt = now; this._noteSlots(t.get('outside') + ' \u00b0C outside: BMW\'s display warns about now'); }
+        if ((was === null) !== (this.frostNow === null)) this._noteSlots(was === null ? 'M Track shows the warning' : 'M Track\'s warning is over');
     }
     /**
      * The speed limit M Track draws itself: { limit: km/h, off: in the dark part of the flash of BMW's speed warning }, or
@@ -523,6 +563,11 @@ class Engine extends EventEmitter {
         // own place
         if (r && !r.limit && !r.none && (this.probe.running ? this.probe.signDue(now) : this.probeTimer && this.probe.signs().length)) return { limit: 0, none: true };
         return r && r.limit ? { limit: r.limit, off: flashOff(r.warn, now) } : r && r.none ? { limit: 0, none: true } : null;
+    }
+    /** The same in motion while it changes: with its size and glow (mt_smooth.js SignPop). */
+    _sign(now) {
+        const s = this._limit(now), p = this.pop.at(s ? s.limit : null, now);
+        return s ? Object.assign({}, s, p) : null;
     }
     /**
      * LIM ASSIST as M Track draws it itself: { state: 0 off | 1 standby | 2 active, assist, set: the speed it is set to
@@ -585,6 +630,7 @@ class Engine extends EventEmitter {
         if (this.stopped) return;
         if (/^bcPage_/.test(key)) this.pages.set(this._pageList());
         if (key === 'bcMode') this.peek.cancel();
+        if (key === 'revFeel') this.glide.feel(this.get('revFeel'));
         if (key === 'enabled' && this.get('enabled') !== false) { this.guard.reset(); }
         // the watchdog off: the fade already armed must not play out
         if (key === 'watchdog' && this.get('watchdog') === false && this.out) { this.out.watchdog(false); this.lastArm = 0; }
@@ -643,6 +689,7 @@ class Engine extends EventEmitter {
             speedAt: t.get('speed') === null ? null : t.validAt('speed'),
             rpmAt: t.get('rpm') === null ? null : t.validAt('rpm'),
             speedStaleMs: get('speedTimeout'),
+            lateUntil: this.lateUntil,
             lastErrorAt: this.guard.lastErrorAt(),
             demo: !!(this.demo || this.test),
             moving: !parked,
@@ -691,7 +738,7 @@ class Engine extends EventEmitter {
         // and for the list in Diagnostics
         if (!shown || o.target !== 'shown') this.slotQuietAt = null; else if (this.slotQuietAt === null) this.slotQuietAt = now + 2000;
         const held = this.away && num(this.heldUntil) && now < this.heldUntil;
-        const watch = now - this.slotWatch < 3000 || (num(this.doorMoveAt) && now - this.doorMoveAt < T.slotDoorMs);
+        const watch = now - this.slotWatch < 3000 || (num(this.doorMoveAt) && now - this.doorMoveAt < T.slotDoorMs) || (num(this.coldAt) && now - this.coldAt < T.slotColdMs);
         const first = num(this.slotQuietAt) && now >= this.slotQuietAt;
         if (first) { this.slotQuietAt = Infinity; this.tableQuiet = null; }
         if (first || now - this.slotAskAt >= (held ? T.slotPollMs : watch ? T.slotWatchMs : Infinity) || now < this.slotAskAt) { this.slotAskAt = now; out.askSlots(); }
@@ -751,6 +798,7 @@ class Engine extends EventEmitter {
         const s = this._state(now);
         const was = this.decision.show, d = this.decision = this.sup.decide(s, now);
         this._noteShown(was, d, now);
+        this._frost(now);
         // the connection: closed for off / kill / error trip, else kept (hidden layers stay loaded)
         if (d.close) {
             if (this.out) { this.out.stop(); this.out = null; this.log.info('renderer connection closed: ' + d.reason); }
@@ -845,7 +893,7 @@ class Engine extends EventEmitter {
         return V.build({
             t, sc, cold, rpm: rpmShown, shift, mode: this.demo ? (t.mode || 'sport') : s.mode,
             bc: { page: this.pages.current(), index: this.pages.index(), count: this.pages.count() },
-            demo: !!this.demo, night, get: this.get, message: this._message(now), sign: this._limit(now), lim: this._lim(now), acc: acc && Object.assign(acc, { pace }),
+            demo: !!this.demo, night, get: this.get, message: this._message(now), sign: this._sign(now), lim: this._lim(now), acc: acc && Object.assign(acc, { pace }),
         });
     }
 
