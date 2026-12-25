@@ -499,7 +499,7 @@ void main() {
     float i = ${f(S.perSide - 1)} - j;
     float lit = clamp(u_lit - i, 0.0, 1.0);
     float t = i / ${f(S.perSide - 1)};
-    vec3 hot = u_mono > 0.5 ? u_white : (t < 0.5 ? u_c1 : (t < 0.8 ? u_c2 : u_red));
+    vec3 hot = u_mono > 0.5 ? u_white : (t < 0.5 ? u_c1 : (t < 0.85 ? u_c2 : u_red));
     if (u_flash.x > 0.5) { hot = u_red; lit = u_flash.y; }
     float vy = (p.y - (yc - ${f(S.h / 2)})) / ${f(S.h)};
     vec3 lamp = mix(hot * mix(1.18, 0.86, vy), min(hot * 1.15 + 0.12, 1.0), (1.0 - abs(vy * 2.0 - 1.0)) * 0.7);     // brightest along its middle
@@ -511,7 +511,7 @@ void main() {
     vec2 off = max(vec2(max(from - ds, ds - ${f(S.perSide * pitch - S.segGap)}), abs(p.y - yc) - ${f(S.h / 2)}), 0.0);
     float glow = max(1.0 - length(off) / ${f(S.glow.reach)}, 0.0), tg = (${f(S.perSide - 0.5)} - ds / ${f(pitch)}) / ${f(S.perSide - 1)};
     glow *= glow * on * ${f(S.glow.on)} * (1.0 - body);
-    vec3 halo = u_mono > 0.5 ? u_white : mix(mix(u_c1, u_c2, smoothstep(0.45, 0.6, tg)), u_red, smoothstep(0.74, 0.88, tg));
+    vec3 halo = u_mono > 0.5 ? u_white : mix(mix(u_c1, u_c2, smoothstep(0.45, 0.6, tg)), u_red, smoothstep(0.82, 0.94, tg));
     if (u_flash.x > 0.5) halo = u_red;
     float a = clamp(body + glow, 0.0, 1.0);
     vec3 sum = col * body + halo * glow;

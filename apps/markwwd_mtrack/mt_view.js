@@ -340,7 +340,7 @@ function build(input) {
     U.shift = {
         u_rect: [C.SHIFT.rect.x, C.SHIFT.rect.y, C.SHIFT.rect.w, C.SHIFT.rect.h], u_bright: [bright],
         u_lit: [input.shift ? Math.round(input.shift.lit * 100) / 100 : 0], u_flash: flashU, u_mono: [mono ? 1 : 0], u_ghost: [0],
-        u_c1: pal.warn, u_c2: [1.0, 0.40, 0.10], u_red: pal.red, u_unlit: pal.unlit, u_white: pal.lit,
+        u_c1: [1.0, 0.88, 0.05], u_c2: [1.0, 0.46, 0.04], u_red: pal.red, u_unlit: pal.unlit, u_white: pal.lit,
     };
     show.shift = get('shiftLights') !== false;
     // the dials: the needle in the left dial's frame (the right one is its mirror)

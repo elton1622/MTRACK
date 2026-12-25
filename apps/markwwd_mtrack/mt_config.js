@@ -101,9 +101,9 @@ const BRACKET = {
 
 /** Shift lights across the top, between the brackets' tops: lit from the outside in, invisible while off. */
 const SHIFT = {
-    rect: { x: 586, y: 10, w: 748, h: 54 },
-    perSide: 10, seg: 26, segGap: 8, centreGap: 36, h: 10, y: 34, sag: 8, slant: 5,
-    glow: { reach: 16, on: 0.42 },     // the lit ones' halo: how far it reaches, px, and how strong it is at their edge
+    rect: { x: 760, y: 120, w: 400, h: 72 },
+    perSide: 6, seg: 15, segGap: 8, centreGap: 56, h: 32, y: 156, sag: 0, slant: 6,
+    glow: { reach: 16, on: 0.46 },
 };
 
 /** The centre column: the gear with the setup bars beside it, the rule, the speed, a second speed in mph. */
