@@ -97,26 +97,35 @@ ${centre ? '' : `    vec2 zc = vec2(${f((left ? ZL : ZR).cx)}, ${f((left ? ZL : 
         if (abs(p.x - 324.0) < 17.0 && abs(p.y - 362.0) < 17.0) { uv = p - vec2(324.0, 362.0) + vec2(58.0, 19.0); paint = vec3(0.95); }
         float bx = p.x - 300.0, bw = 186.0;
         float cy = p.y - 290.0;
-        if (bx > -6.0 && bx < bw + 6.0 && abs(cy) < 9.0) {
+        if (bx > -6.0 && bx < bw + 6.0 && abs(cy) < 11.0) {
             float tx = clamp(bx / bw, 0.0, 1.0);
-            float rail = box(vec2(bx - bw * 0.5, cy), vec2(bw * 0.5, 2.2));
-            vec3 rCol = tx > 0.72 ? vec3(0.90, 0.12, 0.12) : vec3(0.36, 0.38, 0.42);
-            float notch = 1.0 - box(vec2(bx - bw * 0.5, cy), vec2(1.4, 3.6));
+            float rail = box(vec2(bx - bw * 0.5, cy), vec2(bw * 0.5, 2.3));
+            vec3 rCol = tx > 0.72 ? vec3(0.92, 0.12, 0.12) : vec3(0.34, 0.36, 0.40);
+            float notch = 1.0 - box(vec2(bx - bw * 0.5, cy), vec2(1.4, 3.8));
             col = mix(col, rCol, rail * notch);
             float fillEnd = u_pod.x * bw + cy * 0.45;
-            float fillM = smoothstep(-0.6, 0.6, bx) * (1.0 - smoothstep(fillEnd - 0.6, fillEnd + 0.6, bx)) * (1.0 - smoothstep(3.8, 4.7, abs(cy))) * step(0.01, u_pod.x);
-            vec3 fCol = u_pod.x > 0.75 ? vec3(0.96, 0.16, 0.14) : vec3(0.96, 0.97, 0.99) * (0.72 + 0.28 * (1.0 - smoothstep(-3.8, 3.8, cy)));
-            col = mix(col, fCol, fillM);
+            float ht = clamp(bx / max(fillEnd, 1.0), 0.0, 1.0);
+            float fillM = smoothstep(-0.6, 0.6, bx) * (1.0 - smoothstep(fillEnd - 0.6, fillEnd + 0.6, bx)) * (1.0 - smoothstep(4.1, 5.0, abs(cy))) * step(0.01, u_pod.x);
+            float grad = mix(0.20, 1.0, pow(ht, 1.25));
+            float vert = 0.78 + 0.24 * (1.0 - abs(cy) / 4.5);
+            vec3 baseC = u_pod.x > 0.75 ? vec3(0.98, 0.16, 0.14) : vec3(0.96, 0.97, 1.0);
+            float tipGlow = exp(-abs(bx - fillEnd) / 7.0) * (1.0 - smoothstep(4.0, 10.5, abs(cy))) * step(0.03, u_pod.x) * 0.16;
+            col += baseC * tipGlow;
+            col = mix(col, baseC * grad * vert, fillM);
         }
         float ty = p.y - 400.0;
-        if (bx > -6.0 && bx < bw + 6.0 && abs(ty) < 9.0) {
-            float rail2 = box(vec2(bx - bw * 0.5, ty), vec2(bw * 0.5, 2.2));
-            float notch2 = 1.0 - box(vec2(bx - bw * 0.5, ty), vec2(1.4, 3.6));
-            col = mix(col, vec3(0.36, 0.38, 0.42), rail2 * notch2);
+        if (bx > -6.0 && bx < bw + 6.0 && abs(ty) < 11.0) {
+            float rail2 = box(vec2(bx - bw * 0.5, ty), vec2(bw * 0.5, 2.3));
+            float notch2 = 1.0 - box(vec2(bx - bw * 0.5, ty), vec2(1.4, 3.8));
+            col = mix(col, vec3(0.34, 0.36, 0.40), rail2 * notch2);
             float fillEnd2 = u_pod.y * bw + ty * 0.45;
-            float fillM2 = smoothstep(-0.6, 0.6, bx) * (1.0 - smoothstep(fillEnd2 - 0.6, fillEnd2 + 0.6, bx)) * (1.0 - smoothstep(3.8, 4.7, abs(ty))) * step(0.01, u_pod.y);
-            vec3 fCol2 = vec3(0.96, 0.97, 0.99) * (0.72 + 0.28 * (1.0 - smoothstep(-3.8, 3.8, ty)));
-            col = mix(col, fCol2, fillM2);
+            float ht2 = clamp(bx / max(fillEnd2, 1.0), 0.0, 1.0);
+            float fillM2 = smoothstep(-0.6, 0.6, bx) * (1.0 - smoothstep(fillEnd2 - 0.6, fillEnd2 + 0.6, bx)) * (1.0 - smoothstep(4.1, 5.0, abs(ty))) * step(0.01, u_pod.y);
+            float grad2 = mix(0.20, 1.0, pow(ht2, 1.25));
+            float vert2 = 0.78 + 0.24 * (1.0 - abs(ty) / 4.5);
+            float tipGlow2 = exp(-abs(bx - fillEnd2) / 7.0) * (1.0 - smoothstep(4.0, 10.5, abs(ty))) * step(0.03, u_pod.y) * 0.16;
+            col += vec3(0.96, 0.97, 1.0) * tipGlow2;
+            col = mix(col, vec3(0.96, 0.97, 1.0) * grad2 * vert2, fillM2);
         }
     }
     if (u_ring.w > 0.0 && p.x < 500.0) {
@@ -184,7 +193,7 @@ ${centre ? '' : `    vec2 zc = vec2(${f((left ? ZL : ZR).cx)}, ${f((left ? ZL : 
     // speed-limit sign): a line between the brackets' "0"s whose ends turn down and fade, the triangle above its right
     // end, the car with its open doors under it in the bottom row.
     // Style 3 retains the KOMBI car, but draws the notice here. The other styles keep their existing bar.
-    if (u_mBadge > 0.5 && abs(pp.x - 960.0) < 46.0 && abs(pp.y - 102.0) < 16.0) {
+    if (u_mBadge > 0.5 && abs(pp.x - 960.0) < 64.0 && abs(pp.y - 102.0) < 28.0) {
         float H = 24.0;
         float u = (pp.x - 960.0) / H, v = (pp.y - 102.0) / H, y01 = v + 0.5;
         float aa = 0.65 / H, aaS = aa * 1.24;
@@ -194,18 +203,24 @@ ${centre ? '' : `    vec2 zc = vec2(${f((left ? ZL : ZR).cx)}, ${f((left ? ZL : 
         float sx = u + sl * y01;
         float sL = um - g - 3.0 * ws, sR = um - g;
         float b1 = um - g - 2.0 * ws, b2 = um - g - ws;
+        vec2 gS = max(vec2(max(sL - sx, sx - sR), abs(v) - 0.5), 0.0);
+        float glowS = exp(-dot(gS, gS) * 14.0) * 0.22;
+        vec3 sGlowCol = mix(vec3(0.14, 0.64, 0.96), vec3(0.92, 0.14, 0.18), smoothstep(sL, sR, sx));
+        vec2 gM = max(vec2(max(um - sx, u - (um + stepM + wS)), abs(v) - 0.5), 0.0);
+        float glowM = exp(-dot(gM, gM) * 11.0) * 0.24;
+        col += sGlowCol * glowS + vec3(0.76, 0.80, 0.88) * glowM;
         float sMask = smoothstep(sL - aaS, sL + aaS, sx) * (1.0 - smoothstep(sR - aaS, sR + aaS, sx)) * hy;
-        vec3 sCol = mix(vec3(0.14, 0.64, 0.94), vec3(0.09, 0.22, 0.58), smoothstep(b1 - aaS * 0.45, b1 + aaS * 0.45, sx));
-        sCol = mix(sCol, vec3(0.89, 0.12, 0.16), smoothstep(b2 - aaS * 0.45, b2 + aaS * 0.45, sx));
-        float sheen = 0.88 + 0.16 * (1.0 - smoothstep(0.0, 0.85, y01));
-        col = mix(col, sCol * sheen, sMask);
+        vec3 sCol = mix(vec3(0.14, 0.66, 0.96), vec3(0.09, 0.23, 0.62), smoothstep(b1 - aaS * 0.45, b1 + aaS * 0.45, sx));
+        sCol = mix(sCol, vec3(0.92, 0.12, 0.16), smoothstep(b2 - aaS * 0.45, b2 + aaS * 0.45, sx));
+        float sheen = 0.80 + 0.28 * exp(-pow((y01 - 0.28) / 0.32, 2.0)) + 0.08 * (1.0 - smoothstep(0.0, 0.18, y01));
+        col = mix(col, min(sCol * sheen, vec3(1.0)), sMask);
         float m1 = smoothstep(um - aaS, um + aaS, sx) * (1.0 - smoothstep(um + wS - aaS, um + wS + aaS, sx));
         float m2 = smoothstep(um + wS - wV - aa, um + wS - wV + aa, u) * (1.0 - smoothstep(um + wS - aa, um + wS + aa, u));
         float m3 = smoothstep(um + stepM - aaS, um + stepM + aaS, sx) * (1.0 - smoothstep(um + stepM + wS - aaS, um + stepM + wS + aaS, sx));
         float m4 = smoothstep(um + stepM + wS - wV - aa, um + stepM + wS - wV + aa, u) * (1.0 - smoothstep(um + stepM + wS - aa, um + stepM + wS + aa, u));
         float mMask = max(max(m1, m2), max(m3, m4)) * hy;
-        float mSheen = mix(1.06, 0.78, smoothstep(0.05, 0.78, y01)) + 0.08 * smoothstep(0.78, 1.0, y01);
-        col = mix(col, vec3(0.88, 0.90, 0.94) * mSheen, mMask);
+        float mChrome = mix(0.96, 0.66, smoothstep(0.18, 0.76, y01)) + 0.22 * exp(-pow((y01 - 0.22) / 0.22, 2.0)) + 0.14 * smoothstep(0.76, 1.0, y01);
+        col = mix(col, min(vec3(0.88, 0.91, 0.96) * mChrome, vec3(1.0)), mMask);
     }
     bool notice = u_msg.x > 2.5, bmwBar = u_msg.x > 4.5;
     vec2 mq = vec2(abs(pp.x - ${f(MS.cx)}), pp.y - ${f(MS.y)});
@@ -358,7 +373,7 @@ void main() {
     float rim = (1.0 - smoothstep(6.0, 25.0, dO)) + smoothstep(-16.0, 0.0, dI);
     vec3 band = u_unlit * vec3(1.12, 1.15, 1.20) + u_silver * (0.18 * rim + 0.075 * fold);
     float under = p.y - u_ptr.x;
-    float trail = u_style.x > 1.5 ? 1.0 : (u_style.x > 0.5 ? exp(-max(under, 0.0) / 128.0) : 0.0);
+    float trail = u_style.x > 1.5 ? 1.0 : (u_style.x > 0.5 ? exp(-max(under, 0.0) / 96.0) : 0.0);
     vec2 grid = abs(fract((p - vec2(0.0, u_ptr.x)) / 7.0) - 0.5);
     float mesh = smoothstep(0.32, 0.49, max(grid.x, grid.y));
     float below = has * smoothstep(2.5, 6.5, under) * trail;
@@ -370,12 +385,12 @@ void main() {
     vec3 zc = mix(u_warn, u_red, smoothstep(u_zone.y - 0.004, u_zone.y + 0.004, s));
     band = mix(band, zc, 0.22 * zs * (1.0 - smoothstep(7.0, 22.0, dO)));
     vec4 acc = vec4(band * body, body);
-    float rail = (1.0 - smoothstep(1.8, 2.8, abs(dO - 1.0))) * inY;
-    float slit = (1.0 - smoothstep(2.2, 3.2, abs(dO - 6.0))) * inY;
-    float bevel = (1.0 - smoothstep(0.8, 1.8, abs(dO - 10.0))) * inY;
+    float rail = (1.0 - smoothstep(1.5, 2.4, abs(dO - 1.0))) * inY;
+    float slit = (1.0 - smoothstep(2.0, 3.0, abs(dO - 5.5))) * inY;
+    float bevel = (1.0 - smoothstep(0.7, 1.6, abs(dO - 9.5))) * inY;
     acc = over(acc, vec3(0.006, 0.01, 0.025), slit);
     acc = over(acc, u_num, rail);
-    acc = over(acc, u_num * 0.88, bevel);
+    acc = over(acc, u_silver * 0.68, bevel);
     acc = over(acc, zc, zs * (1.0 - smoothstep(2.0, 3.0, abs(dO - 10.5))) * inY);
     acc = over(acc, u_silver * (0.83 + 0.33 * fold), (1.0 - smoothstep(0.65, 1.65, abs(dI))) * inY);
     // The silver shoes at both ends extend a few pixels past the scale.
@@ -605,7 +620,7 @@ void main() {
         float under = u_foot.w * clamp(1.15 - out_ / u_span.x, 0.0, 1.0);
         under = clamp(side - lower + under + 0.5, 0.0, 1.0) * step(0.05, under);
         blade *= 1.0 - smoothstep(mix(${f(N.solid)}, 0.2, under), mix(1.0, 0.85, under), progress);
-        vec3 bar = mix(vec3(u_red.r, u_red.g + 0.23, u_red.b + 0.07), vec3(u_red.r * 0.95, u_red.g + 0.16, u_red.b + 0.07), smoothstep(-9.0, 9.0, along));
+        vec3 bar = mix(vec3(u_red.r, u_red.g + 0.07, u_red.b + 0.03), vec3(u_red.r * 0.94, u_red.g + 0.02, u_red.b + 0.02), smoothstep(-9.0, 9.0, along));
         acc = over(acc, bar * mix(1.0, 0.6, under), blade);
     }
     // the soft light inside the scale is the sheet's level under the print's; the fill covers it
