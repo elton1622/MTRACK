@@ -1,7 +1,7 @@
 {
   "id": "markwwd_mtrack",
   "title": "M Track",
-  "description": "A digital cluster for iDrive 7 in the layout of BMW's M cluster: rev brackets, a large gear with km/h and optional mph, tyre pressures, fuel and oil dials, shift lights and a BC panel, per driving mode. By markwwd.",
+  "description": "A customized BMW iDrive 7 M-View digital cluster designed to get as close as possible to a true 1:1 OEM M cluster replica. Based on M Track — full credit to the original author markwwd.",
   "version": "0.6.0",
   "vendor": "markwwd",
   "loggingId": "OAMT",
@@ -10,7 +10,7 @@
   "texts": {
     "de": {
       "title": "M Track",
-      "description": "Ein digitales Kombiinstrument für iDrive 7 im Layout von BMWs M-Kombiinstrument: Drehzahlklammern, großer Gang mit km/h und optional mph, Reifendrücke, Tank- und Öltemperaturanzeige, Schaltblitze und ein BC-Feld, je Fahrmodus. Von markwwd."
+      "description": "A customized BMW iDrive 7 M-View digital cluster designed to get as close as possible to a true 1:1 OEM M cluster replica. Based on M Track — full credit to the original author markwwd."
     }
   },
   "signals": {
