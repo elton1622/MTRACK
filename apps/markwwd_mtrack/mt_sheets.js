@@ -34,27 +34,19 @@ function bracketSheet(side, scale, opts) {
     const sh = new Sheet(r.w, r.h, r.x, r.y);
     const B = C.BRACKET;
     const showNum = opts && opts.numerals ? opts.numerals : 'both';
-    const minorSh = new Sheet(r.w, r.h, r.x, r.y);
     G.scaleMarks(scale.max).forEach((m) => {
         const y = G.bracketY(m.s), w = G.bracketWidth(y), xo = G.bracketOuterX(y);
-        const x0 = m.major ? xo + 0.5 : xo + 9.2;
-        const x1 = xo + w * (m.major ? B.tick.major : B.tick.minor);
-        const h0 = m.major ? 2.65 : 1.50;
-        const h1 = m.major ? 1.15 : 0.80;
-        const poly = [[x0, y - h0], [x1, y - h1], [x1, y + h1], [x0, y + h0]]
-            .map((p) => [G.mirrorX(p[0], side), p[1]]);
-        (m.major ? sh : minorSh).fill(poly);
+        if (m.major) {
+            const x0 = xo + 1.2, x1 = xo + w * B.tick.major;
+            const h0 = 2.45, h1 = 1.10;
+            sh.fill([[x0, y - h0], [x1, y - h1], [x1, y + h1], [x0, y + h0]]
+                .map((p) => [G.mirrorX(p[0], side), p[1]]));
+        }
         if (m.label !== null && (showNum === 'both' || (showNum === 'left' && side < 0))) {
             const n = numeralPos(m.s, side);
             sh.text(F.track, m.label, n.x, n.baseline, B.numeral.cap, { align: n.align });
         }
     });
-    for (let i = 0; i < minorSh.data.length; i++) {
-        if (minorSh.data[i] > 0) {
-            const v = Math.round(minorSh.data[i] * 0.82);
-            if (v > sh.data[i]) sh.data[i] = v;
-        }
-    }
     return { rect: r, sheet: sh };
 }
 

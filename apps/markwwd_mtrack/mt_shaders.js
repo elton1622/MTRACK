@@ -89,8 +89,10 @@ ${centre ? '' : `    vec2 zc = vec2(${f((left ? ZL : ZR).cx)}, ${f((left ? ZL : 
         vec2 d = vec2(left - x, max(top - p.y, p.y - ${f(W.bottom)}));
         float sd = length(max(d + ${f(W.round)}, vec2(0.0))) + min(max(d.x, d.y) + ${f(W.round)}, 0.0) - ${f(W.round)};
         float fade = 1.0 - smoothstep(448.0, 594.0, x);
-        vec3 blue = vec3(0.016, 0.018, 0.022) * (1.0 + 0.42 * smoothstep(190.0, 510.0, x));
-        col += fade * (blue * edge(sd) + vec3(0.17, 0.18, 0.20) * edge(abs(sd) - 0.75));
+        float wingGrad = (0.68 + 0.48 * smoothstep(185.0, 470.0, x)) * (0.78 + 0.32 * (1.0 - smoothstep(170.0, 565.0, p.y)));
+        float innerRim = exp(min(sd, 0.0) / 26.0) * 0.032;
+        vec3 wingCol = vec3(0.056, 0.059, 0.064) * wingGrad + vec3(innerRim);
+        col += fade * (wingCol * edge(sd) + vec3(0.22, 0.23, 0.25) * edge(abs(sd) - 0.75));
     }
 `}${left ? `    if (u_pod.z > 0.5 && p.x > 260.0 && p.x < 515.0 && p.y > 220.0 && p.y < 430.0) {
         if (abs(p.x - 324.0) < 16.0 && abs(p.y - 250.0) < 17.0) { uv = p - vec2(324.0, 250.0) + vec2(20.0, 19.0); paint = vec3(0.95); }
@@ -359,19 +361,27 @@ void main() {
     float k = inversesqrt(1.0 + slope * slope);
     float dO = (p.x - xo) * k, dI = (p.x - xi) * k;
     float art = texture2D(u_sheet, v_uv).r * u_style.z;
-    // most of the layer lies beside the band: numerals and nothing else
     if (dO < -4.0 || dI > 4.0) { gl_FragColor = vec4(u_num * art / max(art, 0.001) * u_bright, art * u_alive); return; }
     vec3 c3 = mix(vec3(${f(fit.lo[0])}, ${f(fit.lo[1])}, ${f(fit.lo[2])}), vec3(${f(fit.up[0])}, ${f(fit.up[1])}, ${f(fit.up[2])}), up);
     float poly = tt * (c3.x + tt * (c3.y + tt * c3.z));
     float s = ${f(fit.sBend)} + mix(-poly, poly, up);
+    // Tacche intermedie a punta V entrante sul bordo esterno (0.5, 1.5, 2.5, 3.5, 4.5, 5.5)
+    float dsdy = (c3.x + tt * (2.0 * c3.y + 3.0 * c3.z * tt)) / mix(${f(dnH)}, ${f(upH)}, up);
+    float ms = fract(s * 6.0) - 0.5;
+    float dyN = abs(ms) / max(6.0 * dsdy, 0.0001);
+    float tipR = 1.15, nD = 11.0, nHW = 9.0, nK = nD / nHW;
+    float nRoot = sqrt(dyN * dyN + tipR * tipR);
+    float nH = max(0.0, nD - nK * (nRoot - tipR));
+    float dNdy = step(0.001, nH) * nK * (dyN / nRoot) * sign(ms);
+    float slN = slope + dNdy;
+    float dON = (p.x - (xo + nH)) * inversesqrt(1.0 + slN * slN);
     float inY = smoothstep(${f(B.top - 0.5)}, ${f(B.top + 0.5)}, p.y) * (1.0 - smoothstep(${f(B.bottom - 0.5)}, ${f(B.bottom + 0.5)}, p.y));
-    float body = smoothstep(-0.5, 0.5, dO) * (1.0 - smoothstep(-0.5, 0.5, dI)) * inY;
+    float body = smoothstep(-0.5, 0.5, dON) * (1.0 - smoothstep(-0.5, 0.5, dI)) * inY;
     float q = clamp((p.x - xo) / w, 0.0, 1.0);
     float has = step(0.0, u_rpm);
-    // Brushed glass in a double rail. The middle of the bend catches the light.
     float fold = 1.0 - smoothstep(0.20, 0.62, tt);
-    float rim = (1.0 - smoothstep(6.0, 25.0, dO)) + smoothstep(-16.0, 0.0, dI);
-    vec3 band = u_unlit * vec3(1.12, 1.15, 1.20) + u_silver * (0.18 * rim + 0.075 * fold);
+    float rim = (1.0 - smoothstep(2.5, 22.0, dON)) + smoothstep(-16.0, 0.0, dI);
+    vec3 band = u_unlit * vec3(1.16, 1.19, 1.24) + u_silver * (0.17 * rim + 0.08 * fold);
     float under = p.y - u_ptr.x;
     float trail = u_style.x > 1.5 ? 1.0 : (u_style.x > 0.5 ? exp(-max(under, 0.0) / 96.0) : 0.0);
     vec2 grid = abs(fract((p - vec2(0.0, u_ptr.x)) / 7.0) - 0.5);
@@ -383,24 +393,20 @@ void main() {
     if (s > u_zone.z && s > u_rpm) band = mix(band, u_warn * 0.58, step(0.5, fract((p.x + p.y) / 9.0)));
     float zs = smoothstep(u_zone.x - 0.002, u_zone.x + 0.002, s);
     vec3 zc = mix(u_warn, u_red, smoothstep(u_zone.y - 0.004, u_zone.y + 0.004, s));
-    band = mix(band, zc, 0.22 * zs * (1.0 - smoothstep(7.0, 22.0, dO)));
+    band = mix(band, zc, 0.24 * zs * (1.0 - smoothstep(4.0, 20.0, dON)));
     vec4 acc = vec4(band * body, body);
-    float rail = (1.0 - smoothstep(1.5, 2.4, abs(dO - 1.0))) * inY;
-    float slit = (1.0 - smoothstep(2.0, 3.0, abs(dO - 5.5))) * inY;
-    float bevel = (1.0 - smoothstep(0.7, 1.6, abs(dO - 9.5))) * inY;
-    acc = over(acc, vec3(0.006, 0.01, 0.025), slit);
+    float rail = (1.0 - smoothstep(1.25, 2.25, abs(dON - 0.9))) * inY;
+    float zoneBar = zs * (1.0 - smoothstep(1.5, 2.5, abs(dON - 5.2))) * inY;
     acc = over(acc, u_num, rail);
-    acc = over(acc, u_silver * 0.68, bevel);
-    acc = over(acc, zc, zs * (1.0 - smoothstep(2.0, 3.0, abs(dO - 10.5))) * inY);
-    acc = over(acc, u_silver * (0.83 + 0.33 * fold), (1.0 - smoothstep(0.65, 1.65, abs(dI))) * inY);
-    // The silver shoes at both ends extend a few pixels past the scale.
+    acc = over(acc, zc, zoneBar);
+    acc = over(acc, u_silver * (0.78 + 0.30 * fold), (1.0 - smoothstep(0.6, 1.55, abs(dI))) * inY);
     float endY = max(p.y - ${f(B.bottom)}, ${f(B.top)} - p.y);
     float cap = clamp(endY / 14.0, 0.0, 1.0);
     float shoe = max(max(-dO + 8.0 * cap * cap, dI), max(-endY, endY - 14.0));
     acc = over(acc, mix(vec3(0.12, 0.11, 0.18), u_silver, smoothstep(-2.2, -0.5, shoe)), (1.0 - smoothstep(-0.5, 0.5, shoe)) * (1.0 - cap * 0.72));
     acc = over(acc, u_num, art);
     float pd = abs(under);
-    float px = smoothstep(9.0, 11.0, dO) * (1.0 - smoothstep(-0.8, 0.6, dI));
+    float px = smoothstep(2.2, 4.2, dON) * (1.0 - smoothstep(-0.8, 0.6, dI));
     float halfBar = ${f(B.pointer.h / 2)};
     float bar = has * px * (1.0 - smoothstep(halfBar - 0.6, halfBar + 0.6, pd));
     float glow = has * px * exp(-max(pd - halfBar, 0.0) / 5.5) * (1.0 - bar) * u_style.y;
@@ -408,6 +414,8 @@ void main() {
     acc = over(acc, vec3(0.09, 0.015, 0.03), has * px * (1.0 - smoothstep(halfBar + 1.0, halfBar + 2.0, pd)));
     acc = over(acc, mix(u_red, vec3(1.0, 0.71, 0.57), 0.84 - 0.7 * smoothstep(0.5, halfBar, pd)), bar);
     gl_FragColor = vec4(acc.rgb / max(acc.a, 0.001) * u_bright, clamp(acc.a, 0.0, 1.0) * u_alive);
+}
+`;
 }
 `;
 }
@@ -605,29 +613,26 @@ void main() {
     acc = over(acc, u_num, marks);
     acc = over(acc, red, ${tick(T.fuel[2])} * (1.0 - oil));
 
+    float visible = u_strip > 0.5 || p.y < ${f(stripY)} ? 1.0 : 0.0;
+    float isGlow = (1.0 - low) * (1.0 - high) * step(458.0, p.y) * (1.0 - step(252.0, p.x)) * (1.0 - smoothstep(${f(gc.glow.level + 0.02)}, ${f(gc.glow.level + 0.16)}, ink));
+    // Sfumatura grigio-fumo lungo tutta la curva interna, coordinata con i riquadri laterali
+    acc = over(acc, vec3(0.20, 0.21, 0.23), ink * isGlow * 1.18 * (1.0 - lit * 0.35) * visible);
+
     if (u_value >= 0.0 && p.y < ${f(stripY)}) {
-        // grey, as BMW's; amber in reserve and with hot oil, red from critical (u_zone: cold, hot, critical, reserve)
-        vec3 fill = mix(u_silver, u_lit, 0.5) * 0.86;
-        if (u_zone.w > 0.5) fill = u_warn;
-        if (oil > 0.5 && u_value >= u_zone.y) fill = u_value >= u_zone.z ? u_red : u_warn;
-        // the fill's edge line (the sheet's level above the body's) is light, the body dimmer
+        vec3 fill = vec3(0.17, 0.18, 0.20);
+        if (u_zone.w > 0.5) fill = u_warn * 0.45;
+        if (oil > 0.5 && u_value >= u_zone.y) fill = (u_value >= u_zone.z ? u_red : u_warn) * 0.48;
         float rim = smoothstep(${f(gc.body + 0.02)}, ${f(gc.body + 0.3)}, sweep);
-        acc = over(acc, mix(fill, mix(u_num, fill, 0.2) * 0.92, rim), mix(sweep * ${f(0.65 / gc.body)}, sweep, rim) * lit);
-        // the needle: its foot cut along the scale, the piece up to the fold brighter and more orange than the rest, which
-        // fades out toward the tip; at the low end its underside shows, darker and gone sooner
+        acc = over(acc, mix(fill, vec3(0.46, 0.48, 0.52), rim), mix(sweep * 1.08, sweep * 0.56, rim) * lit);
         float progress = clamp((along + u_span.x) / u_span.y, 0.0, 1.0);
         float blade = clamp(side - upper + 0.5, 0.0, 1.0) * clamp(lower - side + 0.5, 0.0, 1.0) * clamp(dot(d, u_foot.xy) + u_foot.z + 0.5, 0.0, 1.0);
         float under = u_foot.w * clamp(1.15 - out_ / u_span.x, 0.0, 1.0);
         under = clamp(side - lower + under + 0.5, 0.0, 1.0) * step(0.05, under);
         blade *= 1.0 - smoothstep(mix(${f(N.solid)}, 0.2, under), mix(1.0, 0.85, under), progress);
-        vec3 bar = mix(vec3(u_red.r, u_red.g + 0.07, u_red.b + 0.03), vec3(u_red.r * 0.94, u_red.g + 0.02, u_red.b + 0.02), smoothstep(-9.0, 9.0, along));
+        vec3 bar = mix(vec3(u_red.r, u_red.g + 0.08, u_red.b + 0.04), vec3(u_red.r * 0.94, u_red.g + 0.02, u_red.b + 0.02), smoothstep(-9.0, 9.0, along));
         acc = over(acc, bar * mix(1.0, 0.6, under), blade);
     }
-    // the soft light inside the scale is the sheet's level under the print's; the fill covers it
-    float soft = (1.0 - low) * (1.0 - high) * step(480.0, p.y) * (1.0 - smoothstep(${f(gc.glow.level + 0.02)}, ${f(gc.glow.level + 0.2)}, ink));
-    ink *= 1.0 - soft * (u_value < 0.0 ? 0.0 : max(lit, smoothstep(-16.0, 0.0, side)));
-    float visible = u_strip > 0.5 || p.y < ${f(stripY)} ? 1.0 : 0.0;
-    acc = over(acc, mix(printCol, u_silver, soft), ink * visible);
+    acc = over(acc, printCol, ink * (1.0 - isGlow) * visible);
     gl_FragColor = vec4(acc.rgb / max(acc.a, 0.001) * u_bright, clamp(acc.a, 0.0, 1.0) * u_alive);
 }
 `;
