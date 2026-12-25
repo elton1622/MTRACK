@@ -548,12 +548,8 @@ void main() {
  * all maths except the text.
  */
 function gauge() {
-    const stripY = G.toDesign(G.zoomOf('left'), 0, C.CAR.stripY)[1];   // BMW's bottom row, in the dials' design coordinates
-    const gc = C.GAUGE, N = gc.needle, foot = gc.line.lower[gc.line.lower.length - 1], R = gc.returns.bottom;
-    const fall = (foot[1] - R[1]) / (R[0] - foot[0]);
-    const vec = (a) => 'vec' + a.length + '(' + a.map(f).join(', ') + ')';
-    const tick = (t) => 'tick(p, ' + vec(t[0].concat(t[1])) + ', lit)';
-    const T = gc.ticks;
+    const stripY = G.toDesign(G.zoomOf('left'), 0, C.CAR.stripY)[1];
+    const gc = C.GAUGE, N = gc.needle;
     return HEAD + OVER + `
 uniform float u_side;
 uniform float u_value;
@@ -570,12 +566,6 @@ uniform vec3 u_cold;
 uniform vec3 u_silver;
 uniform vec3 u_num;
 uniform sampler2D u_sheet;
-/* a free tick from t.xy to t.zw; the fill covers all but its outer end */
-float tick(vec2 p, vec4 t, float lit) {
-    vec2 d = t.zw - t.xy;
-    float k = clamp(dot(p - t.xy, d) / dot(d, d), 0.0, mix(1.0, 0.22, lit));
-    return clamp(${f(T.w / 2 + 0.5)} - length(p - t.xy - k * d), 0.0, 1.0);
-}
 void main() {
     vec2 p = u_rect.xy + v_uv * u_rect.zw;
     if (u_side > 0.0) p.x = 1920.0 - p.x;
@@ -585,21 +575,20 @@ void main() {
     float sweep = texture2D(u_sheet, uv + vec2(0.0, 0.5)).r;
     vec4 acc = vec4(0.0);
 
-    // the scale's coloured ends by their place: red reserve, or the oil dial's blue and red
-    vec3 red = vec3(u_red.r * 0.95, u_red.g * 0.9, u_red.b * 1.6);
-    float low = step(mix(${f(gc.ends.fuel.bottomX)}, ${f(gc.ends.oil.bottomX)}, oil), p.x) * step(${f(foot[1] - 11)} - max(p.x - ${f(foot[0])}, 0.0) * ${f(fall)}, p.y);
-    float high = oil * step(p.y, ${f(gc.ends.oil.topY)}) * step(p.x, 155.0);
+    // Zone colorate esatte: rosso riserva / blu olio freddo (esclusa cornice esterna grigia) + rosso olio caldo completo
+    vec3 red = vec3(0.96, 0.11, 0.13);
+    float lowYMin = 629.5 - max(p.x - 251.0, 0.0) * 0.36;
+    float low = step(mix(${f(gc.ends.fuel.bottomX)}, ${f(gc.ends.oil.bottomX)}, oil), p.x) * step(lowYMin, p.y) * step(p.y, 644.8);
+    float uTop = clamp((500.0 - p.y) / 49.0, 0.0, 1.0);
+    float xTopMid = 114.2 + 23.8 * uTop * uTop;
+    float high = oil * step(xTopMid, p.x) * max(step(p.y, 463.0), step(p.y, ${f(gc.ends.oil.topY)}) * step(p.x, 160.0));
     vec3 printCol = mix(u_num, mix(red, u_cold, oil), low);
     printCol = mix(printCol, red, high);
-    // the symbol outside the scale: the pump amber in reserve, COLD only while the oil is cold
-    if (p.y > 590.0 && p.x < 147.0 + 0.8 * (p.y - 590.0)) {
-        printCol = u_zone.w > 0.5 ? u_warn : u_num * 0.86;
-        // oil COLD label removed
+    if (oil < 0.5 && p.y > 564.0 && p.x < 140.0) {
+        printCol = u_zone.w > 0.5 ? u_warn : u_num * 0.90;
     }
 
     vec2 d = p - u_ptr.xy;
-    // the needle in its fold's frame: along it, and across toward empty; its edges run straight to either side of the fold,
-    // which is a little round
     float along = dot(d, u_ptr.zw);
     float side = dot(d, vec2(-u_ptr.w, u_ptr.z));
     float fold = sqrt(along * along + 9.0), out_ = 0.5 * (fold - along), in_ = 0.5 * (fold + along);
@@ -607,27 +596,22 @@ void main() {
     float lower = u_edge.y * out_ - u_edge.w * in_ + u_edge.z;
     float lit = u_value < 0.0 ? 0.0 : smoothstep(-0.7, 0.7, side - lower - ${f(N.gap)}) * smoothstep(0.0, 0.04, u_value);
 
-    // the free ticks: under the fill
-    float marks = mix(max(${tick(T.fuel[0])}, ${tick(T.fuel[1])}), max(${tick(T.oil[0])}, ${tick(T.oil[1])}), oil);
-    acc = over(acc, u_num, marks);
-    acc = over(acc, red, ${tick(T.fuel[2])} * (1.0 - oil));
-
     float visible = u_strip > 0.5 || p.y < ${f(stripY)} ? 1.0 : 0.0;
-    float isGlow = (1.0 - low) * (1.0 - high) * step(458.0, p.y) * (1.0 - step(252.0, p.x)) * (1.0 - smoothstep(${f(gc.glow.level + 0.02)}, ${f(gc.glow.level + 0.16)}, ink));
-    acc = over(acc, vec3(0.20, 0.21, 0.23), ink * isGlow * 1.18 * (1.0 - lit * 0.35) * visible);
+    float isGlow = (1.0 - low) * (1.0 - high) * step(456.0, p.y) * (1.0 - step(250.0, p.x)) * (1.0 - smoothstep(${f(gc.glow.level + 0.02)}, ${f(gc.glow.level + 0.10)}, ink));
+    acc = over(acc, vec3(0.24, 0.25, 0.27), ink * isGlow * 1.15 * (1.0 - lit * 0.65) * visible);
 
     if (u_value >= 0.0 && p.y < ${f(stripY)}) {
-        vec3 fill = vec3(0.17, 0.18, 0.20);
-        if (u_zone.w > 0.5) fill = u_warn * 0.45;
-        if (oil > 0.5 && u_value >= u_zone.y) fill = (u_value >= u_zone.z ? u_red : u_warn) * 0.48;
+        vec3 fill = vec3(0.42, 0.44, 0.47);
+        if (u_zone.w > 0.5) fill = u_warn * 0.55;
+        if (oil > 0.5 && u_value >= u_zone.y) fill = (u_value >= u_zone.z ? red : u_warn) * 0.58;
         float rim = smoothstep(${f(gc.body + 0.02)}, ${f(gc.body + 0.3)}, sweep);
-        acc = over(acc, mix(fill, vec3(0.46, 0.48, 0.52), rim), mix(sweep * 1.08, sweep * 0.56, rim) * lit);
+        acc = over(acc, mix(fill, vec3(0.78, 0.80, 0.84), rim), mix(sweep * 1.15, sweep * 0.88, rim) * lit);
         float progress = clamp((along + u_span.x) / u_span.y, 0.0, 1.0);
         float blade = clamp(side - upper + 0.5, 0.0, 1.0) * clamp(lower - side + 0.5, 0.0, 1.0) * clamp(dot(d, u_foot.xy) + u_foot.z + 0.5, 0.0, 1.0);
         float under = u_foot.w * clamp(1.15 - out_ / u_span.x, 0.0, 1.0);
         under = clamp(side - lower + under + 0.5, 0.0, 1.0) * step(0.05, under);
         blade *= 1.0 - smoothstep(mix(${f(N.solid)}, 0.2, under), mix(1.0, 0.85, under), progress);
-        vec3 bar = mix(vec3(u_red.r, u_red.g + 0.08, u_red.b + 0.04), vec3(u_red.r * 0.94, u_red.g + 0.02, u_red.b + 0.02), smoothstep(-9.0, 9.0, along));
+        vec3 bar = mix(vec3(1.0, 0.14, 0.14), vec3(0.95, 0.05, 0.07), smoothstep(-8.0, 10.0, along));
         acc = over(acc, bar * mix(1.0, 0.6, under), blade);
     }
     acc = over(acc, printCol, ink * (1.0 - isGlow) * visible);

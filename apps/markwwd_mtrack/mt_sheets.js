@@ -227,7 +227,7 @@ function gaugeLabelPos(s, side) {
 function figure(sh, v, x, y, h) {
     if (v.length > 1 && v !== '1/2') {
         const hh = v.length >= 3 ? h * 0.88 : h * 0.94;
-        const chs = v.split(''), ws = chs.map((c) => (c === '1' ? 0.62 : 0.90) * hh), gap = hh * 0.10;
+        const chs = v.split(''), ws = chs.map((c) => (c === '1' ? 0.54 : 0.80) * hh), gap = hh * 0.11;
         const tot = ws.reduce((a, b) => a + b, 0) + gap * (chs.length - 1);
         let pen = x - tot / 2;
         chs.forEach((c, i) => { figure(sh, c, pen + ws[i] / 2, y, hh); pen += ws[i] + gap; });
@@ -235,22 +235,22 @@ function figure(sh, v, x, y, h) {
     }
     const bar = (x0, y0, x1, y1) => sh.fill([[x + x0 * h, y + y0 * h], [x + x1 * h, y + y0 * h], [x + x1 * h, y + y1 * h], [x + x0 * h, y + y1 * h]]);
     if (v === '1/2') {
-        figure(sh, '1', x - 11.6, y - 3.8, h * 0.72);
-        sh.line(x - 6.2, y + 10.6, x + 4.2, y - 10.2, 3.3);
-        figure(sh, '2', x + 10.6, y + 4.8, h * 0.72);
+        figure(sh, '1', x - 13.4, y - 1.5, h * 0.80);
+        sh.line(x - 5.4, y + 9.2, x + 2.4, y - 9.2, 3.1);
+        figure(sh, '2', x + 11.4, y + 1.5, h * 0.80);
     } else if (v === '1') {
-        sh.fill([[x - 0.34 * h, y - 0.5 * h], [x + 0.14 * h, y - 0.5 * h], [x + 0.14 * h, y - 0.24 * h], [x - 0.20 * h, y - 0.24 * h], [x - 0.34 * h, y - 0.31 * h]]);
-        bar(-0.04, -0.5, 0.31, 0.5);
+        sh.fill([[x - 0.30 * h, y - 0.5 * h], [x + 0.14 * h, y - 0.5 * h], [x + 0.14 * h, y - 0.25 * h], [x - 0.18 * h, y - 0.25 * h], [x - 0.30 * h, y - 0.32 * h]]);
+        bar(-0.04, -0.5, 0.28, 0.5);
     } else if (v === '2') {
-        bar(-0.47, -0.5, 0.45, -0.23); bar(0.16, -0.46, 0.47, 0.12); bar(-0.46, -0.13, 0.46, 0.13); bar(-0.47, -0.09, -0.16, 0.46); bar(-0.47, 0.23, 0.47, 0.5);
+        bar(-0.42, -0.5, 0.40, -0.24); bar(0.14, -0.46, 0.42, 0.11); bar(-0.41, -0.12, 0.41, 0.12); bar(-0.42, -0.09, -0.14, 0.46); bar(-0.42, 0.24, 0.42, 0.5);
     } else if (v === '5') {
-        bar(-0.47, -0.5, 0.47, -0.23); bar(-0.47, -0.5, -0.16, 0.10); bar(-0.47, -0.13, 0.45, 0.13); bar(0.16, -0.10, 0.47, 0.46); bar(-0.47, 0.23, 0.47, 0.5);
+        bar(-0.42, -0.5, 0.42, -0.24); bar(-0.42, -0.5, -0.14, 0.09); bar(-0.42, -0.12, 0.40, 0.12); bar(0.14, -0.09, 0.42, 0.46); bar(-0.42, 0.24, 0.42, 0.5);
     } else {
         const box = (px, py, w, k, r) => { const dx = Math.abs(px) - w + r, dy = Math.abs(py) - k + r; return Math.min(Math.max(dx, dy), 0) + Math.hypot(Math.max(dx, 0), Math.max(dy, 0)) - r; };
         for (let j = Math.floor(y - h / 2 - sh.oy) - 1; j <= Math.ceil(y + h / 2 - sh.oy) + 1; j++) {
             for (let i = Math.floor(x - h / 2 - sh.ox) - 1; i <= Math.ceil(x + h / 2 - sh.ox) + 1; i++) {
                 const px = i + 0.5 + sh.ox - x, py = j + 0.5 + sh.oy - y;
-                sh.plot(i, j, 0.5 - Math.max(box(px, py, 0.47 * h, 0.5 * h, 0.13 * h), -box(px, py, 0.15 * h, 0.23 * h, 0.04 * h)));
+                sh.plot(i, j, 0.5 - Math.max(box(px, py, 0.41 * h, 0.5 * h, 0.12 * h), -box(px, py, 0.14 * h, 0.24 * h, 0.04 * h)));
             }
         }
     }
@@ -260,24 +260,78 @@ function gaugeSheet(kind, opts) {
     const side = kind === 'oil' ? 1 : -1, Gc = C.GAUGE, r = gaugeRect(side), sh = new Sheet(r.w, 2 * r.h, r.x, r.y);
     const at = (p) => [G.mirrorX(p[0], side), p[1]], all = (pts) => pts.map(at), w = Gc.line.w;
     gaugeGlow(sh, r, side);
-    // the scale: white, and its coloured ends (the shader colours them by place)
+
+    // Cornice esterna sottile grigio-argento (doppia parete OEM, liscia dietro la tacca a V di 1/2 e 100)
+    const upFull = G.gaugeCurve(Gc.line.upper), loFull = G.gaugeCurve(Gc.line.lower);
+    const fullCurve = upFull.concat(loFull);
+    const rimPts = [[143.5, 447.2]];
+    for (let i = 0; i < fullCurve.length; i++) {
+        const a = fullCurve[Math.max(0, i - 1)], b = fullCurve[Math.min(fullCurve.length - 1, i + 1)];
+        const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy) || 1;
+        rimPts.push([fullCurve[i][0] - (dy / len) * 5.4, fullCurve[i][1] + (dx / len) * 5.4]);
+    }
+    rimPts.push([261.0, 647.3]);
+    const rimSh = new Sheet(r.w, r.h, r.x, r.y);
+    rimSh.poly(all(rimPts), 1.85);
+    for (let i = 0; i < rimSh.data.length; i++) {
+        if (rimSh.data[i] > 0) {
+            const v = Math.round(rimSh.data[i] * 0.56);
+            if (v > sh.data[i]) sh.data[i] = v;
+        }
+    }
+
+    // Linea principale della scala + estremi colorati
     const L = gaugeLine(kind), N = Gc.notch, white = L.white;
     band(sh, all(white[0]), w, L.high ? [0] : []);
     band(sh, all(white[1]), w, [1]);
     band(sh, all(L.low), w, [0]);
     if (L.high) band(sh, all(L.high), w, [1]);
-    // the half mark, its two outer corners sharp
+
+    // Tacca a V centrale (1/2 e 100) netta e vuota all'esterno
     sh.poly(all(N.pts), N.w);
     const up = white[0], lo = white[1];
     mitre(sh, at(up[up.length - 8]), at(N.pts[0]), at(N.pts[1]), w);
     mitre(sh, at(lo[8]), at(N.pts[2]), at(N.pts[1]), w);
-    // past the corners
-    const top = Gc.line.upper[0], foot = Gc.line.lower[Gc.line.lower.length - 1], R = Gc.returns;
-    tail(sh, at(top), at(R.top), R.w, R.level);
-    tail(sh, at(foot), at(R.bottom), R.w, R.level);
-    mitre(sh, at(Gc.line.upper[3]), at(top), at(R.top), R.w[0]);
-    mitre(sh, at(Gc.line.lower[3]), at(foot), at(R.bottom), R.w[0]);
-    // the figures, the symbol and its word
+
+    // Tacche intermedie (3/4 & 1/4 su diesel; 125 & 75 su olio) saldate direttamente al bordo
+    const addSpike = (pts, axis, target, lenIn) => {
+        let best = 0, bestD = 1e9;
+        for (let i = 2; i + 2 < pts.length; i++) {
+            const d = Math.abs(pts[i][axis] - target);
+            if (d < bestD) { bestD = d; best = i; }
+        }
+        const p0 = pts[best], a = pts[best - 2], b = pts[best + 2];
+        const dx = b[0] - a[0], dy = b[1] - a[1], L0 = Math.hypot(dx, dy) || 1;
+        const tx = dx / L0, ty = dy / L0, nx = ty, ny = -tx;
+        const p1 = [p0[0] + nx * lenIn, p0[1] + ny * lenIn];
+        const h0 = 1.65, h1 = 0.65;
+        sh.fill(all([
+            [p0[0] - tx * h0, p0[1] - ty * h0],
+            [p1[0] - tx * h1, p1[1] - ty * h1],
+            [p1[0] + tx * h1, p1[1] + ty * h1],
+            [p0[0] + tx * h0, p0[1] + ty * h0],
+        ]));
+    };
+    addSpike(upFull, 1, kind === 'oil' ? 507.0 : 508.0, 9.0);
+    addSpike(loFull, 0, kind === 'oil' ? 181.0 : 183.0, 8.5);
+
+    // Angolo superiore con dente OEM e ritorno sfumato (rosso su olio, bianco su diesel)
+    const R = Gc.returns;
+    const topP = [140.5, 451.4], topDip = [145.8, 455.2], topTurn = [151.8, 449.2];
+    sh.poly(all([topP, topDip, topTurn]), 3.0);
+    mitre(sh, at(Gc.line.upper[3]), at(topP), at(topDip), 3.0);
+    tail(sh, at(topTurn), at(R.top), R.w, R.level);
+    if (kind === 'oil') tail(sh, at([150.0, 452.5]), at([188.0, 449.5]), [6.0, 1.8], 0.26);
+
+    // Angolo inferiore con dente verso l'alto OEM e ritorno inclinato colorato + leggero bevel
+    const botBase = [246.5, 641.9], botPeak = [251.5, 632.5], botTurn = [257.5, 636.8];
+    sh.poly(all([botBase, botPeak, botTurn]), 3.2);
+    mitre(sh, at([235.0, 641.9]), at(botBase), at(botPeak), 3.2);
+    mitre(sh, at(botBase), at(botPeak), at(botTurn), 3.0);
+    tail(sh, at(botTurn), at(R.bottom), [3.4, 1.9], 0.94);
+    tail(sh, at([253.5, 639.2]), at([299.0, 624.8]), [5.8, 1.8], 0.30);
+
+    // Cifre e simboli
     Gc.numbers[kind].forEach((v, i) => {
         const p = gaugeLabelPos(i / 2, side);
         figure(sh, v, p[0], p[1], Gc.labelCap);
@@ -286,11 +340,11 @@ function gaugeSheet(kind, opts) {
     if (word) sh.text(F.lbl, word, wp[0], wp[1], S.cap, { align: 'center', expand: 0.45 });
     if (kind === 'fuel') {
         fuelIcon(sh, S.pump[0], S.pump[1]);
-        sh.fill([[S.arrow[0], S.arrow[1] - 5.2], [S.arrow[0] + 8.6, S.arrow[1]], [S.arrow[0], S.arrow[1] + 5.2]]);
+        sh.fill([[S.arrow[0], S.arrow[1] - 5.2], [S.arrow[0] + 8.4, S.arrow[1]], [S.arrow[0], S.arrow[1] + 5.2]]);
     } else {
         const c = at(S.can);
-        oilCan(sh, c[0] - 14, c[1] - 4, 1.0);
-        sh.text(F.lbl, '\u00b0C', c[0] + 17, c[1] - 18, 15, { align: 'center', expand: 0.25 });
+        oilCan(sh, c[0] - 18, c[1] - 4, 1.02);
+        sh.text(F.lbl, '\u00b0C', c[0] + 5, c[1] - 12, 17, { align: 'center', expand: 0.25 });
     }
     gaugeSweep(sh, r, side);
     return { rect: r, sheet: sh };

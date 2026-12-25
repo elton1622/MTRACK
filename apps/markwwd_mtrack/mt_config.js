@@ -127,56 +127,42 @@ const CENTRE = {
  * dial is its mirror image.
  */
 const GAUGE = {
-    // the scale: one line of an even stroke, above and below the half mark (cubic segments, 3 points each)
     line: {
         upper: [[140.5, 451.4], [139.2, 453.2], [137.8, 454.9], [136.5, 456.7], [121.6, 477.1], [116.9, 485.7], [116.9, 498.8],
             [116.9, 514.8], [126.0, 536.2], [136.3, 555.7], [138.9, 560.8], [141.6, 565.8], [144.2, 570.9]],
-        lower: [[147.5, 576.2], [184.6, 634.3], [200.8, 641.9], [245.5, 641.9], [248.2, 641.9], [250.9, 641.9], [253.6, 641.9]],
-        w: 4.4,
+        lower: [[147.5, 576.2], [184.6, 634.3], [200.8, 641.9], [242.0, 641.9], [243.5, 641.9], [245.0, 641.9], [246.5, 641.9]],
+        w: 3.3,
     },
-    // the half mark: the line breaks into a point toward the centre
-    notch: { pts: [[144.2, 570.9], [161.2, 570.0], [147.5, 576.2]], w: 3.6 },
-    // past its corners the line turns toward the centre, thinner, and fades out: at the top (full) and the bottom (empty)
-    returns: { top: [190.0, 446.6], bottom: [303.6, 622.7], w: [3.8, 2.4], level: 0.9 },
-    // where the coloured ends start, with a small gap in the line: fuel's red reserve, the temperature dial's blue and red
+    notch: { pts: [[144.2, 570.9], [162.2, 569.6], [147.5, 576.2]], w: 2.9 },
+    returns: { top: [192.0, 446.6], bottom: [303.6, 621.5], w: [3.3, 1.8], level: 0.92 },
     ends: { fuel: { bottomX: 214.9 }, oil: { bottomX: 200.0, topY: 500.0 }, gap: 2.8 },
-    // the free ticks just inside the line (from, to); the needle's fill covers them
     ticks: {
         fuel: [[[122.5, 509.1], [132.0, 507.9]], [[187.3, 621.8], [197.5, 618.7]], [[215.5, 635.5], [225.5, 632.3]]],
-        oil: [[[122.4, 500.9], [132.7, 499.1]], [[204.1, 632.3], [216.4, 628.2]]], w: 3.2,
+        oil: [[[122.4, 500.9], [132.7, 499.1]], [[204.1, 632.3], [216.4, 628.2]]], w: 3.0,
     },
-    // the needle's root and the fill's outer edge, empty to full in eighths: an even dark channel inside the line
     track: [[246.4, 632.6], [218.2, 630.8], [194.2, 619.1], [173.4, 597.1], [156.3, 572.1],
         [139.6, 541.0], [127.8, 507.9], [132.4, 480.3], [147.8, 460.0]],
-    // the needle, empty to full in eighths: a folded bar seen in the dial's perspective (seven photos: cold to half on the
-    // G21, full on the M cluster). Its foot is cut along the scale (`foot` px on it); from there it runs `fold` px to its
-    // fold, `bend` degrees steeper than the rest, which points at `angle`; `w` px wide at the fold, `tip` at its end, `len`
-    // long in all; `under` the darker underside that shows at the low end. It fades out from `solid` of its length.
     needle: {
         angle: [-18.5, -18.3, -17.3, -15.8, -13.2, -11.8, -10.5, -9.2, -8],
         bend: [10, 10.3, 5.5, 0.8, 0, -1, -2.5, -4, -5],
-        foot: [8.6, 8.6, 8.4, 8.4, 8.8, 9.2, 9.6, 10.0, 10.4],
+        foot: [7.8, 7.8, 7.6, 7.6, 8.0, 8.4, 8.8, 9.2, 9.6],
         fold: [20, 23, 24.5, 25, 24, 24, 24.5, 25, 26],
-        w: [8.4, 8.6, 8.9, 9.1, 9.3, 9.7, 10.1, 10.5, 10.8],
-        tip: [4.4, 5.2, 5.6, 5.8, 6.0, 6.3, 6.7, 7.0, 7.4],
-        len: [67, 74, 78, 81, 85, 84, 80, 75, 71],
-        under: [3.0, 2.6, 1.3, 0, 0, 0, 0, 0, 0],
-        solid: 0.56, gap: 1.8,
+        w: [7.6, 7.8, 8.1, 8.3, 8.5, 8.9, 9.3, 9.7, 10.0],
+        tip: [3.8, 4.6, 5.0, 5.1, 5.3, 5.6, 6.0, 6.4, 6.7],
+        len: [66, 73, 77, 80, 84, 83, 79, 74, 70],
+        under: [2.8, 2.4, 1.2, 0, 0, 0, 0, 0, 0],
+        solid: 0.54, gap: 1.8,
     },
-    // the fill between the needle and empty: `rim` its thin light edge line (which runs on along the empty end's return,
-    // `edge`), `body` the fill's own level under it (the sheet keeps the two apart by level), fading out over `fill` px;
-    // `sep` its thin dark lines: two on the fuel dial, the lower one only on the oil dial
-    fill: 82, rim: 3.8, body: 0.5, edge: [[258.2, 632.6], [305.5, 614.2]], sep: { fuel: [0.125, 0.25], oil: [0.125] },
-    // the soft light inside the line between its coloured ends
-    glow: { level: 0.42, deep: 58, from: 0.02, to: 0.98 },
-    // the printed figures (centre x, y, half-width): the fuel dial's only, as BMW's temperature dial has none
-    labels: { fuel: [[276.8, 606.1, 10], [186.5, 559.1, 18], [171.4, 454.1, 7]], oil: [[266.0, 606.0, 18], [218.0, 548.0, 22], [202.0, 484.0, 22]] },
+    fill: 76, rim: 2.9, body: 0.5, edge: [[256.5, 632.6], [304.0, 614.8]], sep: { fuel: [0.125, 0.25], oil: [0.125] },
+    glow: { level: 0.36, deep: 50, from: 0.04, to: 0.96 },
+    labels: {
+        fuel: [[265.0, 597.0, 10], [193.0, 547.0, 18], [172.0, 463.0, 7]],
+        oil: [[266.0, 599.0, 18], [210.0, 542.0, 22], [198.0, 480.0, 22]],
+    },
     numbers: { fuel: ['0', '1/2', '1'], oil: ['50', '100', '150'] },
     labelCap: 22,
-    // outside the line's lower part: a symbol with a word under it (DIESEL; COLD while the oil is cold)
-    symbol: { pump: [121.0, 597.5], arrow: [150.0, 616.0], can: [146.0, 612.5], word: { fuel: [150.5, 649.0], oil: [146.0, 649.0] }, cap: 18 },
+    symbol: { pump: [103.0, 569.0], arrow: [130.5, 583.0], can: [139.0, 608.0], word: { fuel: [150.5, 649.0], oil: [146.0, 649.0] }, cap: 18 },
     rect: { x: 80, y: 430, w: 240, h: 232 },
-    // the range puts 70 degC at the end of the blue piece and 130 at the start of the red one
     oil: { min: 50, max: 150, cold: 70, hot: 130, crit: 140 },
     fuel: { low: 0.15, reserveKm: 50 },
 };
