@@ -36,12 +36,17 @@ function bracketSheet(side, scale, opts) {
     const showNum = opts && opts.numerals ? opts.numerals : 'both';
     G.scaleMarks(scale.max).forEach((m) => {
         const y = G.bracketY(m.s), w = G.bracketWidth(y), xo = G.bracketOuterX(y);
-        if (m.major) {
-            const x0 = xo + 1.2, x1 = xo + w * B.tick.major;
-            const h0 = 2.45, h1 = 1.10;
-            sh.fill([[x0, y - h0], [x1, y - h1], [x1, y + h1], [x0, y + h0]]
-                .map((p) => [G.mirrorX(p[0], side), p[1]]));
+        const isEnd = m.s < 0.01 || m.s > 0.99;
+        let x0, x1, h0, h1;
+        if (isEnd) {
+            x0 = xo + 0.5; x1 = xo + w * 0.64; h0 = 2.0; h1 = 1.35;
+        } else if (m.major) {
+            x0 = xo + 7.6; x1 = xo + w * 0.54; h0 = 1.65; h1 = 0.55;
+        } else {
+            x0 = xo + 7.6; x1 = xo + 8.0 + w * 0.11; h0 = 1.45; h1 = 0.25;
         }
+        sh.fill([[x0, y - h0], [x1, y - h1], [x1, y + h1], [x0, y + h0]]
+            .map((pt) => [G.mirrorX(pt[0], side), pt[1]]));
         if (m.label !== null && (showNum === 'both' || (showNum === 'left' && side < 0))) {
             const n = numeralPos(m.s, side);
             sh.text(F.track, m.label, n.x, n.baseline, B.numeral.cap, { align: n.align });

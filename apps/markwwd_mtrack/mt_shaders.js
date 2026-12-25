@@ -365,22 +365,23 @@ void main() {
     vec3 c3 = mix(vec3(${f(fit.lo[0])}, ${f(fit.lo[1])}, ${f(fit.lo[2])}), vec3(${f(fit.up[0])}, ${f(fit.up[1])}, ${f(fit.up[2])}), up);
     float poly = tt * (c3.x + tt * (c3.y + tt * c3.z));
     float s = ${f(fit.sBend)} + mix(-poly, poly, up);
-    // Tacche intermedie a punta V entrante sul bordo esterno (0.5, 1.5, 2.5, 3.5, 4.5, 5.5)
+    // Pizzico a V strettissimo (SDF esatto) su tutte le tacche interne, fascia giallo/rossa liscia
     float dsdy = (c3.x + tt * (2.0 * c3.y + 3.0 * c3.z * tt)) / mix(${f(dnH)}, ${f(upH)}, up);
-    float ms = fract(s * 6.0) - 0.5;
-    float dyN = abs(ms) / max(6.0 * dsdy, 0.0001);
-    float tipR = 1.15, nD = 11.0, nHW = 9.0, nK = nD / nHW;
-    float nRoot = sqrt(dyN * dyN + tipR * tipR);
-    float nH = max(0.0, nD - nK * (nRoot - tipR));
-    float dNdy = step(0.001, nH) * nK * (dyN / nRoot) * sign(ms);
-    float slN = slope + dNdy;
-    float dON = (p.x - (xo + nH)) * inversesqrt(1.0 + slN * slN);
+    float kIdx = clamp(floor(s * 12.0 + 0.5), 1.0, 11.0);
+    float dyN = abs(s - kIdx / 12.0) / max(dsdy, 0.0001);
+    float nHW = 2.2, nD = 8.0;
+    vec2 ne = vec2(nD, -nHW);
+    vec2 nq = vec2(p.x - xo, dyN) - vec2(0.0, nHW);
+    float dSeg = length(nq - ne * clamp(dot(nq, ne) / dot(ne, ne), 0.0, 1.0));
+    float dRay = length(vec2(dO, max(nHW - dyN, 0.0)));
+    float insideBand = step(0.0, p.x - xo) * step(1.0, max((p.x - xo) / nD + dyN / nHW, step(nHW, dyN)));
+    float dON = mix(-1.0, 1.0, insideBand) * min(dRay, dSeg);
     float inY = smoothstep(${f(B.top - 0.5)}, ${f(B.top + 0.5)}, p.y) * (1.0 - smoothstep(${f(B.bottom - 0.5)}, ${f(B.bottom + 0.5)}, p.y));
-    float body = smoothstep(-0.5, 0.5, dON) * (1.0 - smoothstep(-0.5, 0.5, dI)) * inY;
+    float body = smoothstep(-0.45, 0.45, dON) * (1.0 - smoothstep(-0.5, 0.5, dI)) * inY;
     float q = clamp((p.x - xo) / w, 0.0, 1.0);
     float has = step(0.0, u_rpm);
     float fold = 1.0 - smoothstep(0.20, 0.62, tt);
-    float rim = (1.0 - smoothstep(2.5, 22.0, dON)) + smoothstep(-16.0, 0.0, dI);
+    float rim = (1.0 - smoothstep(2.5, 22.0, dO)) + smoothstep(-16.0, 0.0, dI);
     vec3 band = u_unlit * vec3(1.16, 1.19, 1.24) + u_silver * (0.17 * rim + 0.08 * fold);
     float under = p.y - u_ptr.x;
     float trail = u_style.x > 1.5 ? 1.0 : (u_style.x > 0.5 ? exp(-max(under, 0.0) / 96.0) : 0.0);
@@ -393,12 +394,12 @@ void main() {
     if (s > u_zone.z && s > u_rpm) band = mix(band, u_warn * 0.58, step(0.5, fract((p.x + p.y) / 9.0)));
     float zs = smoothstep(u_zone.x - 0.002, u_zone.x + 0.002, s);
     vec3 zc = mix(u_warn, u_red, smoothstep(u_zone.y - 0.004, u_zone.y + 0.004, s));
-    band = mix(band, zc, 0.24 * zs * (1.0 - smoothstep(4.0, 20.0, dON)));
+    band = mix(band, zc, 0.24 * zs * (1.0 - smoothstep(4.0, 20.0, dO)));
     vec4 acc = vec4(band * body, body);
-    float rail = (1.0 - smoothstep(1.25, 2.25, abs(dON - 0.9))) * inY;
-    float zoneBar = zs * (1.0 - smoothstep(1.5, 2.5, abs(dON - 5.2))) * inY;
-    acc = over(acc, u_num, rail);
+    float zoneBar = zs * (1.0 - smoothstep(1.3, 2.2, abs(dO - 5.2))) * body;
+    float rail = smoothstep(-0.45, 0.45, dON) * (1.0 - smoothstep(1.55, 2.35, dON)) * inY;
     acc = over(acc, zc, zoneBar);
+    acc = over(acc, u_num, rail);
     acc = over(acc, u_silver * (0.78 + 0.30 * fold), (1.0 - smoothstep(0.6, 1.55, abs(dI))) * inY);
     float endY = max(p.y - ${f(B.bottom)}, ${f(B.top)} - p.y);
     float cap = clamp(endY / 14.0, 0.0, 1.0);
@@ -414,8 +415,6 @@ void main() {
     acc = over(acc, vec3(0.09, 0.015, 0.03), has * px * (1.0 - smoothstep(halfBar + 1.0, halfBar + 2.0, pd)));
     acc = over(acc, mix(u_red, vec3(1.0, 0.71, 0.57), 0.84 - 0.7 * smoothstep(0.5, halfBar, pd)), bar);
     gl_FragColor = vec4(acc.rgb / max(acc.a, 0.001) * u_bright, clamp(acc.a, 0.0, 1.0) * u_alive);
-}
-`;
 }
 `;
 }
@@ -615,7 +614,6 @@ void main() {
 
     float visible = u_strip > 0.5 || p.y < ${f(stripY)} ? 1.0 : 0.0;
     float isGlow = (1.0 - low) * (1.0 - high) * step(458.0, p.y) * (1.0 - step(252.0, p.x)) * (1.0 - smoothstep(${f(gc.glow.level + 0.02)}, ${f(gc.glow.level + 0.16)}, ink));
-    // Sfumatura grigio-fumo lungo tutta la curva interna, coordinata con i riquadri laterali
     acc = over(acc, vec3(0.20, 0.21, 0.23), ink * isGlow * 1.18 * (1.0 - lit * 0.35) * visible);
 
     if (u_value >= 0.0 && p.y < ${f(stripY)}) {
