@@ -240,7 +240,7 @@ const PANELS = {
     // right, the drive overview: four rows of an icon, a line of text and slanted level bars, inside the right wing
     // `inside`: how far a line's end stays inside the wing's contour (a longer string is drawn smaller)
     setup: { x: 1474, iconX: 1433, top: 231, rowH: 60, barY: 54, pitch: 78, bar: 72, barH: 4.4, rows: [268, 328, 388, 448], inside: 12 },
-    strip: { baseline: 704, cap: 27, unitCap: 18, rangeX: 280, clockX: 432, tempX: 1488 },
+    strip: { baseline: 704, cap: 27, unitCap: 18, rangeX: 280, clockX: 432, tempX: 1524 },
     off: { x: 1190, baseline: 592, cap: 16 },
 };
 

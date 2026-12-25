@@ -397,7 +397,7 @@ function build(input) {
     const mph = get('speed2') === 'mph' && !doorStyle;      // (the bar under an open door's gear and speed stands on its line)
     TX.speed2 = { text: mph ? Fm.speed(num(t.speed) ? t.speed / 1.609344 : null, get('speedCal')) : '', color: value };
     TX.unit2 = { text: mph ? 'mph' : '', color: unit };
-    TX.off = { text: hasRpm && input.rpm < 1 && !tri && !doorView ? 'OFF' : '', color: label };      // the triangle takes OFF's place
+    TX.off = { text: "", color: label };      // the triangle takes OFF's place
     // left: tyres (pressure over temperature per corner; amber well under the car's own target) or two readouts
     TX.tyreBar = { text: tyres ? 'bar' : '', color: label };
     TX.tyreDeg = { text: tyres ? '\u00b0C' : '', color: label };

@@ -335,7 +335,7 @@
       "key": "blackLevel",
       "label": "Black level",
       "type": "number",
-      "default": 4,
+      "default": 0,
       "steps": [
         0,
         2,
@@ -344,7 +344,8 @@
         8,
         12,
         16
-      ]
+      ],
+      "reset": 1
     },
     {
       "key": "revFill",
@@ -701,7 +702,8 @@
       "key": "coldEngine",
       "label": "Cold-engine indication",
       "type": "bool",
-      "default": true
+      "default": false,
+      "reset": 1
     },
     {
       "key": "coldLimit",
@@ -879,13 +881,15 @@
       "key": "bcPage_indiv",
       "label": "BC page: Individuale (M-View)",
       "type": "bool",
-      "default": true
+      "default": true,
+      "reset": 1
     },
     {
       "key": "bcPage_setup",
       "label": "BC page: drive overview",
       "type": "bool",
-      "default": true
+      "default": false,
+      "reset": 1
     },
     {
       "key": "bcPage_trip",
