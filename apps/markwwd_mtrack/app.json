@@ -345,7 +345,7 @@
         12,
         16
       ],
-      "reset": 1
+      "reset": 2
     },
     {
       "key": "revFill",
@@ -703,7 +703,7 @@
       "label": "Cold-engine indication",
       "type": "bool",
       "default": false,
-      "reset": 1
+      "reset": 2
     },
     {
       "key": "coldLimit",
@@ -882,14 +882,14 @@
       "label": "BC page: Individuale (M-View)",
       "type": "bool",
       "default": true,
-      "reset": 1
+      "reset": 2
     },
     {
       "key": "bcPage_setup",
       "label": "BC page: drive overview",
       "type": "bool",
       "default": false,
-      "reset": 1
+      "reset": 2
     },
     {
       "key": "bcPage_trip",
